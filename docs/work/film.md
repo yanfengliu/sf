@@ -19,7 +19,7 @@ node tools/film.mjs sample --draft --sheet 12
 node tools/film.mjs sample
 ```
 
-The first is quick and small (960 by 540, 30 pictures a second), with twelve pictures of the finished file side by side in a second file. The second is the real thing, as large as the plan says. Both go to `renders/`, which is not in git. Without `--page` they use the published city; `--page http://localhost:5300` uses a page that is being worked on. `--check` only says what is wrong with a plan, `--shot 2,5` makes single shots, `--size 3840x2160 --fps 60 --samples 32` overrules the plan.
+The first is quick and small (960 by 540, 30 pictures a second), with twelve pictures of the finished file side by side in a second file. The second is the real thing, as large as the plan says. Both go to `renders/`, which is not in git. Without `--page` they use the published city; `--page http://localhost:5300` uses a page that is being worked on. `--check` only says what is wrong with a plan, `--at 9.4,17.6` takes photographs at those seconds, `--shot 2,5` makes single shots, `--size 3840x2160 --fps 60 --samples 32` overrules the plan.
 
 ## The plan
 
@@ -52,6 +52,23 @@ Lens, aperture, speed and the rest run smoothly from point to point and never be
 | `{ "t": 0, "person": { "at": [x, z], "faces": 90, "does": "photo" } }` | somebody stands there and does something. `does` is a name from `DOING` in `src/world/assets/folk/reel.js` or a pose from `poses.js` beside it; `faces` in degrees, 0 north, 90 east |
 | `{ "t": 2, "person": { "walk": [[x, z], [x, z]], "pace": 1, "carry": "box" } }` | somebody walks along those points from that second on |
 
+## One take
+
+`films/showcase.json` is a film without a cut ([its plan](showcase.md)). Such a film has a `camera` of its own beside its shots. The camera's points then count from the beginning of the film, one curve runs through all of them, and the shots become chapters: `length`, `day`, `hour` for the people and the traffic, `events`. When one chapter ends and the next begins the city changes its hour and its people while the camera flies on, so put that where nobody can be told apart: high up, in a rush, down a long lens. The city's clock starts at the same second in every take, so waves, leaves and everybody of the cast are the same each time. The traffic of the simulation is not.
+
+| Where | What |
+| --- | --- |
+| `fill` | metres across the picture at the point the camera looks at, instead of `lens`. What stands there keeps its size however far the camera is: 0.05 for a flower, 120 for the top of a bridge tower. Between a point with `fill` and one with `lens` the one turns into the other |
+| `on: "cab"` | ties a point of the camera to somebody of the cast: `at` and `look` are then metres in their own frame, x to their right, y up, z behind them. `on: { "at": "cab", "look": "parrot" }` ties each to another one. The curve passes from the street into the car and out again without a seam |
+| two points that say the same | between them the camera stands still, also inside a car that drives and turns |
+| `through: true` in a chapter | the check of the plan does not mind that the camera flies through houses |
+| `cast` in the film | who is on a way of their own: `"cab": { "kind": "powell", "path": "hyde", "t": 25, "from": 27.44, "through": "west" }` drives the way of that name and is at its second 27.44 when the film is at 25. A `path` can also be a list of points `{ "t": 3, "at": [x, y, z] }`. Kinds: the cars and `powell` (`src/world/assets/cars/staged.js` says what else they take), birds (`src/world/birds`), `person`, and `ghost`: nobody at all, only a place that moves, to try a way before its driver exists |
+| `light` in the film | how bright every moment is, measured beforehand, so that the iris moves before the light changes: without it a street seen after a dark room is white for a second. A recording measures it by itself when the plan has changed; `tools/film.mjs showcase --meter` writes it into the plan |
+
+Slow motion slows everybody down, the camera not: a point is where the camera is at that second of the film. A path through very different distances wants its points at even factors of distance, for example 2.5 m, 0.6 m, 0.17 m, 0.05 m, or it rushes at the end. In fast flight a short `shutter` (60 to 120) keeps the picture crisp. What the camera looks at never swings beyond the points you wrote; keep it about as far away from one point to the next, or it turns quickly in between.
+
+`tools/film.mjs showcase --at 9.4,17.6 --size 3840x2160` makes photographs of single seconds.
+
 ## Good to know
 
 - The hour of a shot brings everything with it: light, fog, who is in the street, which windows are lit.
@@ -74,4 +91,4 @@ Use the shared camera or the original pictures when cutting an iteration sequenc
 
 ## How it works
 
-`src/app/film/plan.js` turns a plan into curves, `index.js` plays them, `clock.js` waits until everything around the camera has loaded, `events.js` finds, follows and stages, `record.js` and `mp4.js` write the file, `desk.js` is the strip at the bottom. `src/engine/shutter.js` averages the moments of a picture in linear light before glare, exposure and colour are worked out. That gives true blur of movement and of depth at the full size, without the help of earlier pictures.
+`src/app/film/plan.js` turns a plan into curves, `index.js` plays them and tells the city where the camera will be in the next second (`sf.eye`, read by `src/world/buildings/near.js` and the street sheets), `cast.js` puts the cast on its ways, `clock.js` waits until everything around the camera has loaded, `events.js` finds, follows and stages, `record.js` and `mp4.js` write the file, `desk.js` is the strip at the bottom. `src/engine/shutter.js` averages the moments of a picture in linear light before glare, exposure and colour are worked out. That gives true blur of movement and of depth at the full size, without the help of earlier pictures.

@@ -13,18 +13,18 @@ A wild parrot of the Telegraph Hill flock wakes at dawn, flies across Russian Hi
 
 ## The route
 
-From east to west along one line, 1.5 km long, then one great zoom, then home by dusk. The order follows the light: the morning sun stands in the east, so the climb up Lombard Street is lit from behind the camera, and a look back is against the sun.
+From east to west along one line, 1.5 km long, then one great zoom, then backwards across the whole city at dusk and home down one straight street. The order follows the light: the morning sun stands in the east, so the climb up Lombard Street is lit from behind the camera, and a look back is against the sun.
 
 | | Place | x, y, z | Hour |
 | --- | --- | --- | --- |
-| 1 | Branch by Coit Tower, Telegraph Hill (the tall tree at 1228.7, -86) | 1230, about 100, -83 | 5:52 |
+| 1 | Branch of a blue gum by Coit Tower, Telegraph Hill | 1228.2, 101.0, -87.7 | 5:52 |
 | 2 | Down over North Beach, north between the spires of Saints Peter and Paul, left into Lombard Street | 824, 61, 3 | 5:55 to 7:15 |
-| 3 | The crooked block of Lombard, from its foot to its crest | 146, 54, -80 to 0, 86, -56 | 7:25 |
-| 4 | Cable car on the crest of Hyde Street | -8, 86, -55 | 7:32 |
-| 5 | A flat west of Hyde: kitchen, hall, living room (house 77) | -281.4, 47.2, -70.5 to -293.1, 47.3, -62.9 | 7:45 |
-| 6 | Straight up from Lombard, and the long lens to the Golden Gate | -300, 48 to 190, -60 | 7:50 to 20:28 |
-| 7 | Grant Avenue in Chinatown | 1191, about 30 to 60, 898 | 20:55 |
-| 8 | Roost trees and the Ferry Building | 2180 to 2290, 3 to 60, 520 to 660 | 21:10 |
+| 3 | The crooked block of Lombard: a flower, and a car in the bend beside it | 99.7, 61.0, -73.2 and 95.2, 61.2, -72.3 | 7:24 |
+| 4 | Cable car on the crest of Hyde Street | -5.7, 85.9, -55.5 | 7:32 |
+| 5 | A flat west of Hyde: kitchen, hall, living room (house 77) | -281.4, 47.2, -70.5 to -293.1, 47.3, -62.9 | about 7:45 by the sun, 8:16 by what people do |
+| 6 | Straight up from Lombard, and the long lens to the Golden Gate | -300, 48 to 196, -60 | 7:50 to 20:45 |
+| 7 | Grant Avenue in Chinatown: three storeys of windows of one brick house, then the street | 1176, 40 to 28, 851 | 20:51 |
+| 8 | Down Clay Street, past the foot of the Transamerica Pyramid, to the park where the parrots sleep, with the Ferry Building and the Bay Bridge behind the trees | 1187, 31, 793 to 2005, 22, 611 | 21:00 to 21:12 |
 
 ## Second by second
 
@@ -36,49 +36,47 @@ From east to west along one line, 1.5 km long, then one great zoom, then home by
 - 1 to 3.6 s. Out along a curve round the head, four times wider every half second: 4 cm, 16 cm, 64 cm, 2.5 m. Bare skin with its fine lines, the red mask feather by feather, the beak, the whole bird on its branch, two more asleep beside it. It shakes itself: every feather stands up and settles. Behind it the bay at first light.
 - 3.6 to 6.5 s. It crouches and jumps. Time falls to 0.05. The wings open over the lens, we slide below: light through the flight feathers, their tips bent by the first beat. Out through the gap between two primaries.
 
-### 2. The race, 6.5 to 11 s, 5:55 to 7:15
+### 2. The race, 6.5 to 13.5 s, 5:55 to 7:20
 
-- Time snaps to an hour in three seconds. After the bird down the hill, over roofs with skylights, chairs and washing on the line, wide lens, 30 m up. Street lamps go out, shadows shorten as one watches, the streets fill.
-- Low across Washington Square, up, and north between the two spires of Saints Peter and Paul, just above the gold cross on the gable. Lean left into Lombard Street: the crooked block stands at its end like a wall of flowers.
-- The people and cars of the morning take over here (first hidden change).
+- Time runs five times as fast and the sun much faster still. After the bird down the hill and over the roofs, wide lens, 45 m up. Street lamps go out, shadows shorten as one watches, the streets fill.
+- North between the two spires of Saints Peter and Paul, just above the gold cross on the gable, slower for a second. Lean left into Lombard Street: the crooked block stands at its end like a wall of flowers.
+- The people and cars of the morning take over here (first hidden change, at 9.8 s between the spires).
 
-### 3. The crooked block, 11 to 21 s, 7:25
+### 3. The crooked block, 13.5 to 22.5 s, 7:24
 
-- 11 to 14 s. Brakes at the foot of the hill, 40 cm above the brick. Into a hydrangea: 5 cm wide, speed 0.05. Veins of the petals, dew with the street upside down in every drop, a bee with loaded legs lands and the whole head of flowers gives way.
-- 14 to 15.5 s. Out of the flower, turned round, flying backwards up the hill: the whole street below, Coit Tower in the haze where we came from, the bird coming after us against the light.
-- 15.5 to 19 s. A car comes round the bend, windows down. In past the mirror, between the driver's chin and the wheel (speed 0.06): stitches of the wheel, a crack in the phone screen, a child in the back with a pinwheel. Out at the other window, over the wall.
-- 19 to 21 s. Low over the last beds, the crest comes up, a bell.
+- 13.5 to 16.9 s. Brakes at the foot of the hill, a metre above the brick. Into a hydrangea: 5 cm wide, speed 0.05. Veins of the petals, dew with the street upside down in every drop, a bee with loaded legs lands and the whole head of flowers gives way. Behind it, out of focus, a pale car comes round the bend.
+- 16.9 to 20.3 s. The bee takes off and we go after it: in at the open window of the car (speed 0.07), past the driver's hands and face, a child in the back who looks after the bee, out at the other window.
+- 20.3 to 22.5 s. Up over the last beds. The camera turns while it climbs, over the bay and Alcatraz, until it looks back down the hill to Coit Tower where we came from.
 
-### 4. The cable car, 21 to 27 s, 7:32
+### 4. The cable car, 22.5 to 27 s, 7:32
 
-- It tips over the crest. We go straight through from the side (speed 0.08): between two riders on the outside bench, past both hands of the gripman on the lever, worn leather, polished brass, a coin of light running along the pole; out on the other side.
-- For half a second Hyde Street falls away to the right with Alcatraz at its end.
-- The parrot has been sitting on the roof sign. It takes off with us.
+- It tips over the crest and we go through it backwards (speed 0.07 to 0.08). First its posts and the riders on the running board close in from both sides and frame the crooked street, Coit Tower and the bay. Then the lever, both gloves, the gripman's face. The parrot comes after us, between the posts, straight at the lens.
+- Out on the other side: the whole car, the street of flowers behind it, the tower on its hill. The bird passes the lens, and we turn with it to the west.
 
 ### 5. The flat, 27 to 37 s, 7:45
 
-- 27 to 29 s. Over the roofs, down through a tree, leaves brush past, a kitchen window stands open, the net curtain lifts.
+- 27 to 29 s. After the bird over the roofs, down past a tree, leaves brush past, a kitchen window stands open, the net curtain lifts.
 - 29 to 32.5 s. Speed 0.05. Coffee runs from a long spout into a filter: a rope of brown glass that breaks into beads, steam in the morning sun. We go round it by a third of a circle, so that the window with the sun ends up behind it.
 - 32.5 to 35 s. The hall, dark for a moment. French doors. Breakfast is on the table, somebody reads. A tower of toy bricks is falling and every brick is in the air. A cat on the blue chair opens one eye.
 - 35 to 37 s. Dust in a beam of sun. Out at the front window.
 
-### 6. A day in five seconds, 37 to 45 s, 7:50 to 20:28
+### 6. A day in five seconds, 37 to 47 s, 7:50 to 20:48
 
-- Straight up. At 150 m the sun lets go: noon at 39 s, afternoon at 41 s. Shadows turn round their houses like clock hands. Sails cross the bay. The lens gets longer all the while, and the Golden Gate Bridge comes up over the roofs, larger and larger, though we fly away from it (from 28 to 1,200 mm).
-- 42 to 45 s. Fog runs under the deck. The top of the south tower fills the picture, red in the last sun; time falls back to 0.3 as seven pelicans pass in front of it in a line.
-- The evening's people and cars take over here (second hidden change).
+- Straight up. At 150 m the sun lets go: noon at 42 s, sunset at 44.5 s. The lens gets longer all the while, and the Golden Gate Bridge comes up over the roofs, larger and larger, though we fly away from it (from 22 to 1,600 mm).
+- 41 to 45 s. The top of the south tower fills the picture above the running fog, white morning, noon, red in the last sun, black against orange; time falls back for a moment as seven pelicans pass in front of it in a line.
+- The evening's people and cars take over here (second hidden change, at 41.7 s).
+- 45 to 47.8 s. The lens lets go and we fly backwards, 1.8 km across the whole city, the bridge and the glow still in the middle of the picture, while the lamps come on below.
 
-### 7. Lanterns, 45 to 53 s, 20:55
+### 7. Lanterns, 47.8 to 53 s, 20:51
 
-- The lens lets go, the city drops back to its size, street lamps come on one by one along the hills below. Over Nob Hill and down.
-- Grant Avenue under strings of lanterns, 2 m above the crowd. Steam from a bakery door. Cards on a table in a circle of hands.
-- 49 to 53 s. Up a wall of flats, floor by floor, speed 0.3. Behind every window another evening: supper, homework, somebody at the piano, somebody asleep before the television, a plant being watered. Over the parapet: downtown, all lit.
+- Backwards over a roof edge and down the front of an old brick house on Grant Avenue (house 11669), 2.3 m from the panes, speed 0.3. Three storeys, three evenings: somebody folds laundry at the window and looks at the street, the light of a television; dominoes and tea at a big table; a child at homework with a grown-up leaning over.
+- Past a string of lanterns, along the street 3 m above the people, right round the corner into Clay Street.
 
-### 8. The roost, 53 to 60 s, 21:10
+### 8. The roost, 53 to 60 s, 21:00 to 21:12
 
-- Between two towers whose glass shows us the other half of the city, out to the water. The clock of the Ferry Building, the lights of the Bay Bridge on the tide.
-- The flock wheels, sixty birds in one turn, and falls into the trees. Ours lands beside its own.
-- 57 to 60 s. In to the eye, four times closer every half second. The city stands in it with all its windows. One after the other they go dark. The lid closes. Black. Small in the corner: San Francisco. © OpenStreetMap contributors, City and County of San Francisco, USGS.
+- Down Clay Street, a kilometre in three seconds: shop signs, the Pyramid at the end of the first block and then its foot beside us, hotel signs, the crossed steel of the Alcoa building, trees. We overtake the flock on the way.
+- Over the lawn: the lit tower of the Ferry Building, the chains of light on the Bay Bridge. The flock swings round the trees once and comes down. Ours sits beside its own.
+- 57.6 to 60 s. In to the eye, four times closer every half second. The afterglow and the towers stand in it. The lid closes from below. Black. Small in the corner: San Francisco. © OpenStreetMap contributors, City and County of San Francisco, USGS.
 
 ## What the city needs for it
 
@@ -86,13 +84,14 @@ Everything here stays in the city for every visitor. Nothing is a film set: the 
 
 | | What | Who | State |
 | --- | --- | --- | --- |
-| A | One take: a camera curve through all chapters, points tied to moving things, lens by width, houses and rooms loaded ahead of the camera, light and eye without a jump at a change | lead, `src/app/film` | in work |
+| A | One take: a camera curve through all chapters, points tied to moving things, lens by width, houses loaded ahead of the camera, a cast on ways of its own, light measured beforehand so that the iris moves before the light changes | lead, `src/app/film` | works; rooms ahead of the camera come with D |
 | B | Birds: hero parrot, flock, then gulls, pigeons, pelicans and others | birds, `src/world/birds` | in work |
 | C | A car one can fly through: windows down, gauges, belts, stitches, a wheel that turns. The Powell car: a lever that moves, worn brass, empty and full seats, a stage for both on a given path | things, `src/world/assets/cars`, `cablecar` | in work |
 | D | House 77: windows that stand open, curtains that move, a real kitchen at breakfast, pouring coffee, steam, food, a cat, falling bricks, rounder small things | interiors | in work |
 | E | People at home: whoever the simulation says is at home is seen in the room, doing what they do | life | in work |
 | F | Small life: bees, a butterfly, dew and a falling petal on the hydrangeas, and the branch the parrot sits on, with bark, lichen and leaves | plants | in work |
 | G | Air and yards: washing on lines, steam and smoke from roofs, a bakery door | things | to do |
+| I | A fine shadow of the sun round what is in focus, and brightness by region for windows seen from inside | engine | in work |
 | H | Hands and poses: both hands on the grip lever in worn gloves, pouring from a kettle, cooking, washing up, the sofa, the piano, a child with bricks, cards that change hands; room light for everybody indoors | people | in work |
 
 ## Rules for whoever builds a part
@@ -105,15 +104,17 @@ Everything here stays in the city for every visitor. Nothing is a film set: the 
 
 ### Frames things agree on
 
-- **The car** (`c`): origin on the road in the middle of the footprint, -z ahead, +x to the driver's right, y up. The camera comes in at the open window on the passenger's side at (1.6, 1.25, -0.20), passes (0, 1.27, -0.20), leaves at (-1.6, 1.25, -0.20). Driver's head behind z = -0.05, wheel in front of z = -0.35 there.
-- **The Powell car** (`p`): origin at half length on top of the rails, -z ahead. The camera crosses from (2.2, 2.0, -2.75) to (-2.2, 2.0, -2.45), over the front benches, 37 cm ahead of the lever's knob at (0, 1.72, -2.23) and 30 cm above it. The seat at z = -2.60 on either side stays empty.
+- **The car** (`c`): origin on the road in the middle of the footprint, -z ahead, +x to the driver's right, y up. The camera comes in at the open window on the passenger's side and leaves at the driver's; the line is measured with the real driver in place (`THROUGH.ev` in `src/world/assets/cars/staged.js`, checked by `tools/cabintest.mjs`). The film takes the car at second 57 of its way `crooked`.
+- **The Powell car** (`p`): origin at half length on top of the rails, -z ahead. The camera crosses on `THROUGH.west`: (2.2, 2.02, -1.99), (0, 1.93, -2.54), (-2.2, 1.97, -3.09), a curve through the three; least air 20 cm at the middle posts, 37 cm to the lever's knob. A straight line across is not free: posts and grab poles stand at z -2.54 on both sides. The film takes the car at second 27.4 of its way `hyde`.
+- **Grant Avenue**: windows of house 11669 at x 1173.6 to 1173.9, z 850.9 and 852.6, y 38.75, 34.95 and 31.2, normal (0.987, 0, -0.163). Lanterns hang from (1174.9, 32.6, 856.2) to (1187.2, 32.7, 854.2), so the camera leaves the wall by y 30.5 to the north.
+- **Clay Street**: axis z = 793.5 - (x - 1174) * 0.162, free of buildings from x 1180 to 2100 except a footbridge 7 m high at x 1752.
 - **Pouring coffee** (in the frame of whoever pours: origin between the feet, +x to their right, -z ahead, floor at y = 0, counter 0.91 high): middle of the filter's rim (0.02, 1.12, -0.42), tip of the spout (0.05, 1.20, -0.40), right hand round the kettle's handle at (0.26, 1.21, -0.30), left hand flat on the counter at (-0.22, 0.93, -0.34). One pour lasts 12 s of the city and repeats.
 - **House 77**: in through the kitchen window with its middle at (-281.41, 47.20, -70.45), lower sash up, 0.71 by 0.64 clear; out through the living room window with its middle at (-293.13, 47.29, -62.91), 0.85 by 0.74 clear. The straight line between the two is free of furniture at that height. The person who pours stands off the line, on the south side.
 
 ## How it is made
 
 1. Every station gets a still first, in full size, and is worked on until it stands as a photograph.
-2. The path is tuned in drafts of 960 by 540 with 4 moments a picture: a minute of film in about two minutes.
+2. The path is tuned in drafts of 960 by 540 with 4 moments a picture. The fast stretches have a short shutter (90 degrees), so that they stay crisp.
 3. A critic who did not build it looks at a sheet of 60 stills, one for every second, and names the worst five. Fix, repeat.
 4. The final film: 3840 by 2160, 60 pictures a second, 32 moments each. One to two hours on an RTX 4090.
 5. Sound comes last. Nothing is planned that needs a licence: wind, wings, a bell, a kettle can be made by ourselves. Music only with a licence the owner agreed to.
