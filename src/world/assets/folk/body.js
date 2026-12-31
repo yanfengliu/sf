@@ -12,6 +12,7 @@ const LEG = [B.thighL, B.shinL, B.footL, B.thighR, B.shinR, B.footR];
 
 // p: person, M and o: the pose, dt: seconds since the last call (0 while time stands still), row and q: where the numbers go. Starts afresh after a jump.
 export function flesh(p, M, o, dt, time, row, q) {
+  if (!(Math.hypot(M[o], M[o + 1], M[o + 2]) > 1e-6)) { p.flesh = null; row.fill(0, q, q + NUMBERS); row[q + SCALE] = 1; return; } // no attitude yet (it is still being planned, or somebody has just come): lengths would come out as 0 / 0 and stay with the body for good
   const it = p.v.it, S = p.flesh, fresh = !S || dt > .2, s = S && !fresh ? S : p.flesh = { m: new Float64Array(32), x: new Float64Array(36), v: new Float64Array(36), t: new Float64Array(36), breath: rnd(p.seed, 31) + time * .25 }, k = Math.hypot(M[o], M[o + 1], M[o + 2]), soon = fresh ? 1 : 1 - Math.exp(-dt / .05), mus = it.muscles, soft = it.soft, n = Math.min(8, Math.max(1, Math.ceil(dt * 240))), h = dt / n;
   // A muscle keeps its volume: as the line between its two ends gets shorter, the belly in the middle gets thicker. The tendons do not change.
   for (let i = 0; i < mus.length; i++) { const m = mus[i]; on(M, o, m[0], m[1], m[2], m[3], A); on(M, o, m[4], m[5], m[6], m[7], C); const L0 = m[10], L = Math.hypot(A[0] - C[0], A[1] - C[1], A[2] - C[2]) / k, belly = .58 * L0, now = Math.max(belly * .4, belly - (L0 - L)), f = clamp(Math.sqrt(belly / now) - 1, -.28, .60); s.m[i] += (m[8] * m[9] * f - s.m[i]) * soon; row[q + MUSCLES + i] = s.m[i]; }

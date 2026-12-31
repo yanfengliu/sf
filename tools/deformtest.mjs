@@ -1,7 +1,7 @@
 // node tools/deformtest.mjs — one walker, an arriving cast and the motion kept between frames.
 import assert from 'node:assert/strict';
 import { Deform, SLOTS, WIDE, TALL, ROUNDS } from '../src/world/assets/folk/deform.js';
-import { NUMBERS } from '../src/world/assets/folk/body.js';
+import { NUMBERS, SCALE, flesh } from '../src/world/assets/folk/body.js';
 import { ROW } from '../src/world/assets/folk/pose.js';
 
 const it = { muscles: [], soft: Array(11).fill([0, 0, 0, 0, 0, 0, 0]), bind: new Float32Array(240) };
@@ -81,4 +81,10 @@ for (const hz of [60, 120, 240]) for (const group of [false, true]) {
   frame(2, 0);
   assert.equal(copies.size, group ? 0 : 3);
 }
-console.log('Single walker, cast growth, retained motion and context restart at 60/120/240 Hz passed.');
+// Somebody whose attitude is still missing for a picture (a row of zeros) must not keep broken numbers: neck, trunk and legs would be gone for good.
+{
+  const body = { muscles: Array.from({ length: 30 }, (_, i) => [i % 5, 0, i * .01, 0, i % 5 + 1, 0, .2 + i * .01, 0, .01, 1, .2]), soft: Array.from({ length: 11 }, (_, i) => [i % 5, 0, .1, .05, 14, .3, .02]), bind: new Float32Array(240), tail: [0, 0, 0, 0, -.2, -.05, 1] };
+  const p = { v: { it: body }, seed: 4 }, stands = new Float32Array(ROW), none = new Float32Array(ROW), row = new Float32Array(NUMBERS); for (let b = 0; b < ROW; b += 12) { stands[b] = stands[b + 5] = stands[b + 10] = 1; stands[b + 7] = 1; }
+  const whole = () => row.every(x => x - x === 0); for (const [M, n] of [[stands, 3], [none, 1], [stands, 40], [none, 3], [stands, 3]]) for (let i = 0; i < n; i++) { flesh(p, M, 0, 1 / 60, i / 60, row, 0); assert(whole(), 'broken numbers'); assert(row[SCALE] > .9); }
+}
+console.log('Single walker, cast growth, retained motion, an empty attitude and context restart at 60/120/240 Hz passed.');
