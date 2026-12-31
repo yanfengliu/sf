@@ -1,8 +1,8 @@
-// Who is at home when, and what they do there: the hours at home of a day that has happened, for the rooms behind the windows (../world/life/athome/).
+// Who is at home when, and what they do there: the hours at home of a day that has happened, for the rooms behind the windows (../world/life/athome/). And who sits in restaurants, cafés and bars, see eaters() below.
 //   const homes = indoors(new View(day), { box })      → [{ house, home, people: [{ p, age, sex, mate, guest, kin, stays: [[from, until, DO, group], …] }] }], seconds after four in the morning
 // house, home: the numbers of the simulation (world.js). mate: number in the list of whoever shares the bed, or -1. guest: a visitor, a nanny, a carer, somebody who cleans. kin: one of the family, not a flatmate.
 // group: two who watch different things have different numbers; 0 where it does not matter. Children under four are not in the list, because nobody that small is drawn. Pure: reads the record of the day and changes nothing.
-import { ACT } from './acts.js'; import { supper } from './acts.js'; import { AT, homeLoc } from './world.js'; import { DO, doingOf } from '../world/life/athome/doing.js';
+import { ACT, WHY, act } from './acts.js'; import { supper } from './acts.js'; import { AT, homeLoc } from './world.js'; import { DO, doingOf } from '../world/life/athome/doing.js';
 const SMALL = 4, BRIEF = 150; // years; seconds: whatever is shorter belongs to what they did before
 const word = s => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return 1 + h % 15; };
 
@@ -21,3 +21,20 @@ export function indoors(view, { box = null, homes = null } = {}) {
 }
 // The couples of a household by the census's word for how each is related to the first person: 20 that one, 21 to 24 wife, husband or partner, 25 to 27 child, 29 parent, 31 parent-in-law, 32 child-in-law.
 function couples(W, l) { const m = new Map(), of = (...r) => l.filter(p => !m.has(p) && r.includes(W.get(p, 'rel'))), tie = (a, b) => { if (a !== undefined && b !== undefined && a !== b) { m.set(a, b); m.set(b, a); } }, wed = p => W.get(p, 'mar') === 1; tie(of(20)[0], of(21, 22, 23, 24)[0]); for (const r of [29, 31]) { const q = of(r).filter(wed); tie(q[0], q[1]); } for (const p of of(32)) tie(p, of(25, 26, 27).filter(q => wed(q) && Math.abs(W.age(q) - W.age(p)) < 15)[0]); return m; }
+
+// Who sits in the restaurants, cafés and bars of a part of the city that day, who looks round in its other shops, and who works there where one sees it: [{ place, house, food, x, z, parties: [{ from, until, does, people: [{ p }] }] }], for the rooms behind the show windows (../world/life/athome/tables.js).
+//   place, house: the numbers of the simulation (world.js). does: eat, coffee, drinks, look (from shelf to shelf), or for one of those who work there: tables (they wait on people), counter; whoever cooks is behind the kitchen door. A party is whoever came together: a household, friends, visitors of the city.
+const FOOD = { restaurant: 'restaurant', grill: 'restaurant', fishhouse: 'restaurant', breakfast: 'restaurant', cafe: 'cafe', icecream: 'cafe', sweets: 'cafe', deli: 'cafe', bakery: 'bakery', bar: 'bar', club: 'bar', ...Object.fromEntries(['grocery', 'corner', 'greens', 'butchery', 'liquor', 'pharmacy', 'gifts', 'clothes', 'jewels', 'things', 'flowers', 'gallery'].map(k => [k, 'wares'])) }, LOOKS = { browse: 'look', shop: 'look' }, SEATED = { eat: 'eat', meal: 'eat', buffet: 'eat', bite: 'eat', snack: 'eat', coffee: 'coffee', cone: 'coffee', ice: 'coffee', drinks: 'drinks' };
+const TABLES = /waiting tables|few tables|busiest|wiping tables|setting the tables|seating|clearing|on the floor|closing out|water jugs|folding napkins|silverware/, COUNTER = /coffee|counter|drinks|ice cream|display|register|serving|milk|reservations|glasses|the bar|bottles|phone|customer|pastries|lemons|takings/;
+export function eaters(view, { box }) {
+  const { S, W } = view, out = new Map(), rows = new Map(); for (let p = 0; p < S.loaded.length; p++) if (S.loaded[p]) for (const e of view.entries(p)) {
+    if (!(e.a >= 0 && e.a < AT.HOME) || e.b >= 0 && e.b !== e.a) continue; const food = FOOD[W.kind(e.a)]; if (!food) continue; let q = rows.get(e.a); if (!q) { const [x, z] = W.xz(e.a), house = W.place.phouse[e.a]; rows.set(e.a, q = { place: e.a, house, food, x, z, on: house >= 0 && x >= box[0] && x < box[2] && z >= box[1] && z < box[3], l: [] }); } if (!q.on) continue; const what = ACT[e.what], from = Math.round(e.t), until = Math.round(e.end); if (until - from < BRIEF) continue;
+    if (what === 'work' || what === 'longer') { const task = (e.task ?? '').split('|')[0], does = food === 'wares' ? 'counter' : TABLES.test(task) ? 'tables' : COUNTER.test(task) ? 'counter' : null; if (does) q.l.push({ p, from, until, does, with: -1 }); continue; }
+    const does = (food === 'wares' ? LOOKS : SEATED)[what]; if (!does || what === 'bite' && (e.arg === act.coffee || WHY[e.why] === 'habit')) continue; q.l.push({ p, from, until, does, with: e.led ?? (what !== 'bite' && e.more > 1 && e.arg >= 0 ? e.arg : -1) }); // a coffee to go is drunk outside
+  }
+  for (const [place, q] of rows) if (q.on && q.l.length) {
+    const top = q.l.map((_, i) => i), root = i => { while (top[i] !== i) i = top[i] = top[top[i]]; return i; }, by = new Map(); q.l.forEach((g, i) => { const l = by.get(g.p); if (l) l.push(i); else by.set(g.p, [i]); }); q.l.forEach((g, i) => { if (g.with >= 0) for (const j of by.get(g.with) ?? []) { const o = q.l[j]; if (o.does === g.does && Math.min(o.until, g.until) - Math.max(o.from, g.from) > .5 * (g.until - g.from)) top[root(i)] = root(j); } });
+    const groups = new Map(); q.l.forEach((g, i) => { const r = root(i); (groups.get(r) ?? groups.set(r, []).get(r)).push(g); }); const parties = []; for (const l of groups.values()) { const seen = new Set(), who = l.filter(g => !seen.has(g.p) && seen.add(g.p)); parties.push({ from: Math.min(...l.map(g => g.from)), until: Math.max(...l.map(g => g.until)), does: l[0].does, people: who.map(g => ({ p: g.p })) }); }
+    out.set(place, { place, house: q.house, food: q.food, x: q.x, z: q.z, parties: parties.sort((a, b) => a.from - b.from || a.people[0].p - b.people[0].p) });
+  } return [...out.values()].sort((a, b) => a.place - b.place);
+}

@@ -7,6 +7,7 @@
 //   lamps(S, T)  → Map room → 0 dark, 1 one lamp, 2 all, 3 the television and a lamp                                  what the people need; rooms that are missing are dark
 import { DO, DOING, WANTS, lightOf } from './doing.js';
 import { sizes } from './places.js';
+import { evening, serve, told } from './shops.js';
 
 const mix = (...a) => { let h = 2166136261; for (const v of a) { h ^= v | 0; h = Math.imul(h, 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; } return (h >>> 0) / 4294967296; };
 const BEDROOM = /^(bed|guest)/, WET = /bath|wc/, PRIVATE = new Set([DO.phone, DO.read, DO.desk, DO.write, DO.rest, DO.lie, DO.stretch, DO.yoga, DO.call, DO.nap, DO.play, DO.fold]), TOGETHER = new Set([DO.homework, DO.tutor, DO.eat, DO.talk, DO.cards, DO.watch, DO.toys, DO.mind, DO.feed, DO.help, DO.coffee]), FLOOR = /^(floor|play|tvfloor|open)$/;
@@ -19,10 +20,13 @@ export function match(homes, families) {
   const F = families.map((f, i) => [i, f.people.filter(p => !p.guest).length]).sort((a, b) => b[1] - a[1] || a[0] - b[0]), H = homes.slice().sort((a, b) => (a.kind === 'guest') - (b.kind === 'guest') || b.sleeps - a.sleeps || b.front - a.front || b.area - a.area || a.id - b.id), of = new Map(); F.slice(0, H.length).forEach(([i], k) => of.set(H[k].id, i)); return { of, left: F.slice(H.length).map(f => f[0]) };
 }
 
-// cast: homes with people of a film instead of those who live there: [{ home, people: [{ p, age, sex, mate, kin, near, want, spot, stays }] }]. home: number of the plan's home; left out, the one of the first `spot`, or the one nearest to the first `near`. near: [x, y, z], a place in the world they keep close to, such as the window they are to be seen in; want: a list as in WANTS (doing.js) instead of the usual one.
+// cast: homes with people of a film instead of those who live there: [{ home, people: [{ p, age, sex, mate, kin, near, want, spot, on, stays }] }]. home: number of the plan's home; left out, the one of the first `spot`, or the one nearest to the first `near`. near: [x, y, z], a place in the world they keep close to, such as the window they are to be seen in; want: a list as in WANTS (doing.js) instead of the usual one; on: sizes that shall differ from those of their place.
+// or [{ shop: true or number of the plan's shop or 'all', near, full, seed, bodies }]: guests in a restaurant, customers in a shop, see evening() in shops.js; near: [x, y, z] a place in the world close to its window.
 // spot: { at: [x, y, z], heading, seat, clip, on }: exactly there, whatever the plan has in that place. y: anywhere in the storey; heading and on: as in ../../assets/folk/crowd.js; seat: how high they sit above the floor, 0: they stand.
-export function settle(places, families, day = 0, cast = []) {
-  const film = new Map(cast.map(c => [c.home ?? places.roomAt(...(c.people.find(p => p.spot)?.spot.at ?? [1e9, 0, 0]))?.home ?? closest(places.list, c.people.find(p => p.near)?.near), c])), { of, left } = match(places.homes.filter(h => !film.has(h.id)), families), homes = [], spare = []; for (const h of places.homes) { if (film.has(h.id)) { homes.push(live(places, h, film.get(h.id), -1, day)); continue; } const i = of.get(h.id); if (i === undefined) { spare.push(h.id); continue; } homes.push(live(places, h, families[i], i, day)); } return { homes, spare, left, places };
+// out: what the simulation knows about the restaurants of the house, see tables.js: their guests sit there all day long, each for as long as they stay (many: they are too many to be kept as people of a home, see pack() in stays.js).
+export function settle(places, families, day = 0, cast = [], out = []) {
+  const film = new Map(cast.filter(c => c.shop === undefined).map(c => [c.home ?? places.roomAt(...(c.people.find(p => p.spot)?.spot.at ?? [1e9, 0, 0]))?.home ?? closest(places.list, c.people.find(p => p.near)?.near), c])), { of, left } = match(places.homes.filter(h => !film.has(h.id)), families), homes = [], spare = []; for (const h of places.homes) { if (film.has(h.id)) { homes.push(live(places, h, film.get(h.id), -1, day)); continue; } const i = of.get(h.id); if (i === undefined) { spare.push(h.id); continue; } homes.push(live(places, h, families[i], i, day)); }
+  const guests = places.shops?.length && out.length ? told(places, out) : null; for (const s of places.shops ?? []) { const c = cast.find(c => c.shop === s.id || c.shop === true && closest(places.list.filter(q => q.glass !== undefined), c.near) === s.id) ?? cast.find(c => c.shop === 'all'); if (c) homes.push(serve(places, s, evening(places, s, c.shop === 'all' ? { ...c, seed: (c.seed ?? 1) * 41 + s.id } : c), day)); else if (guests?.has(s.id)) homes.push({ ...serve(places, s, guests.get(s.id), day), many: true }); } return { homes, spare, left, places };
 }
 
 const closest = (list, at) => { let b = null, d = 1e9; if (at) for (const q of list) { const e = Math.hypot(q.x - at[0], (q.y + 1.2 - at[1]) * 2, q.z - at[2]); if (e < d) { d = e; b = q; } } return b?.home; };
@@ -86,6 +90,7 @@ export function at(S, T) {
 export function shape(h, x, s) {
   const q = s.q; if (!q) return { person: x.p, home: h.id, room: -1, place: null, act: DOING[s.do], clip: null, heading: 0, seat: 0, light: 0 };
   let { x: X, z: Z, y } = q, on = q.on ?? (s.clip ? sizes(s.clip, q) : {}), clip = s.clip; if (q.kind === 'bed' && s.part) { const n = x.nest; if (n && h.people.some(o => o !== x && o.nest?.q === q)) { clip = 'together'; Object.assign(on, { number: n.number, part: s.part, wide: q.wide }); } else { const e = s.part * q.wide / 4; X += Math.cos(q.heading) * -e; Z += Math.sin(q.heading) * e; on.wide = q.wide / 2; } } // half of a wide bed
+  if (x.on) on = { ...on, ...x.on };
   return { person: x.p, home: h.id, room: q.room, place: q.id, act: DOING[s.do], clip, heading: q.heading, seat: q.up, light: lightOf(s.do), x: X, y: y + q.up, z: Z, on, kind: q.kind };
 }
 // What light the people in each room need after dark: the greatest of all who are in it, but none where somebody sleeps, unless the others there need it to see.
