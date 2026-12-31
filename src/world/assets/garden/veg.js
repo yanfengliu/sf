@@ -99,8 +99,8 @@ vec3 ofHead(vec3 t, float phase, float soil) {
 // Late-season flower colour. t: the plant's fresh colour, age 0..1, r: this floret, rim: how close to the petal's edge.
 vec3 bloom(vec3 t, float age, float r, float rim) {
   if (age > ${YOUNG.toFixed(3)}) return mix(mix(vec3(0.30, 0.40, 0.115), vec3(0.50, 0.54, 0.24), sat(r)), t, 0.10 + 0.22 * r + 0.30 * rim); // just opened: small, greenish, the colour comes in from the edges
-  float g = sat(age + (r - 0.5) * 0.55 * smoothstep(0.06, 0.45, age)), l = lum(t); vec3 dusty = mix(vec3(l * 0.95 + 0.04), t, 0.62) * vec3(0.93, 0.84, 0.76), green = mix(vec3(0.37, 0.355, 0.145), t, 0.25), paper = mix(vec3(0.33, 0.20, 0.105), t, 0.12);
-  vec3 c = mix(t, dusty, smoothstep(0.12, 0.42, g)); c = mix(c, r > 0.42 ? green : dusty * 0.86, smoothstep(0.36, 0.60, g)); c = mix(c, paper * (0.75 + 0.5 * r), smoothstep(0.62, 0.90, g)); return mix(c, paper * 0.62, rim * smoothstep(0.22, 0.60, g) * 0.75);
+  float g = sat(age + (r - 0.5) * 0.36 * smoothstep(0.06, 0.45, age)), l = lum(t); vec3 dusty = mix(vec3(l * 0.95 + 0.04), t, 0.62) * vec3(0.93, 0.84, 0.76), green = mix(vec3(0.37, 0.355, 0.145), t, 0.25), paper = mix(vec3(0.30, 0.205, 0.120), t, 0.12);
+  vec3 c = mix(t, dusty, smoothstep(0.12, 0.42, g)); c = mix(c, mix(dusty * 0.86, green, 0.85 * smoothstep(0.20, 0.85, r)), smoothstep(0.36, 0.60, g)); /* one flower a little ahead of the other, but no two colours side by side: that looks like confetti from near */ c = mix(c, paper * (0.75 + 0.5 * r), smoothstep(0.62, 0.90, g)); return mix(c, paper * 0.62, rim * smoothstep(0.22, 0.60, g) * 0.75);
 }
 `;
 export const PETALS = BLOOM + /* glsl */`
