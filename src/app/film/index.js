@@ -8,7 +8,7 @@ import { zoomOf } from '../../world/buildings/near.js';
 import { Cast } from './cast.js';
 import { arrive, furnished, gather } from './clock.js';
 import { Found, Stage, paint, run, until } from './events.js';
-import { CLOCK, even, faults, filmOf, fine, goesOn, irisOf, mark, shotOf, spread, view } from './plan.js';
+import { CLOCK, even, faults, filmOf, fine, goesOn, irisOf, mark, pictures, shotOf, spread, view } from './plan.js';
 import { Recorder } from './record.js';
 
 const D = Math.PI / 180, { max, min, abs, round, tan, hypot } = Math, EVERY = 0.004; // hours the sun moves before the light is worked out anew
@@ -16,11 +16,12 @@ const AHEAD = 1.2, NEAR = 0.02; // how many seconds the city is told in advance 
 const nap = ms => new Promise(ok => setTimeout(ok, ms)), _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
 
 export class Film {
-  constructor(sf) { Object.assign(this, { sf, F: null, q: null, t: 0, cast: null, rough: false, iris: null, metering: false, sec: 0, on: false, playing: false, busy: false, takes: 0, tall: new Map(), size: null, picture: null, onChange: null }); }
+  constructor(sf) { Object.assign(this, { sf, F: null, q: null, t: 0, cast: null, rough: false, iris: null, metering: false, sec: 0, on: false, playing: false, busy: false, stale: false, takes: 0, tall: new Map(), size: null, picture: null, onChange: null }); }
   get e() { return this.sf.engine; }
   // Heights above the ground that have been measured where the camera is going; everywhere else the city as it is known from afar.
   ground = (x, z) => this.tall.get(`${x},${z}`) ?? this.sf.groundAt(x, z);
-  load(plan) { this.F = filmOf(plan, this.ground); this.plan = plan; this.fine = false; this.iris = irisOf(plan); this.cast?.leave(); this.cast = null; if (this.q) this.q = this.F.shots[min(this.F.shots.length - 1, max(0, this.n ?? 0))]; return this; }
+  // Whoever is on the way to a second of the film before gives up (takes), and playing on begins with taking the places of the new one (stale).
+  load(plan) { this.F = filmOf(plan, this.ground); this.plan = plan; this.takes++; this.busy = false; this.stale = this.on; this.fine = false; this.iris = irisOf(plan); this.cast?.leave(); this.cast = null; if (this.q) this.q = this.F.shots[min(this.F.shots.length - 1, max(0, this.n ?? 0))]; return this; }
   faults(plan = this.plan) { const S = this.sf.solids; return faults(plan, (x, z, y) => this.sf.groundAt(x, z, y), (x, y, z) => { const h = S?.inside?.(x, z); return h && h.top > y && y > this.sf.groundAt(x, z) ? 'a house' : null; }); }
   // Says who draws the next picture of the page: the film, or the page itself.
   get leads() { return this.on; }
@@ -30,17 +31,17 @@ export class Film {
   // Puts the city and the camera to second t of the film. Loads whatever belongs there; the last picture stays until then.
   // on: a film of one take goes on into its next chapter: other people, another hour, the same camera
   async go(t, { exact = false, on = false } = {}) {
-    const F = this.F, mine = ++this.takes; this.take(); this.t = max(0, min(t, F.length)); let q = F.at(this.t); const s = min(q.length, this.t - q.start); this.busy = true; this.onChange?.();
+    const F = this.F, mine = ++this.takes, here = () => this.takes === mine; this.take(); this.t = max(0, min(t, F.length)); let q = F.at(this.t); const s = min(q.length, this.t - q.start); this.busy = true; this.onChange?.();
     try {
-      this.stage?.leave(); this.stage = null; this.found = null; this.doing = 'measure'; await this.measure(q); if (this.takes !== mine) return false; this.n = F.shots.indexOf(q); if (F.take) { const f = filmOf(F.film, this.ground); F.take = f.take; F.shots = f.shots; } else { const fresh = shotOf(q.shot, F.film, this.ground); fresh.start = q.start; fresh.since = q.since; F.shots[this.n] = fresh; } q = this.q = F.shots[this.n]; if (F.film.cast && !this.cast) { this.doing = 'cast'; if (this.sf.dress) await furnished(this.sf); if (this.takes !== mine) return false; const C = await Cast.of(this.sf, F, this.ground); if (this.takes !== mine) { C.leave(); return false; } this.cast = C; } await this.sharpen(); if (this.takes !== mine) return false;
-      const past = q.world(s), cue = q.shot.cue; this.doing = 'arrive'; if (F.take) this.sf.clock = CLOCK + q.since + past; this.cast?.set(q.since + past, 0); this.place(q, s); this.watch(q, s); q.lead = 0; await arrive(this.sf, this.anew(q.hour + (cue ? 0 : past / 3600)), q.day, { on }); if (this.takes !== mine) return false;
+      this.stage?.leave(); this.stage = null; this.found = null; this.doing = 'measure'; await this.measure(q, here); if (this.takes !== mine) return false; this.n = F.shots.indexOf(q); if (F.take) { const f = filmOf(F.film, this.ground); F.take = f.take; F.shots = f.shots; } else { const fresh = shotOf(q.shot, F.film, this.ground); fresh.start = q.start; fresh.since = q.since; F.shots[this.n] = fresh; } q = this.q = F.shots[this.n]; if (F.film.cast && !this.cast) { this.doing = 'cast'; if (this.sf.dress) await furnished(this.sf, { here }); if (this.takes !== mine) return false; const C = await Cast.of(this.sf, F, this.ground); if (this.takes !== mine) { C.leave(); return false; } this.cast = C; } await this.sharpen(); if (this.takes !== mine) return false;
+      const past = q.world(s), cue = q.shot.cue; this.doing = 'arrive'; if (F.take) this.sf.clock = CLOCK + q.since + past; this.cast?.set(q.since + past, 0); this.place(q, s); this.watch(q, s); q.lead = 0; await arrive(this.sf, this.anew(q.hour + (cue ? 0 : past / 3600)), q.day, { on, here }); if (this.takes !== mine) return false;
       if (cue) { this.doing = 'wait'; q.lead = await this.wait(q, past); if (this.takes !== mine) return false; } this.doing = 'stage'; if (this.takes !== mine) return false; if (q.shot.follow) { const f = q.shot.follow; this.found = await Found.near(this.sf, f); if (!this.found) throw new Error(`nobody to follow near ${f.at?.map(round).join(', ')}`); }
-      this.gone = past; this.lit = null; this.light(q, s, true); this.stage = new Stage(this.sf, q, (x, z) => this.sf.groundAt(x, z)); this.stage.update(s, 0); this.cast?.set(q.since + past, 0); this.place(q, s, null, 0); this.watch(q, s); this.doing = 'gather'; await gather(this.sf); this.doing = 'people'; if (this.stage.people.length) await this.sf.dress.people.draw.settle(this.e.camera); this.sf.photos?.flush?.(); this.e.first = true; if (!on) this.e.warm = 0; this.doing = null; if (exact) return true; this.draw(s, 0); return true;
+      this.gone = past; this.lit = null; this.light(q, s, true); this.stage = new Stage(this.sf, q, (x, z) => this.sf.groundAt(x, z)); this.stage.update(s, 0); this.cast?.set(q.since + past, 0); this.place(q, s, null, 0); this.watch(q, s); this.doing = 'gather'; await gather(this.sf); this.doing = 'people'; if (this.stage.people.length) await this.sf.dress.people.draw.settle(this.e.camera); this.sf.photos?.flush?.(); this.e.first = true; if (this.takes !== mine) return false; if (!on) this.e.warm = 0; this.doing = null; this.stale = false; if (exact) return true; this.draw(s, 0); return true;
     } finally { if (this.takes === mine) { this.busy = false; this.onChange?.(); } }
   }
-  // Heights written as "~h" need the exact ground, which is only there once the camera has been near.
-  async measure(q) {
-    if (q.own) return; const c = this.e.camera, was = c.position.clone(), F = this.F, ways = Object.values(F.film.cast ?? {}).flatMap(o => [...Array.isArray(o.path) ? o.path : [], ...o.at ? [o] : []]); let moved = false; for (const p of [...F.take ? F.film.camera : q.shot.camera, ...F.take ? ways : []]) for (const k of ['at', 'look']) { const v = p[k], on = typeof p.on === 'object' ? p.on?.[k] : p.on; if (!v || on || typeof v[1] !== 'string' || this.tall.has(`${v[0]},${v[2]}`)) continue; moved = true; c.position.set(v[0], this.sf.groundAt(v[0], v[2]) + 5, v[2]); await this.sf.sheets.settle(c.position, 1); this.tall.set(`${v[0]},${v[2]}`, this.sf.groundAt(v[0], v[2])); } if (moved) c.position.copy(was);
+  // Heights written as "~h" need the exact ground, which is only there once somebody has asked for it from near by. The camera stays where it is meanwhile, and nobody goes on asking once the film is closed or another one is there.
+  async measure(q, here = () => true) {
+    if (q.own) return; const p = new THREE.Vector3(), F = this.F, ways = Object.values(F.film.cast ?? {}).flatMap(o => [...Array.isArray(o.path) ? o.path : [], ...o.at ? [o] : []]); for (const o of [...F.take ? F.film.camera : q.shot.camera, ...F.take ? ways : []]) for (const k of ['at', 'look']) { const v = o[k], on = typeof o.on === 'object' ? o.on?.[k] : o.on; if (!v || on || typeof v[1] !== 'string' || this.tall.has(`${v[0]},${v[2]}`)) continue; p.set(v[0], this.sf.groundAt(v[0], v[2]) + 5, v[2]); await this.sf.sheets.settle(p, 1); if (!here()) return; this.tall.set(`${v[0]},${v[2]}`, this.sf.groundAt(v[0], v[2])); }
   }
   // What the eyes mirror that the lens comes close to (mirror: the second of the film at which they are seen best): the city round them, taken once before the film from their own place, in its own light.
   async mirrors(from, to) {
@@ -84,7 +85,7 @@ export class Film {
   // ---- in the page
   // Called for every picture of the page. True: the film has drawn it.
   frame(dt) {
-    if (!this.on) return false; if (this.busy || !this.q) return true; if (!this.playing) return true; const q = this.q; dt = min(dt, 0.1); this.t += dt; let s = this.t - q.start;
+    if (!this.on) return false; if (this.busy || !this.q || !this.playing) return true; if (this.stale) { this.go(this.t).catch(e => this.trouble(e)); return true; } const q = this.q; dt = min(dt, 0.1); this.t += dt; let s = this.t - q.start;
     if (s >= q.length) { if (this.n + 1 >= this.F.shots.length) { this.playing = false; this.t = this.F.length; this.onChange?.(); return true; } this.go(this.F.shots[this.n + 1].start, { on: !!this.F.take }).catch(e => this.trouble(e)); return true; }
     this.light(q, s); this.pass(q, s, dt); this.watch(q, s); this.sf.stream(); this.draw(s, dt); this.over(s); this.onTime?.(this.t); return true;
   }
@@ -96,7 +97,7 @@ export class Film {
     if (this.shaded) return; this.shaded = true; const { e } = this, P = e.pFinal, was = P.render, plain = Object.getPrototypeOf(P).render, U = P.uniforms, X = e.exposure, G = U.uGrade.value, W = U.uWB.value, half = e.exp?.[0].texture.type === THREE.HalfFloatType, one = half ? new Uint16Array(4) : new Float32Array(4), gain = () => Math.log2(e.sky.gain || 1);
     P.render = (...a) => {
       const l = this.on && !this.metering ? this.iris?.(this.sec) : null; if (!l) { was.apply(P, a); if (this.metering) { e.r.readRenderTargetPixels(e.exp[e.eye], 0, 0, 1, 1, one); const K = X.uKey.value, m = (half ? THREE.DataUtils.fromHalfFloat(one[0]) : one[0]) - K.x; this.measured = [min(13, max(-5, K.w - K.x - m * (m < 0 ? K.y : K.z))) + gain(), G.x, G.y, W.x, W.y, W.z]; e.warm = 0; } return; }
-      const auto = X.uAuto.value, ev = X.uEV.value, y = G.y; X.uAuto.value = 0; X.uEV.value = ev + l[0] - gain(); e.picture(l[1]); G.y = l[2]; W.set(l[3], l[4], l[5]); plain.apply(P, a); X.uAuto.value = auto; X.uEV.value = ev; G.y = y;
+      const auto = X.uAuto.value, ev = X.uEV.value, y = G.y; X.uAuto.value = 0; X.uEV.value = ev + l[0] - gain(); e.picture(l[1]); G.y = l[2]; W.set(l[3], l[4], l[5]); try { plain.apply(P, a); } finally { X.uAuto.value = auto; X.uEV.value = ev; G.y = y; }
     };
   }
   // Goes through the film in small single pictures and notes how a camera sets itself that is used to each of them at once. -> rows for even() in plan.js, whose result belongs into the plan as light: { of, V }
@@ -105,43 +106,43 @@ export class Film {
   }
   // A film of one take has its light measured before it is recorded, unless its plan brings a measurement that still fits. The whole film: it is kept in the plan. A part: it serves this once, or with keep for all pieces of that part.
   async prelight({ from = 0, to = Infinity, say, stop, keep = from <= 0 && to >= this.F.length } = {}) {
-    const P = this.plan; if (!P.camera || P.light?.of === mark(P)) return false; this.iris = null; const rows = await this.meter({ from: max(0, from - 1), to: min(this.F.length, to + 1), say, stop }); if (!rows.length) return false; const light = { of: mark(P), V: even(rows) }; if (keep) P.light = light; this.iris = irisOf({ light }); return true;
+    const P = this.plan; if (!P.camera || P.light?.of === mark(P)) return false; this.iris = null; const rows = await this.meter({ from: max(0, from - 1), to: min(this.F.length, to + 1), say, stop }); if (!rows.length || stop?.now) return false; /* half a measurement would hold the light of its last second to the end of the film */ const light = { of: mark(P), V: even(rows) }; if (keep) P.light = light; this.iris = irisOf({ light }); return true;
   }
   // The picture has the shape of the film, whatever the window looks like.
   fit(size = null) { const a = this.F.aspect, [w, h] = size ?? [min(innerWidth, innerHeight * a), min(innerHeight, innerWidth / a)].map(round); this.sf.frame = size ? [w, h, 1] : [w, h]; if (size) this.e.scale = 1; this.sf.resize(); document.body.classList.add('film'); document.body.style.setProperty('--shape', a); }
-  play() { this.playing = true; this.message = null; if (!this.on || !this.q || this.t >= this.F.length - 1e-3) this.go(this.t >= this.F.length - 1e-3 ? 0 : this.t).catch(e => this.trouble(e)); this.onChange?.(); }
+  play() { this.playing = true; this.message = null; if (!this.on || !this.q || this.stale && !this.busy || this.t >= this.F.length - 1e-3) this.go(this.t >= this.F.length - 1e-3 ? 0 : this.t).catch(e => this.trouble(e)); this.onChange?.(); }
   pause() { this.playing = false; this.onChange?.(); }
   // Back to the page as it was.
   close(back = true) {
-    this.takes++; this.playing = false; this.busy = false; if (!this.on) return; this.on = false; this.stage?.leave(); this.stage = null; this.cast?.leave(); this.cast = null; this.found = null; this.end(); const c = this.e.camera, w = this.was, { sf } = this; sf.eye = null; this.e.macro = null; c.near = w.near; if (c.view) c.clearViewOffset(); this.sheet?.getContext('2d').clearRect(0, 0, this.sheet.width, this.sheet.height); sf.frame = null; this.e.scale = w.scale; this.e.exposure.uEV.value = w.ev; if (w.local) this.e.exposure.uLocal.value.fromArray(w.local); document.body.classList.remove('film'); sf.resize();
+    this.takes++; this.playing = this.busy = this.stale = false; if (!this.on) return; this.on = false; this.stage?.leave(); this.stage = null; this.cast?.leave(); this.cast = null; this.found = null; this.end(); const c = this.e.camera, w = this.was, { sf } = this; sf.eye = null; this.e.macro = null; c.near = w.near; if (c.view) c.clearViewOffset(); this.sheet?.getContext('2d').clearRect(0, 0, this.sheet.width, this.sheet.height); sf.frame = null; this.e.scale = w.scale; this.e.exposure.uEV.value = w.ev; if (w.local) this.e.exposure.uLocal.value.fromArray(w.local); document.body.classList.remove('film'); sf.resize();
     if (back) { c.position.copy(w.p); c.quaternion.copy(w.q); } c.fov = back ? w.fov : c.fov; c.up.set(0, 1, 0); if (!back) { const a = new THREE.Euler().setFromQuaternion(c.quaternion, 'YXZ'); a.z = 0; c.quaternion.setFromEuler(a); } sf.setTime(back ? w.hour : this.lit ?? w.hour, back ? w.day : this.q?.day ?? w.day); c.updateProjectionMatrix(); this.e.reset(); sf.controls?.sync(); if (sf.controls) sf.controls.fov = c.fov; this.onChange?.();
   }
 
   // ---- finished pictures
-  // Picture number k of a shot, added up from many moments: what a camera would have caught while its shutter was open.
-  async shoot(q, k, n = this.F.samples) {
-    const { sf, e } = this, T = 1 / this.F.fps, s0 = k * T; e.shutter ??= new Shutter(); this.light(q, s0, false, true); const v = this.place(q, s0, null, T), open = v.shutter / 360 * T, still = open * v.speed < 1e-6 && !v.wide; this.watch(q, s0); if (!await gather(sf)) this.late = (this.late ?? 0) + 1; n = q.shot.samples ?? n; if (still) n = max(8, n >> 1);
+  // The picture at second s0 of a shot, added up from many moments: what a camera would have caught while its shutter was open.
+  async shoot(q, s0, n = this.F.samples) {
+    const { sf, e } = this, T = 1 / this.F.fps; e.shutter ??= new Shutter(); this.light(q, s0, false, true); const v = this.place(q, s0, null, T), open = v.shutter / 360 * T, still = open * v.speed < 1e-6 && !v.wide; this.watch(q, s0); if (!await gather(sf)) this.late = (this.late ?? 0) + 1; n = q.shot.samples ?? n; if (still) n = max(8, n >> 1);
     e.shutter.open(n, T, v.shutter / 360); e.exposure.uEV.value = v.ev; const wide = e.shutter.lens = v.wide ? { wide: v.wide, focus: v.focus } : null; if (wide) await e.shutter.ready(e); const S = wide ? e.shutter.pieces(n) : this.spots?.length === n ? this.spots : this.spots = spread(n); /* through a wide lens what is out of focus becomes a disc, however few moments there are (engine/lens.js) */ for (const m of S) { const s = s0 + m.t * open; this.pass(q, s, T / n); this.place(q, s, m, 0); e.render(T / n, sf.clock); }
     this.picture = e.r.domElement;
   }
   // A quick picture that nobody keeps: eyes, doors and whatever is dissolving go on as if the film had been running all along.
-  async hint(q, k) { const { sf, e } = this, T = 1 / this.F.fps, s = k * T; e.shutter ??= new Shutter(); this.light(q, s, false, true); this.pass(q, s, T); this.watch(q, s); if (!await gather(sf)) this.late = (this.late ?? 0) + 1; e.shutter.open(1, T); const v = this.place(q, s, null, 0); e.exposure.uEV.value = v.ev; e.render(T, sf.clock); }
+  async hint(q, s) { const { sf, e } = this, T = 1 / this.F.fps; e.shutter ??= new Shutter(); this.light(q, s, false, true); this.pass(q, s, T); this.watch(q, s); if (!await gather(sf)) this.late = (this.late ?? 0) + 1; e.shutter.open(1, T); const v = this.place(q, s, null, 0); e.exposure.uEV.value = v.ev; e.render(T, sf.clock); }
   // The picture at which the film stands, exactly as it will be in the file.
-  async still(n) { const q = this.q, s = this.t - q.start, k = round(s * this.F.fps); await this.shoot(q, k, n); this.end(); this.over(s); }
+  async still(n) { const q = this.q, { fps, take } = this.F, zero = take ? q.start : 0, s = this.t - q.start; await this.shoot(q, max(0, round((s + zero) * fps) / fps - zero), n); this.end(); this.over(s); }
   end() { if (!this.e.shutter) return; this.e.shutter.dispose(); this.e.shutter = null; this.spots = null; const c = this.e.camera; if (c.view?.enabled) c.clearViewOffset(); }
   // Records the film or some of its shots. size: [width, height], samples: moments per picture, say(done, all, seconds left), stop: { now: true } ends it early and keeps what is there. each(canvas, k): for whoever wants the pictures themselves
   async record({ size = this.F.size, fps = this.F.fps, samples = this.F.samples, shots = null, from = 0, to = Infinity, runup = this.F.take ? 1 : 0, rate, say, stop = {}, each = null, light = !each } = {}) {
-    if (this.recording) throw new Error('a film is being recorded in this page already'); if (light && !this.metering && !shots) await this.prelight({ from, to, say, stop });
-    const mine = this.F, keep = { fps: this.F.fps, samples: this.F.samples, size: this.F.size }; this.playing = false; Object.assign(this.F, { fps, samples, size }); let R = null, done = 0; const list = this.F.shots.map((q, i) => i).filter(i => !shots || shots.includes(i)), count = i => { const q = this.F.shots[i], a = max(0, Math.ceil((from - q.start) * fps - 1e-6)), b = min(round(q.length * fps), Math.ceil((to - q.start) * fps - 1e-6)); return [a, max(a, b)]; }, all = list.reduce((n, i) => { const [a, b] = count(i); return n + b - a; }, 0), t0 = performance.now(); this.recording = true; this.onChange?.();
+    if (this.recording) throw new Error('a film is being recorded in this page already'); if (light && !this.metering) { const S = shots?.map(i => this.F.shots[i]); await this.prelight({ from: S ? min(...S.map(q => q.start)) : from, to: S ? max(...S.map(q => q.start + q.length)) : to, say, stop }); }
+    const mine = this.F, keep = { fps: this.F.fps, samples: this.F.samples, size: this.F.size }; this.playing = false; Object.assign(this.F, { fps, samples, size }); let R = null, done = 0; const list = pictures(this.F, { fps, from, to, shots }), all = list.reduce((n, { a, b }) => n + b - a, 0), t0 = performance.now(); this.recording = true; this.onChange?.();
     try {
       await this.mirrors(from, to); R = each ? null : await Recorder.open({ width: size[0], height: size[1], fps, rate }); const sheet = new OffscreenCanvas(size[0], size[1]), g = sheet.getContext('2d', { alpha: false });
-      let ended = null; for (const i of list) {
-        const [a, b] = count(i); if (b <= a || stop.now) continue; const on = goesOn(this.F.take, ended, i, a), z = on ? a : a - min(a, round(runup * fps)); // on: one take goes on. Otherwise it begins a little earlier than its first picture
-        if (!await this.go(this.F.shots[i].start + z / fps, { exact: true, on })) break; const q = this.q; if (!on) { this.fit(size); this.e.reset(); } await gather(this.sf); this.gone = q.world(z / fps); ended = b === round(q.length * fps) ? i : null;
+      let ended = null; for (const { i, first, end, a, b, at } of list) {
+        if (b <= a || stop.now) continue; const on = goesOn(this.F.take, ended, i, a - first), z = on ? a : a - min(a - first, round(runup * fps)), begin = at(z); // on: one take goes on. Otherwise it begins a little earlier than its first picture
+        if (!await this.go(this.F.shots[i].start + begin, { exact: true, on })) break; const q = this.q; if (!on) { this.fit(size); this.e.reset(); } await gather(this.sf); this.gone = q.world(begin); ended = b === end ? i : null;
         for (let k = on ? a : z - 12; k < b && !stop.now; k++) { // a few pictures before the first one, so that shadows, lamps and the eye have settled
-          if (k < z) { this.e.shutter ??= new Shutter(); this.e.shutter.open(1, 1 / fps); this.place(q, z / fps); this.watch(q, z / fps); await gather(this.sf); this.e.exposure.uEV.value = this.v.ev; this.e.render(1 / fps, this.sf.clock); continue; }
-          if (k < a) { await this.hint(q, k); continue; }
-          await this.shoot(q, k, samples); const c = this.e.r.domElement, s = k / fps; this.t = q.start + s; g.drawImage(c, 0, 0); paint(g, size[0], size[1], this.F, q, s, this.stage.words); if (each) await each(sheet, done, this); else { R.add(sheet); await R.room(); } done++; if (done % 4 === 0) { const w = performance.now() - t0; say?.(done, all, w / done * (all - done) / 1000); await nap(0); }
+          if (k < z) { this.e.shutter ??= new Shutter(); this.e.shutter.open(1, 1 / fps); this.place(q, begin); this.watch(q, begin); await gather(this.sf); this.e.exposure.uEV.value = this.v.ev; this.e.render(1 / fps, this.sf.clock); continue; }
+          if (k < a) { await this.hint(q, at(k)); continue; }
+          await this.shoot(q, at(k), samples); const c = this.e.r.domElement, s = at(k); this.t = q.start + s; g.drawImage(c, 0, 0); paint(g, size[0], size[1], this.F, q, s, this.stage.words); if (each) await each(sheet, done, this); else { R.add(sheet); await R.room(); } done++; if (done % 4 === 0) { const w = performance.now() - t0; say?.(done, all, w / done * (all - done) / 1000); await nap(0); }
         }
       } if (each) return done; if (!done) { R.cancel(); return null; } return await R.close();
     } catch (err) { R?.cancel(); throw err; } finally { this.recording = false; Object.assign(mine, keep); this.end(); if (this.on) this.fit(); this.onChange?.(); }

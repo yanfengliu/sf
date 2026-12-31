@@ -7,6 +7,13 @@ const { max, exp, log, hypot, atan, atan2, tan, PI, abs } = Math, clamp = (v, a,
 // name: [value when nobody says anything, in steps of factors instead of sums, smallest, largest]
 // Does shot i, recorded from its picture number a on, carry on with what stands on the canvas? Only in a film of one take, straight after the whole of the shot before it. ended: number of the shot that has just been recorded to its end, null: none. The first shot of a recording never does: size, light and shadows have to be set up for it.
 export const goesOn = (take, ended, i, a) => !!take && ended !== null && ended === i - 1 && a === 0;
+// The pictures a recording takes, shot by shot: from number a up to before b of those between first and end, and at(k): the second of the shot at which picture k is taken. The pictures of one take lie on one grid from its first second to its last, so the camera goes on evenly from chapter to chapter, wherever between two pictures a chapter begins; in other films every shot begins with a picture of its own.
+export function pictures(F, { fps = F.fps, from = 0, to = Infinity, shots = null } = {}) {
+  const near = 1e-6, up = v => Math.ceil(v * fps - near); return F.shots.map((q, i) => {
+    const zero = F.take ? 0 : q.start, first = F.take ? up(q.start) : 0, end = F.take ? i + 1 < F.shots.length ? up(q.start + q.length) : Math.round(F.length * fps) : Math.round(q.length * fps), a = max(first, up(from - zero)), b = Math.min(end, up(to - zero));
+    const off = zero - q.start; return { i, first, end, a, b: max(a, b), at: k => max(0, k / fps + off) };
+  }).filter(({ i }) => !shots || shots.includes(i));
+}
 export const DIALS = {
   lens: [35, true, 8, 2400], // focal length in millimetres, as on a full-frame camera: 24 wide, 50 like the eye, 200 far away
   fill: [null, true, 0.01, 1e5], // metres across the picture at the point it looks at. The lens follows from it, so what stands there keeps its size however far the camera is. Between a point with `fill` and one with `lens` the one turns into the other
@@ -122,7 +129,8 @@ const gcd = (a, b) => b ? gcd(b, a % b) : a;
 
 // ---- light that was measured beforehand
 // light: { of: mark of the plan it was measured for, V: [[second of the film, exposure in stops, contrast, strength of colours, gains for red, green, blue], ...] }. Film.meter() makes it. Without it the camera gets used to every change of light a second late, like an eye.
-export const mark = film => { let h = 2166136261; const s = JSON.stringify([film.camera, film.shots, film.cast]); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
+// mark: changes with whatever the light may depend on, not with the size and number of the pictures or how long the shutter is open.
+export const mark = ({ light, name, size, fps, samples, ...film }) => { let h = 2166136261; const s = JSON.stringify(film, (k, v) => k === 'shutter' ? undefined : v); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
 export function irisOf(film) {
   const V = film.light?.V; if (!V?.length) return null; return t => { let a = 0, b = V.length - 1; if (t <= V[a][0]) return V[a].slice(1); if (t >= V[b][0]) return V[b].slice(1); while (b - a > 1) { const m = a + b >> 1; if (V[m][0] <= t) a = m; else b = m; } const k = (t - V[a][0]) / (V[b][0] - V[a][0]); return V[a].slice(1).map((v, i) => v + (V[b][i + 1] - v) * k); };
 }

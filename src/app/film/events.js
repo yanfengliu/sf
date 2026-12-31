@@ -63,7 +63,7 @@ export class Stage {
   // How far the fog has come: 0 it stays out over the ocean, 0.1 to 0.3 as on most days of June, 0.5 it lies on the Golden Gate, the Richmond and the Marina, 1 only hills and towers look out.
   now() { return ((this.sf.fog?.u.uFog.value.x ?? 1500) - 300) / 9200; }
   cover(k) { const f = this.sf.fog, m = 300 + 9200 * k; if (!f) return; f.let(m); f.u.uFog.value.x = m; /* let() moves in steps, the front itself glides */ this.foggy = true; }
-  leave() { const C = this.sf.dress.people; for (const p of this.people) if (p.it) C.remove(p.it); this.people = []; if (this.foggy) this.sf.fog?.clock(this.sf.time); }
+  leave() { const C = this.sf.dress?.people; for (const p of this.people) if (p.it) C.remove(p.it); this.people = []; if (this.foggy) this.sf.fog?.clock(this.sf.time); }
 }
 
 // Words and fades, painted over the finished picture. w, h: size of the picture. Returns whether there is anything to paint.

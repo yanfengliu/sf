@@ -253,6 +253,7 @@ const cast = {
   car: { kind: 'ev', mirror: 17.2, tint: 'pale teal', windows: 'front', path: 'crooked', t: clock(18.3), from: 59.05, seed: 4, crew: { riders: 1, empty: ['front', 'backL', 'backM'], blink: { driver: [17.5] /* it takes a second in slow motion: her eyes are open again when we come in */ }, pose: { backR: 'marvel' }, rise: { backR: clock(inside(MOMENTS.race.rise)) } }, gaze: { driver: 'bee', backR: 'bee' } },
   cab: { kind: 'powell', path: 'hyde', t: clock(25), from: 27.44, through: 'west', number: 23, seed: 3 },
   flower, bee, ...birds,
+  ironworkers: { kind: 'ironworkers', from: 38, to: 45.8, t: 42.6, down: 22.5 }, // two of them walk down the near cable, free against the evening sky between two hangers; the painters below and whoever sees to the lamp come with them
   flat: { kind: 'home', house: 77, from: clock(30.4), to: clock(36.9), open: [{ no: 18, t: clock(30.5) }, { no: 0, t: clock(36.5) }], pour: clock(31.95), homes: [{ people: [ // at least 39 cm lie between the lens and the nearest hand
     { age: 67, sex: 2, look: 'Female_Adult_14', does: 'brew', near: [-281.88, 47, -69.5], turns: [[clock(32.72), clock(33.3), 'guest']] },          // a parrot comes in by the window right before her
     { age: 29, sex: 2, look: 'Female_Party_02', does: 'eat', at: 'chair', near: [-283.12, 47, -67.79], clip: 'eat', turns: [[clock(32.9), clock(33.5), 'guest']], sees: [clock(33.3), clock(35)] }, // looks after it, then at us: who else is coming?
