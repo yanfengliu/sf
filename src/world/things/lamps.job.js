@@ -19,7 +19,9 @@ const LUX = 5.72 / 33400; // as in engine/sky.js
 const perLumen = [0, 1, 2, 3].map(cls => { let sum = 0; const A = 48, B = 48; for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) sum += spread(cls, 1 - (i + 0.5) / A * 2, Math.cos((j + 0.5) / B * 2 * Math.PI)); return 1 / (sum * 4 * Math.PI / (A * B)); });
 
 // kinds: names; posts: x, y, z, turn, number of the name for each. houses: { n, start, o, y, p, x0, z0 } as in town/record.js; rings: further outlines, x and z of their corners, ends: where each ends.
-export function lamps({ kinds, posts, houses: T, rings, ends }) {
+// task: something else to prepare for the night (night/), which comes through the same door.
+export async function lamps({ task, kinds, posts, houses: T, rings, ends }) {
+  if (task === 'streams') return (await import('./night/streams.job.js')).streams();
   const L = kinds.map(k => LIGHTS[k]); let n = 0; for (let i = 0; i < posts.length; i += 5) n += L[posts[i + 4]].at.length;
   const head = new Float32Array(2048 * Math.ceil(n / 1024) * 4), foot = new Float32Array(n * 2); let h = 0;
   for (let i = 0; i < posts.length; i += 5) {
