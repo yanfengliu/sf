@@ -7,7 +7,7 @@ const under = o => Math.max(0, (o?.asked?.size ?? 0) - (o?.ready?.length ?? 0)),
 // Rooms count only where the film goes through them or right past their windows (home() in cast.js).
 // 1 while the rooms along the camera's way are not finished. Once they stood they count as finished: later the sun moves in them, and they would be waited for in vain, because their light only goes on with the next picture.
 const rooms = sf => { const way = sf.inside?.path; if (!way || way.stood) return 0; way.stood = sf.inside.there(); return way.stood ? 0 : 1; };
-export function missing(sf) { return under(sf.town) + under(sf.homes) + (sf.sheets?.asked?.size ?? 0) + rooms(sf) + (sf.athome?.missing?.() ?? 0) + (sf.bridge?.missing?.() ?? 0) + (sf.roofs?.missing?.() ?? 0) + (sf.yards?.missing?.() ?? 0) + (sf.coming?.() ?? 0); }
+export function missing(sf) { return under(sf.town) + under(sf.homes) + (sf.sheets?.asked?.size ?? 0) + rooms(sf) + (sf.athome?.missing?.() ?? 0) + [sf.bridge, sf.roofs, sf.yards].reduce((n, p) => n + (typeof p?.missing === 'function' ? p.missing() : 0), 0) + (sf.coming?.() ?? 0); }
 const { max } = Math, nap = ms => new Promise(ok => setTimeout(ok, ms));
 // Waits for something, but not longer than so many milliseconds. Nobody draws meanwhile, and the big tables of the city go to the graphics card only with the pictures (engine/trickle.js): they are sent on from here, or whoever starts a film early would wait for them in vain.
 export async function until(sf, what, most) { let done = false; const t0 = performance.now(); Promise.resolve(what).catch(() => {}).then(() => { done = true; }); while (!done && performance.now() - t0 < most) { trickle(sf.engine).flush(); await nap(8); } return done; }
