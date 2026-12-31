@@ -12,6 +12,9 @@ import { leverAt, moves, onLever, PIVOT, LENGTH } from '../src/world/assets/cabl
 import { cab } from '../src/world/assets/cablecar/cab.js';
 import { riders, room, STANDS, HELD } from '../src/world/assets/cablecar/places.js';
 import { stand, clasp, riding, post, tipped } from '../src/world/assets/cablecar/stance.js';
+import * as THREE from 'three';
+import { flat as pack } from '../src/world/flat.js';
+import * as closeup from '../src/world/assets/cars/closeup.js';
 
 const ROOT = new URL('../', import.meta.url), { hypot, min, max, abs, sin, cos, PI, floor } = Math, say = [], t0 = performance.now(), took = {};
 const part = async (name, run) => { const t = performance.now(); await run(); took[name] = ((performance.now() - t) / 1000).toFixed(1); };
@@ -138,6 +141,28 @@ await part('ways, cable car', () => {
   const src = fs.readFileSync(new URL('src/world/assets/cablecar/decals.js', ROOT), 'utf8'), names = new Set(); for (const m of src.matchAll(/decal\(([^,]+),/g)) try { names.add(Function('n', 'return ' + m[1].trim())(23)); } catch { /* not a name */ } preset([...names].map(k => [k, plates]));
   car = cab(23); const inside = flat(car.inside), body = flat(car.body), lever = a => ([x, y, z]) => [x + PIVOT[0], y * cos(a) - z * sin(a) + PIVOT[1], y * sin(a) + z * cos(a) + PIVOT[2]];
   for (const k of ['west', 'east']) { let a = air(THROUGH[k], { inside, body }); for (let t = 0; t < 14; t += 0.7) { const q = lever(leverAt(100 + t, 3).angle), b = air(THROUGH[k], { shaft: moved(flat(car.shaft), q), latch: moved(flat(car.latch), q) }, 0.5, 40); if (b.d < a.d) a = b; } assert(a.d >= 0.12, `${k}: ${a.d.toFixed(3)} m of air at ${a.at?.map(v => v.toFixed(2))} beside ${a.by}`); say.push(`${k} ${(a.d * 100).toFixed(1)} cm from the ${a.by}`); }
+});
+
+// ---- what has failed once is tried again. The helpers only pretend here: what they are asked for goes wrong on purpose
+await part('failures', async () => {
+  const { skinOf } = await import('../src/world/assets/cars/belts.js'), box = () => pack(new THREE.BoxGeometry(0.1, 0.1, 0.1)), lod = () => ({ geo: box(), glass: box(), tris: 12 }), ways = riders(), helpers = []; let broken = null;
+  const JOBS = { // what load.worker.js and close.worker.js answer
+    car: a => a.down ? { ...ev, body: pack(ev.body.geometry()), glass: pack(ev.glass.geometry()), tyre: pack(ev.tyre) } : { whole: [0, 1, 2, 3].map(lod), left: [lod(), lod()], right: [lod(), lod()], parts: [0, 1, 2].map(() => ({ body: box(), glass: box(), wheel: box(), axles: [[0.78, 0.326, -1.26], [0.78, 0.326, 1.34]] })), lamps: null },
+    cable: () => ({ near: { solid: box(), glass: box(), wheels: { geo: box(), radius: 0.28, at: [[0, 0.28, -3], [0, 0.28, 2]] }, seats: ways.seats, standing: ways.standing, length: 8.4, width: 2.44, height: 3.2 }, far: { solid: box(), glass: box() } }),
+    cab: () => ({ ...Object.fromEntries(['body', 'inside', 'shaft', 'latch', 'pawl', 'gripman', 'conductor'].map(k => [k, box()])) }), sheet: () => ({ width: 1, height: 1 }), skins: ({ ids }) => Object.fromEntries(ids.map(id => [id, folk ? skinOf(folk.C.A.by[id].it) : { id }])),
+  };
+  class Helper {
+    constructor(url) { this.own = /close\.worker/.test(url); helpers.push(this); } terminate() { this.dead = true; }
+    postMessage({ id, job, args }) { queueMicrotask(() => { if (this.dead) return; if (broken === 'script' && this.own) { this.dumb = true; this.onerror?.({ message: 'it did not load' }); } if (this.dumb) return; const r = broken === job + (args.down ? 's' : '') ? null : JOBS[job](args); this.onmessage({ data: this.own ? r ? { id, r } : { id, error: `no ${job}` } : r ? { id, out: r } : { id, error: `no ${job}` } }); }); }
+  }
+  const was = globalThis.Worker; globalThis.Worker = Helper; const within10 = p => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('it never answers')), 10000); })]).finally(() => clearTimeout(t)); };
+  try {
+    // One failure, then the next try: a script that did not load, a job that threw, a sheet that could not be drawn
+    for (const [what, ask] of [['script', () => closeup.closeCab(23)], ['cab', () => closeup.closeCab(19)], ['sheet', () => closeup.closeSheet(9)], ['skins', () => closeup.skins(['Male_Adult_03', 'Female_Child_01'])]]) { broken = what; await assert.rejects(within10(ask()), /it did not load|no /, `${what} should have failed`); broken = null; try { assert(await within10(ask())); } catch (e) { assert.fail(`${what}: what has failed once can never be asked for again: ${e.message}`); } }
+    // Models and sheets can be given back; whoever asks again gets new ones
+    const a = await closeup.closeCab(23), t = await closeup.closeSheet(23); let gone = 0; for (const g of [a.body, a.inside, a.shaft, a.latch, a.pawl, a.gripman, a.conductor, t]) g.addEventListener('dispose', () => gone++); closeup.forget(); await Promise.resolve(); await new Promise(r => setTimeout(r)); assert.equal(gone, 8, 'models and sheets of the close level are given back'); const b = await within10(closeup.closeCab(23)); assert(b !== a && b.body !== a.body); closeup.forget();
+    say.push('what has failed is tried again');
+  } finally { globalThis.Worker = was; }
 });
 
 // ---- nothing twice in one plane

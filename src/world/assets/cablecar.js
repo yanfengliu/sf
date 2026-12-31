@@ -17,7 +17,7 @@ import { buildTrack } from './cablecar/track.js';
 export { buildTrack };
 
 // The helpers build a car once; asking again is free. The page only draws the lettering.
-const cars = new Map(); export const cableCarModel = number => { if (!cars.has(number)) { decals(number); cars.set(number, work('cable', { number, rects: rects(/^cc-/) }).then(({ near: a, far: b }) => ({ ...a, solid: whole(a.solid), glass: whole(a.glass), wheels: { ...a.wheels, geo: whole(a.wheels.geo) }, light: { ...b, solid: whole(b.solid), glass: whole(b.glass) } }))); } return cars.get(number); };
+const cars = new Map(); export const cableCarModel = number => { if (!cars.has(number)) { decals(number); cars.set(number, work('cable', { number, rects: rects(/^cc-/) }).then(({ near: a, far: b }) => ({ ...a, solid: whole(a.solid), glass: whole(a.glass), wheels: { ...a.wheels, geo: whole(a.wheels.geo) }, light: { ...b, solid: whole(b.solid), glass: whole(b.glass) } })).catch(e => { cars.delete(number); throw e; })); } return cars.get(number); }; // what failed is tried again by the next who asks
 
 // Both models ready to draw. Call set() once per frame with the car's matrix (rail top at its origin), the time step, the camera and the distance run so far.
 export async function cableCar(engine, { number = 23, near = 60 } = {}) {
