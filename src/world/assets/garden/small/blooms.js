@@ -146,7 +146,7 @@ export class Blooms {
   // The matrix that takes lengths of the head to a camera's picture, worked out in full precision.
   static lift(out, vp, h, w) { const m = h.M; return out.set(m[0], m[3], m[6], h.at[0] + w[0], m[1], m[4], m[7], h.at[1] + w[1], m[2], m[5], m[8], h.at[2] + w[2], 0, 0, 0, 1).premultiply(vp); }
   set(o, cam) {
-    const { u } = this, q = o.now, h = q.h, M = h.M, N = h.N; Blooms.lift(u.uClip.value, _vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), h, q.sway[0]); u.uFade.value = o.fade; q.H.forEach((v, i) => u.uPhase.value[i].set(...v)); u.uBreeze.value.set(q.g[0], q.g[1]);
+    const { u } = this, q = o.now; if (!q) return; /* sent to the card before it has a place */ const h = q.h, M = h.M, N = h.N; Blooms.lift(u.uClip.value, _vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), h, q.sway[0]); u.uFade.value = o.fade; q.H.forEach((v, i) => u.uPhase.value[i].set(...v)); u.uBreeze.value.set(q.g[0], q.g[1]);
     const both = q.both ??= pairs(...q.gives); for (let k = 0; k < GIVES; k++) { const g = both[k]; u.uGiveId.value[k].set(g ? g[0].id : -9, g ? g[0].petal : -9); for (const i of [0, 1]) { const x = g?.[i + 1]; u.uGive.value[k + i * GIVES].set(...(x ? [...x.W, x.A] : [0, 0, 0, 0])); } }
     u.uMat.value.set(M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]); u.uTurn.value.set(N[0], N[3], N[6], N[1], N[4], N[7], N[2], N[5], N[8]); u.uAt.value.set(h.at[0] + q.sway[0][0], h.at[1] + q.sway[0][1], h.at[2] + q.sway[0][2]);
     if (o.material !== this.mat.shadow) { Blooms.lift(u.uNow.value, frame.uCurVP.value, h, q.sway[0]); Blooms.lift(u.uWas.value, frame.uPrevVP.value, h, q.sway[1]); u.uTint.value.set(...h.tint, aged(h.age)); u.uHead.value.set(h.phase, h.r * 208, h.ao); }

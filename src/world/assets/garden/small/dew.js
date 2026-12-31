@@ -61,7 +61,7 @@ export class Dew {
   // The heads round a head as balls, for what is seen of them in its drops
   balls(h) { return h.balls ??= this.blooms.round(h.mid, 0.75).filter(([, q]) => q !== h).slice(0, BALLS).map(([, q]) => ({ at: q.mid, r: q.r * 0.92, c: q.tint.map(x => x * 0.8) })); }
   set(o, cam) {
-    const { u, engine: e } = this, s = o.now, q = s.q, h = q.h, el = cam.matrixWorld.elements; _o.now = q; _o.material = o.material; this.blooms.set(_o, cam); const at = [0, 1, 2].map(i => h.at[i] + q.sway[0][i]); u.uAt.value.set(...at); _t.makeTranslation(...at); u.uView.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(_t); u.uSize.value = h.r;
+    const { u, engine: e } = this, s = o.now; if (!s) return; const q = s.q, h = q.h, el = cam.matrixWorld.elements; _o.now = q; _o.material = o.material; this.blooms.set(_o, cam); const at = [0, 1, 2].map(i => h.at[i] + q.sway[0][i]); u.uAt.value.set(...at); _t.makeTranslation(...at); u.uView.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(_t); u.uSize.value = h.r;
     const lens = cam.isPerspectiveCamera; u.uEye.value.set(...(lens ? [12, 13, 14] : [8, 9, 10]).map((k, i) => lens ? el[k] - at[i] : el[k] * 40)); // a camera without perspective looks from very far away
     o.geometry.instanceCount = o.material === this.body.shadow ? s.casts : o.part ? s.big : s.n; u.uWet.value.set(s.lost, lens ? s.pix : 0, o.part ? PATCH : 0.45, 0); for (let i = 0; i < DRY; i++) { const b = s.bare[i]; u.uDry.value[i].set(...(b ? [...b.at, b.r * b.r] : [0, 0, 0, 0])); }
     if (o.material === this.look) u.tCorner.value = e.aoB.texture; if (o.part || o.material === this.look) { round(u, this.balls(h), h.at); u.uPix.value.set(s.pix, e.macro ? 0 : 0.75, 0, 0); }
