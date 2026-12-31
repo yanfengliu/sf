@@ -5,10 +5,11 @@ import { letters } from '../landmarks/kit.js';
 import { shade } from '../landmarks/mesh.js';
 import { STY } from '../landmarks/styles.js';
 import { groundAt } from './level.js';
+import { forms } from './forms.js';
 import { dice, strew } from './litter.js';
 import { AGAVES, PINS, SCOPES, SIGN, TALL } from './places.js';
 import { DOORSTEPS, FRONT_CURB, LOWER, PARK as LOT, STAIR_NW, UPPER, arc, beside, noise, world } from './plan.js';
-import { agave, hedge, mound, pins, shrub, straps, yucca } from './plants.js';
+import { agave, BODY, hedge, lump, mound, pins, shrub, straps, yucca } from './plants.js';
 import { bay, pipes, scope, stand } from './props.js';
 import { E } from '../landmarks/coit/plan.js';
 const { PI, abs, atan2, ceil, cos, floor, hypot, max, min, round, sin } = Math, on = ([a, b]) => { const [x, z] = world(a, b); return [x, groundAt(x, z)?.y ?? 0, z]; }, [CA, CB] = LOT.island, BED = 87.45, WALK = 86.87, POST = E.post, flat = { sty: STY.smooth };
@@ -92,18 +93,28 @@ function plate(G) {
   const [x, z] = world(0, FRONT); stand(G, [x, 0, z], 345.14); const use = (c, rough) => G.use(c, { sty: STY.smooth, rough }), y0 = 88.2, y1 = 88.8, w = 2.54, D = dice(9); use(0x4a3d2c, 0.42); G.box(-w, y0, 0, w, y1, 0.02, 'k'); use(0x6f5d3e, 0.36); for (const [a, b, c, d] of [[-w, y0, w, y0 + 0.022], [-w, y1 - 0.022, w, y1], [-w, y0 + 0.022, -w + 0.022, y1 - 0.022], [w - 0.022, y0 + 0.022, w, y1 - 0.022]]) G.box(a, b, 0.016, c, d, 0.034, 'k');
   use(0x8a764f, 0.32); letters(G, 'COIT TOWER', 0, 88.585, 0.032, 0.13, { d: 0.013, t: 0.15, gap: 0.3, wide: 1.1 }); for (const c of [-1.72, 0, 1.72]) for (let i = 0; i < 6; i++) { let u = c - 0.68; const e = c + 0.68 - (i % 3 === 2 ? 0.4 : 0.04); while (u < e) { const l = min(e - u, 0.03 + 0.10 * D()); if (l > 0.015) G.box(u, 88.505 - i * 0.045, 0.018, u + l, 88.505 - i * 0.045 + 0.017, 0.026, 'k'); u += l + 0.018; } }
 }
-function door(G, W, P) {
-  const y = 91.12, at = (a, b, h) => { const [x, z] = world(a, b); return [x, y + h, z]; }; for (const s of [-1, 1]) { const A = [s * 2.72, 11.22], B = [s * 2.72, 12.14], C = [s * 4.84, 12.14]; G.at(0, 0, 0, 0); G.use(0x96999c, { ...flat, rough: 0.42 }); for (const h of [0.05, 0.54]) for (const [p, q] of [[A, B], [B, C]]) G.tube(...at(...p, h), ...at(...q, h), 0.014, 0.014, 7, true); for (const p of [A, B, C]) G.tube(...at(...p, -0.04), ...at(...p, 0.555), 0.019, 0.019, 8, true);
-    W.use(0x96999c, 1); for (const [p, q, n] of [[A, B, 5], [B, C, 12]]) for (let i = 1; i < n; i++) { const t = i / n, a = p[0] + (q[0] - p[0]) * t, b = p[1] + (q[1] - p[1]) * t; W.seg(...at(a, b, 0.05), ...at(a, b, 0.54), 0.0065); }
-    const R = dice(21 + s); P.at(0, 0, 0, 0); for (const [a, b, k] of [[3.1, 11.75, 0.34], [3.55, 11.6, 0.52], [3.85, 11.8, 0.46], [4.2, 11.62, 0.4], [4.55, 11.8, 0.3]]) straps(P, ...at(s * a, b, -0.03), R, k * (s > 0 ? 1 : 0.85), 0); // and a slim shrub against the wall behind them
-    { const [x, , z] = at(s * 4.3, 11.45, 0); mound(P, [x, y - 0.03, z, 0.19, 1.35], 90 + s, true, [], false, [0x34472a, 0x5b7038]); mound(P, [x + 0.05, y + 0.95, z, 0.14, 0.6], 95 + s, true, [], false, [0x34472a, 0x5b7038]); } }
+const DOOR = 91.12, SLIM = [0x34472a, 0x5b7038];
+function door(G, W) {
+  const y = DOOR, at = (a, b, h) => { const [x, z] = world(a, b); return [x, y + h, z]; }; for (const s of [-1, 1]) { const A = [s * 2.72, 11.22], B = [s * 2.72, 12.14], C = [s * 4.84, 12.14]; G.at(0, 0, 0, 0); G.use(0x96999c, { ...flat, rough: 0.42 }); for (const h of [0.05, 0.54]) for (const [p, q] of [[A, B], [B, C]]) G.tube(...at(...p, h), ...at(...q, h), 0.014, 0.014, 7, true); for (const p of [A, B, C]) G.tube(...at(...p, -0.04), ...at(...p, 0.555), 0.019, 0.019, 8, true);
+    W.use(0x96999c, 1); for (const [p, q, n] of [[A, B, 5], [B, C, 12]]) for (let i = 1; i < n; i++) { const t = i / n, a = p[0] + (q[0] - p[0]) * t, b = p[1] + (q[1] - p[1]) * t; W.seg(...at(a, b, 0.05), ...at(a, b, 0.54), 0.0065); } }
+}
+// What grows in one of the beds and boxes, in either form: strap leaves, a bush, a stiff rosette
+const STRAP = [0x3a4a26, 0x73843f], BUSH = [0x2f4120, 0x475d30], small = (G, fine) => ({
+  tuft: (x, y, z, R, size, bloom) => fine ? straps(G, x, y, z, R, size, bloom) : lump(G, x, y, z, size * BODY.straps[0], size * BODY.straps[1], STRAP, x * 9),
+  bush: (x, y, z, r, h, seed, tones = BUSH) => fine ? mound(G, [x, y, z, r, h], seed, true, [], false, tones) : lump(G, x, y, z, r * BODY.mound[0], h * BODY.mound[1], tones, x * 9),
+  rosette: (x, y, z, R, seed, o) => fine ? agave(G, x, y, z, R, seed, o) : lump(G, x, y, z, R * BODY.agave[0], R * BODY.agave[1], [o.foot ?? 0x3f5a50, o.tip ?? 0x86a196], x * 9),
+});
+// behind the low railings beside the door, and a slim shrub against the wall behind them
+function doorBeds(G, fine) {
+  const P = small(G, fine), at = (a, b, h) => { const [x, z] = world(a, b); return [x, DOOR + h, z]; }; for (const s of [-1, 1]) { [[3.1, 11.75, 0.34], [3.55, 11.6, 0.52], [3.85, 11.8, 0.46], [4.2, 11.62, 0.4], [4.55, 11.8, 0.3]].forEach(([a, b, k], i) => P.tuft(...at(s * a, b, -0.03), dice(210 + s * 20 + i), k * (s > 0 ? 1 : 0.85), 0)); P.bush(...at(s * 4.3, 11.45, -0.03), 0.19, 1.35, 90 + s, SLIM); const [x, y, z] = at(s * 4.3, 11.45, 0.95); P.bush(x + 0.05, y, z, 0.14, 0.6, 95 + s, SLIM); }
 }
 // ---- in the beds between the stairs and the round terraces, in the boxes beside the lower flight and on the two corner posts beside the door: strap leaves, low bushes, a stiff rosette that has been up there for years
-function boxes(G) {
-  G.at(0, 0, 0, 0); const D = dice(37), put = (a, b, y, k, i) => { const [x, z] = world(a, b); if (k > 0.72) agave(G, x, y - 0.02, z, 0.34 + 0.2 * D(), 400 + i, { n: 22, wide: 0.24, S: 3, bend: 0.6, ...(k > 0.86 ? { foot: 0x4c5f2c, tip: 0x8ba04e, rim: 0xc3c070 } : {}) }); else if (k > 0.3) straps(G, x, y - 0.02, z, D, 0.34 + 0.26 * D(), k > 0.62 ? 1 : 0); else { const r = 0.18 + 0.16 * D(); mound(G, [x, y - 0.04, z, r, r * (1 + 0.5 * D())], 430 + i, true, [], false, k < 0.12 ? [0x4d5a35, 0x8a9a55] : undefined); } }; let i = 0;
-  for (const s of [-1, 1]) { const m = a => s > 0 ? a : 0.12 - a; for (let q = 0; q < 13; q++) { const t = -1 + 2 * (q + 0.5) / 13, a = 5.25 + 0.55 * (D() - 0.5) * 2, b = 19.85 + 1.75 * t; put(m(a), b, 90.27, D(), i++); } for (let q = 0; q < 6; q++) put(m(3.65 + 1.15 * D()), 23.62 + 1.6 * (q + 0.5) / 6, 88.95, 0.7 * D(), i++); for (let q = 0; q < 3; q++) put(m(5.5 + 0.55 * D()), 24.5 + 1.1 * (q + 0.5) / 3, 88.56, 0.6 * D(), i++); }
-  { const [x, z] = world(-5.75, 20.95); yucca(G, x, 90.27, z, 2.45, 0.86, 480); }
-  const { x: [x0, x1], z: [z0, z1], earth } = POST, u = (x0 + x1) / 2, v = (z0 + z1) / 2; { const [x, z] = world(-u + 0.1, v - 0.1); agave(G, x, earth, z, 0.95, 470, { n: 34, wide: 0.13, S: 4, bend: 0.5, foot: 0x46582f, tip: 0x7f9458, rim: 0xa9b070 }); } { const [x, z] = world(u, v); mound(G, [x, earth - 0.05, z, 0.42, 0.5], 471, true, [], false, [0x4d5a35, 0x8a9a55]); mound(G, [x - 0.3, earth - 0.05, z + 0.35, 0.27, 0.3], 472, true, [], false); } for (const s of [-1, 1]) for (let q = 0; q < 5; q++) { const [x, z] = world(s * (x0 + 0.38 + (x1 - x0 - 0.76) * D()), z0 + 0.38 + (z1 - z0 - 0.76) * D()); straps(G, x, earth - 0.03, z, D, 0.25 + 0.15 * D(), 0); }
+const PALE = [0x4d5a35, 0x8a9a55], GREEN = { foot: 0x4c5f2c, tip: 0x8ba04e, rim: 0xc3c070 };
+function boxes(G, fine) {
+  const P = small(G, fine), D = dice(37); let i = 0; const put = (a, b, y, k) => { const [x, z] = world(a, b), big = D(), tall = D(); i++; if (k > 0.72) P.rosette(x, y - 0.02, z, 0.34 + 0.2 * big, 400 + i, { n: 22, wide: 0.24, S: 3, bend: 0.6, ...(k > 0.86 ? GREEN : {}) }); else if (k > 0.3) P.tuft(x, y - 0.02, z, dice(3700 + i), 0.34 + 0.26 * big, k > 0.62 ? 1 : 0); else { const r = 0.18 + 0.16 * big; P.bush(x, y - 0.04, z, r, r * (1 + 0.5 * tall), 430 + i, k < 0.12 ? PALE : undefined); } };
+  for (const s of [-1, 1]) { const m = a => s > 0 ? a : 0.12 - a; for (let q = 0; q < 13; q++) { const t = -1 + 2 * (q + 0.5) / 13; put(m(5.25 + 0.55 * (D() - 0.5) * 2), 19.85 + 1.75 * t, 90.27, D()); } for (let q = 0; q < 6; q++) put(m(3.65 + 1.15 * D()), 23.62 + 1.6 * (q + 0.5) / 6, 88.95, 0.7 * D()); for (let q = 0; q < 3; q++) put(m(5.5 + 0.55 * D()), 24.5 + 1.1 * (q + 0.5) / 3, 88.56, 0.6 * D()); }
+  { const [x, z] = world(-5.75, 20.95); if (fine) yucca(G, x, 90.27, z, 2.45, 0.86, 480); else { G.use(0x6b5d4c, { ...flat, rough: 0.95 }); G.tube(x, 90.2, z, x + 0.14, 92.3, z - 0.12, 0.08, 0.07, 4); lump(G, x + 0.15, 91.95, z - 0.12, 0.62, 1.35, [0x7a7350, 0x8c9a5e]); } }
+  const { x: [x0, x1], z: [z0, z1], earth } = POST, u = (x0 + x1) / 2, v = (z0 + z1) / 2; { const [x, z] = world(-u + 0.1, v - 0.1); P.rosette(x, earth, z, 0.95, 470, { n: 34, wide: 0.13, S: 4, bend: 0.5, foot: 0x46582f, tip: 0x7f9458, rim: 0xa9b070 }); } { const [x, z] = world(u, v); P.bush(x, earth - 0.05, z, 0.42, 0.5, 471, PALE); P.bush(x - 0.3, earth - 0.05, z + 0.35, 0.27, 0.3, 472); } for (const s of [-1, 1]) for (let q = 0; q < 5; q++) { const [x, z] = world(s * (x0 + 0.38 + (x1 - x0 - 0.76) * D()), z0 + 0.38 + (z1 - z0 - 0.76) * D()); P.tuft(x, earth - 0.03, z, dice(4700 + q + s * 10), 0.25 + 0.15 * D(), 0); }
 }
 // ---- on the low wall a black pipe that keeps people from sitting on it, in the north-west a fence of wire between black posts
 function fence(G, W) {
@@ -119,11 +130,18 @@ function drifts(G) {
   strew(G, 150, (u, v) => lay(-6 + 12 * u, 32 + 3.4 * v), { seed: 65, sty, drift: 0.5 }); for (const s of [-1, 1]) { strew(G, 70, (u, v) => lay(s * (2.72 - 1.6 * v * v), 17.95 + 5.2 * u), { seed: 66 + s, sty, drift: 0.45 }); strew(G, 60, (u, v) => lay(s * (4.75 - 2 * v * v), 12.25 + 2.3 * u), { seed: 69 + s, sty, drift: 0.45 }); strew(G, 50, (u, v) => lay(s * (3 - 2.4 * v * v), 26.1 + 4 * u), { seed: 72 + s, sty, drift: 0.45 }); }
 }
 
+// The telescopes, the plate and the sign as one sees them from fifty metres and more
+function plainScope(G) { G.use(0x2a2d2e, { ...flat, rough: 0.5 }); G.box(-0.045, 0, -0.045, 0.045, 0.8, 0.045, 'b'); G.use(0x9fa4a5, { ...flat, rough: 0.4 }); G.box(-0.17, 0.78, -0.12, 0.17, 1.24, 0.15, ''); }
+function plainPlate(G) { const [x, z] = world(0, FRONT); stand(G, [x, 0, z], 345.14); G.use(0x54462f, { ...flat, rough: 0.4 }); G.box(-2.54, 88.2, 0, 2.54, 88.8, 0.03, 'k'); }
+function plainBay(G) { G.use(0x9aa0a2, { ...flat, rough: 0.5 }); G.box(-0.03, 0, -0.03, 0.03, 3.9, 0.025, 'b'); G.use(0x9a9d9c, { ...flat, rough: 0.45 }); G.box(-0.1525, 3.22, 0.024, 0.1525, 3.88, 0.028, 'f'); G.use(0x35609f, { ...flat, rough: 0.4 }); G.quad(-0.1525, 3.22, 0.029, 0.1525, 3.22, 0.029, 0.1525, 3.88, 0.029, -0.1525, 3.88, 0.029); }
+
 export default (ctx, near) => {
-  const things = ctx.geo(), green = ctx.geo(), road = ctx.geo(), leaves = ctx.geo(), thin = ctx.thin(); rim(things, near); plinth(things, near); island(green, near); paint(road, near); hedge(green, HEDGE, level(87.17), 1.0, 0.93, 5, near); TALL.forEach(([a, b, r, h], i) => shrub(green, on([a, b]), r, h, 34 + i, near, 1.5));
-  if (near) {
-    guard(things, thin); seams(road); SCOPES.forEach((q, i) => { const [x, z] = world(...q.at); stand(things, [x, q.y, z], q.face + 3 * (i % 3) - 3); scope(things, -3 - 2 * (i % 3)); }); stand(things, on(SIGN.at), SIGN.face); bay(things); plate(things); door(things, thin, green); fence(things, thin); drifts(leaves); boxes(green);
-    for (const f of [UPPER, LOWER]) { nosings(things, f); handrail(things, [f.foot[1], f.y[0]], [f.head[1], f.y[1]]); } handrail(things, [DOORSTEPS[0][1], 91.1], [11.5, 91.7], 0.1); pipes(things, STAIR_NW, STAIR_NW.wide / 2 - 0.12); pipes(things, STAIR_NW, 0.12 - STAIR_NW.wide / 2);
-  } else for (const q of SCOPES) { const [x, z] = world(...q.at); stand(things, [x, q.y, z], q.face); things.use(0x2a2d2e, { ...flat, rough: 0.5 }); things.box(-0.04, 0, -0.04, 0.04, 0.8, 0.04, 'b'); things.use(0x9fa4a5, { ...flat, rough: 0.4 }); things.box(-0.17, 0.78, -0.12, 0.17, 1.24, 0.15, ''); }
-  ctx.put('round things', things, near ? { feature: 0.02 } : {}); ctx.put('round plants', green, near ? { feature: 0.012 } : {}); ctx.put('round paint', road, {}); if (near) ctx.put('round leaves', leaves, { feature: 0.012 }); if (near) ctx.wires('round pickets', thin, { round: true, feature: 0.012 });
+  const F = forms(ctx, near, 'car park'), bars = ctx.thin();
+  F.two('rim and plinth', 12, (G, fine) => { rim(G, fine); plinth(G, fine); }); F.two('island', 18, island); F.two('paint', 10, (G, fine) => { paint(G, fine); if (fine) seams(G); });
+  TALL.forEach(([a, b, r, h], i) => F.two(`shrub ${i}`, 14, (G, fine) => shrub(G, on([a, b]), r, h, 34 + i, fine, 1.5))); F.two('hedge', 16, (G, fine) => hedge(G, HEDGE, level(87.17), 1.0, 0.93, 5, fine)); F.two('beds beside the stairs', 16, boxes); F.two('beds beside the door', 16, doorBeds);
+  F.two('telescopes', 16, (G, fine) => SCOPES.forEach((q, i) => { const [x, z] = world(...q.at); stand(G, [x, q.y, z], q.face + 3 * (i % 3) - 3); fine ? scope(G, -3 - 2 * (i % 3)) : plainScope(G); }));
+  F.two('plate and sign', 16, (G, fine) => { fine ? plate(G) : plainPlate(G); stand(G, on(SIGN.at), SIGN.face); fine ? bay(G) : plainBay(G); });
+  F.small('rails', 19, G => { guard(G, bars); fence(G, bars); door(G, bars); for (const f of [UPPER, LOWER]) handrail(G, [f.foot[1], f.y[0]], [f.head[1], f.y[1]]); handrail(G, [DOORSTEPS[0][1], 91.1], [11.5, 91.7], 0.1); pipes(G, STAIR_NW, STAIR_NW.wide / 2 - 0.12); pipes(G, STAIR_NW, 0.12 - STAIR_NW.wide / 2); });
+  F.small('edges of the steps', 26, G => { for (const f of [UPPER, LOWER]) nosings(G, f); }); F.small('leaves', 66, drifts); F.end();
+  if (near) ctx.wires('car park pickets', bars, { round: true, feature: 0.04 });
 };

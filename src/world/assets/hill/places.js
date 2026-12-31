@@ -10,7 +10,8 @@ export const GUM = [16.2, -23.5]; // the eucalyptus over the east path, whose le
 export const seats = q => [-0.42, 0.42].map(s => { const t = (q.face - 75.14) * Math.PI / 180; return [q.at[0] + 0.17 * Math.cos(t) + s * Math.sin(t), q.at[1] - 0.17 * Math.sin(t) + s * Math.cos(t)]; });
 // For the catalogue: the ball round all of it, the outline a click draws, and what nobody walks through.
 const box = ([a, b], w, d, face) => { const t = (face - 75.14) * Math.PI / 180, c = Math.cos(t), s = Math.sin(t); return [[-w, d[0]], [w, d[0]], [w, d[1]], [-w, d[1]]].map(([x, z]) => world(a + z * c + x * s, b - z * s + x * c)); }, disc = ([a, b], r) => [0, 1, 2, 3, 4, 5].map(i => world(a + r * Math.cos(i * Math.PI / 3), b + r * Math.sin(i * Math.PI / 3)));
-export const PARK = { at: world(-0.5, -9), ground: 88, r: 28.2, top: 6.7, ring: [[-15.3, -13.4], [-11.4, -24.1], [-7.8, -28.1], [0, -31.4], [7.3, -34.7], [13.3, -30], [13.3, -23.5], [10.4, -15.6], [10, -13.4], [-7.3, -13.4]].map(p => world(...p)),
+export const EDGE = 28.2; // so far out from the middle of the park things are laid, measured on the ground
+export const PARK = { at: world(-0.5, -9), ground: 88, r: EDGE + 1.2, top: 6.7, ring: [[-15.3, -13.4], [-11.4, -24.1], [-7.8, -28.1], [0, -31.4], [7.3, -34.7], [13.3, -30], [13.3, -23.5], [10.4, -15.6], [10, -13.4], [-7.3, -13.4]].map(p => world(...p)),
   walls: [...BENCHES.map(q => box(q.at, 0.93, [-0.18, 0.46], q.face)), ...BINS.map(p => disc(p, 0.34)), ...LAMPS.map(p => disc(p, 0.2)), box(BOARD.at, 0.68, [-0.1, 0.12], BOARD.face), ...SHRUBS.map(([a, b, r]) => disc([a, b], r * 0.8))] };
 
 // ---- the car park and the stairs up to the door (round.js)

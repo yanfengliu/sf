@@ -35,6 +35,13 @@ export function mound(G, [x, y, z, r, h], seed, near, all, stems, tones = [0x2f4
   return at;
 }
 
+// ---- any small plant as one sees it from forty metres and more: a blunt body of five sides, dark at its foot. How large it has to be to cover as much as the plant itself (measured): BODY, shares of the radius and height one gives to mound(), straps() and agave()
+export const BODY = { mound: [1.2, 1.09], straps: [0.56, 0.76], agave: [0.76, 0.86] };
+export function lump(G, x, y, z, r, h, [low, top], turn = 0) {
+  const n = 5, o = G.n; for (const [k, e, up, c, ao] of [[0.94, 0, 0.3, low, 0.55], [0.84, 0.7, 0.8, mix(low, top, 0.55), 0.85]]) for (let i = 0; i < n; i++) { const a = turn - i / n * 2 * PI, l = 1 / hypot(1, up); G.use(c, { sty: STY['hill-leaf'], rough: 0.85, ao }); G.v(x + cos(a) * r * k, y + h * e, z + sin(a) * r * k, cos(a) * l, up * l, sin(a) * l, 0, 0); }
+  G.use(mix(low, top, 0.8), { sty: STY['hill-leaf'], rough: 0.85, ao: 0.9 }); const t = G.v(x, y + h, z, 0, 1, 0, 0, 0); for (let i = 0; i < n; i++) { const j = (i + 1) % n; G.t(o + i, o + j, o + n + j); G.t(o + i, o + n + j, o + n + i); G.t(o + n + i, o + n + j, t); }
+}
+
 // ---- clumps of strap leaves with rusty tips, blue balls of agapanthus on bare stalks
 export function straps(G, x, y, z, R, big, bloom) {
   const warm = R(), n = 16 + floor(R() * 12), a0 = R() * 2 * PI, q = { sty: STY['hill-leaf'], rough: 0.55 }; for (let i = 0; i < n; i++) {
