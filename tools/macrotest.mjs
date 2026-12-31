@@ -1,8 +1,36 @@
 // node tools/heavy.mjs gpu --as engine -- node tools/macrotest.mjs
 // Pictures from very near (src/engine/macro.js). A plate over a table throws its shade: is the edge where geometry puts it, as wide as the sun makes it, and the same at the far end of the city as in its middle?
 // Brightness by region (src/engine/local.js): does a window get its own share right up to its frame, without a halo, and does it keep it while the picture moves?
+// How many textures does every kind of light pass ask for? A shader may ask 16; one more and all it paints stays black. This part needs no browser: node tools/macrotest.mjs --count
 // And where do corners land, in pixels of a picture 3840 wide, against the same sum in 64 bits? Modules are served from memory, so neither the city nor a page server is needed.
 import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import { chromium } from 'playwright';
+import { Engine } from '../src/engine/renderer.js'; import { APPLY } from '../src/engine/bounce.js'; import { Sky } from '../src/engine/sky.js'; import { nearby } from '../src/engine/macro.js';
+
+// The textures that main() can reach in a shader, by name. Macros count like functions; lines that #if leaves out do not count.
+function textures(source) {
+  const macros = new Map(), kept = [], on = [], num = e => { const v = e.replace(/defined\s*\(?\s*(\w+)\s*\)?/g, (_, n) => +macros.has(n)).replace(/[A-Za-z_]\w*/g, n => (macros.has(n) ? `(${macros.get(n) || 0})` : '0')); return !!Function(`return ${/[A-Za-z_]/.test(v) ? num(v) : v}`)(); };
+  for (const line of source.replace(/\/\*[^]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, '').split('\n')) {
+    const [, word, rest = ''] = /^\s*#\s*(\w+)\s*(.*)$/.exec(line) ?? [], live = on.every(s => s === 1);
+    if (!word) { if (live) kept.push(line); }
+    else if (word === 'ifdef' || word === 'ifndef') on.push(macros.has(rest.trim()) === (word === 'ifdef') ? 1 : 0); else if (word === 'if') on.push(live && num(rest) ? 1 : 0);
+    else if (word === 'elif') on.push(on.pop() ? 2 : num(rest) ? 1 : 0); else if (word === 'else') on.push(on.pop() ? 2 : 1); else if (word === 'endif') on.pop();
+    else if (live && word === 'define') { const [, name, body] = /^(\w+)(?:\([^)]*\))?\s*(.*)$/.exec(rest); macros.set(name, body); } else if (live && word === 'undef') macros.delete(rest.trim());
+  }
+  const text = kept.join('\n'), samplers = new Set(), parts = new Map([...macros].map(([n, b]) => [n, [b]])); let depth = 0, from = 0, name = null;
+  for (const [, names] of text.matchAll(/uniform\s+(?:highp\s+|mediump\s+|lowp\s+)?[iu]?sampler\w+\s+([^;]+);/g)) for (const n of names.split(',')) samplers.add(n.trim());
+  for (const { 0: c, index: i } of text.matchAll(/[{}]/g)) if (c === '{') { if (!depth++) { name = /(\w+)\s*\((?:[^()]|\([^()]*\))*\)\s*$/.exec(text.slice(from, i))?.[1] ?? null; from = i; } } else if (!--depth) { if (name) parts.set(name, [...parts.get(name) ?? [], text.slice(from, i)]); from = i + 1; }
+  const seen = new Set(), found = new Set(), go = ['main']; while (go.length) { const n = go.pop(); if (seen.has(n)) continue; seen.add(n); if (samplers.has(n)) found.add(n); for (const b of parts.get(n) ?? []) for (const [w] of b.matchAll(/[A-Za-z_]\w*/g)) if (parts.has(w) || samplers.has(w)) go.push(w); }
+  assert(parts.has('main') && found.size, 'the shader could not be read'); return [...found];
+}
+// Every kind of light pass, with and without the light that arrives by way of walls.
+function count() {
+  const { CLOUDS } = new Sky({ getContext: () => null }), most = [];
+  for (const [where, hooks] of [['a stage', { lightDefs: 'vec4 mirror(vec3 p, vec3 n, vec3 d, float far, float ns) { return vec4(0.0); }\n', lightAmbient: '', uniforms: {} }], ['the city', { lightDefs: APPLY.defs, lightAmbient: APPLY.ambient, uniforms: {} }]]) {
+    const light = Engine.prototype.lightPass.call({ hooks, sky: { CLOUDS, haze: {}, env: { texture: null } }, view: {}, g: {}, skyU: {}, shadows: { uniforms: {} }, ambient: {}, nearby: nearby() });
+    for (const { material: m } of [...light.parts, ...light.near().slice(2)]) { const t = textures(m.fragmentShader); most.push(t.length); console.log(`${m.name} in ${where}: ${t.length} textures${t.length > 13 ? ` (${t.join(' ')})` : ''}`); assert(t.length <= (/near/.test(m.name) ? 15 : 16), `${m.name} asks ${t.length} textures`); }
+  }
+  assert.equal(most.length, 12); assert(Math.max(...most) > 14, 'the light of the city asks for more than that: they were not all found');
+}
 
 async function check() {
   const T = await import('three'), { Shadows } = await import('/src/engine/shadows.js'), { Macro, FINE } = await import('/src/engine/macro.js'), { gMaterial, GVERT, frame } = await import('/src/engine/materials.js'), { COMMON } = await import('/src/engine/common.js');
@@ -42,6 +70,7 @@ async function check() {
   out.gl = gl.getError(); r.dispose(); return out;
 }
 
+count(); if (process.argv.includes('--count')) process.exit(0);
 let browser, context, timer;
 try {
   browser = await chromium.launch({ headless: true, channel: 'chromium', args: ['--sf-macro-test', '--use-angle=d3d11', '--ignore-gpu-blocklist'] }); context = await browser.newContext(); const p = await context.newPage(), errors = []; timer = setTimeout(() => { void p.close().catch(() => {}); }, 90000);

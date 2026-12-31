@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Pass, compiled, rt } from './common.js';
+import { Pass, linked, rt } from './common.js';
 
 // Brightness by region, the way a grader holds a window and lifts a corner of the room in the same picture.
 //   engine.exposure.uLocal.value.set(hold, lift)     0 to 1 each. hold: how much of what lies above the middle of the picture is brought down, lift: how much of what lies below is brought up. 0 0: nothing of this file is drawn or compiled
@@ -23,7 +23,7 @@ export class Local {
     this.pBlur = new Pass(`${GRID} out vec4 o; uniform sampler2D tIn; uniform float uUp; void main() { vec2 q = floor(gl_FragCoord.xy), t = mod(q, uG), s = vec2(0.0); float b = floor(q.x / uG.x) + floor(q.y / uG.y) * ${WIDE}.0; for (int z = -1; z <= 1; z++) { float c = b + float(z), wz = z == 0 ? 0.5 : 0.25; if (uUp > 0.5) { if (z != 0) continue; wz = 1.0; } if (c < 0.0 || c > ${BINS - 1}.0) continue; for (int i = -2; i <= 2; i++) { vec2 p = t + (uUp > 0.5 ? vec2(0, i) : vec2(i, 0)); if (min(p.x, p.y) < 0.0 || p.x >= uG.x || p.y >= uG.y) continue; s += texelFetch(tIn, ivec2(corner(c) + p), 0).rg * wz * (i == 0 ? 0.375 : abs(i) == 1 ? 0.25 : 0.0625); } } o = vec4(s, 0.0, 1.0); }`, { uG: G.uG, tIn: { value: null }, uUp: { value: 0 } }, { name: 'local-blur' });
     this.pass = final(this.u);
   }
-  ready() { return compiled(this.e.r, this.pLog, this.pFill, this.pBlur, this.pass); }
+  ready() { return linked(this.e.r, this.pLog, this.pFill, this.pBlur, this.pass); }
   measure(r, tex, w, h) {
     const x = ACROSS, y = Math.max(4, Math.round(x * h / w)); if (this.tiles !== y) { this.free(); this.tiles = y; this.u.uG.value.set(x, y); this.small = rt(x * FINE, y * FINE, { filter: THREE.NearestFilter }); this.grid = [0, 1].map(() => rt(x * WIDE, y * BINS / WIDE)); }
     const a = this.pLog.uniforms, px = w / (x * FINE); a.tIn.value = tex; a.uCell.value.set(1 / (x * FINE), 1 / (y * FINE)); a.uN.value = Math.min(10, Math.max(1, Math.ceil(px / 2))); this.pLog.render(r, this.small); // every place is seen, two by two

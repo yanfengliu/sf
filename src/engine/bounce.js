@@ -35,10 +35,21 @@ void surfaceAt(vec3 q, vec3 d, out vec3 n, out vec3 alb) {
 `;
 const LAYERS = [0.7, 3, 7, 13, 22, 38], COLS = 3, ROWS = 2;
 export const PROBES = GAIN + /* glsl */`
-uniform sampler2D tP0, tP1, tP2; uniform vec3 uPN; uniform float uPOn, uLevel; // cells east, cells south, spacing. uLevel: how the daylight of this moment compares with that in which the probes were worked out
+#ifdef STACKED
+uniform sampler2DArray tP;
+#define PROBES0(u) textureLod(tP, vec3(u, 0.0), 0.0)
+#define PROBES1(u) textureLod(tP, vec3(u, 1.0), 0.0)
+#define PROBES2(u) textureLod(tP, vec3(u, 2.0), 0.0)
+#else
+uniform sampler2D tP0, tP1, tP2;
+#define PROBES0(u) textureLod(tP0, u, 0.0)
+#define PROBES1(u) textureLod(tP1, u, 0.0)
+#define PROBES2(u) textureLod(tP2, u, 0.0)
+#endif
+uniform vec3 uPN; uniform float uPOn, uLevel; // cells east, cells south, spacing. uLevel: how the daylight of this moment compares with that in which the probes were worked out
 void probe(vec3 p, out vec4 v, out vec4 b, out vec4 d) { // everything weighted by validity, which ends up in b.a
   const float H[6] = float[6](${LAYERS.map(v => v.toFixed(1)).join(', ')}); vec2 g = clamp((p.xz - uBox.xy) / uPN.z, vec2(0.5), uPN.xy - 0.5), A = 1.0 / (uPN.xy * vec2(${COLS}.0, ${ROWS}.0)); float h = p.y - groundY(p.xz); int k = 0; for (int i = 0; i < 4; i++) if (h > H[i + 1]) k = i + 1; float f = sat((h - H[k]) / (H[k + 1] - H[k]));
-  vec2 u0 = (vec2(k % ${COLS}, k / ${COLS}) * uPN.xy + g) * A, u1 = (vec2((k + 1) % ${COLS}, (k + 1) / ${COLS}) * uPN.xy + g) * A; v = mix(textureLod(tP0, u0, 0.0), textureLod(tP0, u1, 0.0), f); b = mix(textureLod(tP1, u0, 0.0), textureLod(tP1, u1, 0.0), f); d = mix(textureLod(tP2, u0, 0.0), textureLod(tP2, u1, 0.0), f); }
+  vec2 u0 = (vec2(k % ${COLS}, k / ${COLS}) * uPN.xy + g) * A, u1 = (vec2((k + 1) % ${COLS}, (k + 1) / ${COLS}) * uPN.xy + g) * A; v = mix(PROBES0(u0), PROBES0(u1), f); b = mix(PROBES1(u0), PROBES1(u1), f); d = mix(PROBES2(u0), PROBES2(u1), f); }
 // Sky seen (for a surface facing n, as a share of what an open place would see) and reflected light, already divided by pi.
 void probeLight(vec3 p, vec3 n, out float sky, out vec3 lit, out float open, out float ok) {
   vec4 v, b, d; probe(p, v, b, d); float w = b.a; ok = smoothstep(0.02, 0.2, w); w = 1.0 / max(w, 1e-3); v *= w; b *= w; d *= w;
@@ -54,7 +65,7 @@ export class Bounce {
     this.top = rt(W, H); this.topC = rt(W, H, { type: THREE.UnsignedByteType }); this.sunH = rt(W, H, { ...near, format: THREE.RGFormat }); const P = () => { const t = rt(nx * COLS, nz * ROWS, { count: 3 }); return t; }; this.vol = P(); this.N = [nx, nz];
     // Retire the old handles before a restored context can request a different format.
     engine.r.domElement?.addEventListener('webglcontextlost', this.top.dispose.bind(this.top));
-    this.u = { tTop: { value: this.top.texture }, tTopC: { value: this.topC.texture }, tSunH: { value: this.sunH.texture }, tPG: { value: tG }, uBox: { value: new THREE.Vector4(x0, z0, w, h) }, uTopY: { value: new THREE.Vector3(1e3, 1e3, 0) }, uPN: { value: new THREE.Vector3(nx, nz, space) }, tP0: { value: null }, tP1: { value: null }, tP2: { value: null }, uPOn: { value: 0 }, uLevel: { value: 1 }, tFarH0: { value: engine.afar.levels[0].h.texture }, tFarH1: { value: engine.afar.levels[1].h.texture } }; this.was = 1; this.sum = 0;
+    this.u = { tTop: { value: this.top.texture }, tTopC: { value: this.topC.texture }, tSunH: { value: this.sunH.texture }, tPG: { value: tG }, uBox: { value: new THREE.Vector4(x0, z0, w, h) }, uTopY: { value: new THREE.Vector3(1e3, 1e3, 0) }, uPN: { value: new THREE.Vector3(nx, nz, space) }, tP0: { value: null }, tP1: { value: null }, tP2: { value: null }, tP: { value: null }, uPOn: { value: 0 }, uLevel: { value: 1 }, tFarH0: { value: engine.afar.levels[0].h.texture }, tFarH1: { value: engine.afar.levels[1].h.texture } }; this.was = 1; this.sum = 0; this.turn = 0;
     const dirs = new Float32Array(DIRS * 4); for (let i = 0; i < DIRS; i++) { const y = 1 - 2 * (i + 0.5) / DIRS, r = Math.sqrt(1 - y * y), a = i * 2.399963; dirs.set([Math.cos(a) * r, y, Math.sin(a) * r, 0], ((i * 37) % DIRS) * 4); } // each slice gets directions from all round
     const tD = new THREE.DataTexture(dirs, DIRS, 1, THREE.RGBAFormat, THREE.FloatType); tD.needsUpdate = true;
     const depth = { tD0: { value: null }, tG: { value: null }, uCamY: { value: 0 }, uRange: { value: 1 }, uTree: { value: 0 }, tOld: { value: null } };
@@ -96,13 +107,19 @@ export class Bounce {
     draw(o => !trees.has(o) && !skip(o)); u.uTree.value = 0; this.pTop.render(r, tmp); this.pTopC.render(r, this.topC); draw(o => trees.has(o)); u.uTree.value = 1; u.tOld.value = tmp.texture; this.pTop.render(r, this.top);
     for (const [o, v] of all) o.visible = v; frame.uCam.value.copy(was.cam); r.setRenderTarget(null); gb.depthTexture.dispose(); gb.dispose(); tmp.dispose(); this.u.uTopY.value.set(Math.min(230, top[0]), Math.min(230, top[1]), 0); e.first = true; this.ready = true; this.relight(whole ? 3 : 1);
   }
+  // A shader may ask 16 textures at most, and the light pass of the city asks for 16. One that needs another defines STACKED: it finds the three pictures of the probes as layers of a single one, tP. Call this before it draws; there is something to do only after the light has changed.
+  stack() {
+    if (this.turn === this.stacked) return; const v = this.vol, r = this.e.r, L = this.layers ??= new THREE.WebGLArrayRenderTarget(v.width, v.height, 3, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false, colorSpace: THREE.NoColorSpace });
+    this.pLayer ??= new Pass('uniform sampler2D tA; out vec4 o; void main() { o = texelFetch(tA, ivec2(gl_FragCoord.xy), 0); }', { tA: { value: null } }, { name: 'probe layers' });
+    v.textures.forEach((t, i) => { this.pLayer.uniforms.tA.value = t; this.pLayer.render(r, L, i); }); r.setRenderTarget(null); this.u.tP.value = L.texture; this.stacked = this.turn;
+  }
   // The sun has moved. Gather light in work, one slice per frame. The final pass reads only work, so it can replace the last completed volume in place.
   relight(now = 0) { if (!this.ready) return; this.job = { step: 0 }; if (now) this.e.sky.update(); for (let i = 0; i < now * DIRS / PER; i++) this.advance(); }
   advance() {
     const P = this.e.plain, L = c => 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z, day = L(P.uSunCol.value) * Math.max(P.uSun.value.y, 0) + L(P.uSH.value[0]) * 0.886 + 1e-9; this.u.uLevel.value = Math.min(day / this.was, 8);
     const j = this.job; if (!j) return; const r = this.e.r, n = DIRS / PER; if (j.step === 0) this.pSun.render(r, this.sunH); const round = Math.floor(j.step / n), k = j.step % n;
     if (k === 0) { r.setRenderTarget(this.work); r.setClearColor(0, 0); r.clear(true, false, false); } const u = this.pProbe.uniforms; u.uFrom.value = k * PER; u.uAgain.value = round || (this.u.uPOn.value ? 1 : 0); this.pProbe.render(r, this.work);
-    this.sum = (k ? this.sum : 0) + day / n; if (k === n - 1) { this.was = this.sum; this.u.uLevel.value = Math.min(day / this.was, 8); const v = this.vol, d = this.pDone.uniforms; [d.tA.value, d.tB.value, d.tC.value] = this.work.textures; this.pDone.render(r, v); [this.u.tP0.value, this.u.tP1.value, this.u.tP2.value] = v.textures; this.u.uPOn.value = 1; } j.step++; if (j.step >= n * 3) this.job = null; r.setRenderTarget(null);
+    this.sum = (k ? this.sum : 0) + day / n; if (k === n - 1) { this.was = this.sum; this.u.uLevel.value = Math.min(day / this.was, 8); const v = this.vol, d = this.pDone.uniforms; [d.tA.value, d.tB.value, d.tC.value] = this.work.textures; this.pDone.render(r, v); [this.u.tP0.value, this.u.tP1.value, this.u.tP2.value] = v.textures; this.u.uPOn.value = 1; this.turn++; } j.step++; if (j.step >= n * 3) this.job = null; r.setRenderTarget(null);
   }
 }
 // What the lighting pass adds. Beyond the mapped area: an average street.

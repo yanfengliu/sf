@@ -61,7 +61,13 @@ export class Pass {
   render(r, target, layer = 0, mip = 0) { r.setRenderTarget(target, layer, mip); r.render(this.scene, cam); }
 }
 // Resolves when the driver has finished the shaders of these passes and materials. Drawing with one any earlier stops the page, for seconds on a first visit when a whole city is waiting to be compiled.
-export const compiled = (r, ...list) => { const mats = new Set(); for (const x of list) { let s = x.scene; if (!s) { s = new THREE.Scene(); s.add(new THREE.Mesh(tri, x)); } for (const m of r.compile(s, cam)) mats.add(m); } return built(r, [...mats]); };
+const begun = (r, list) => { const mats = new Set(); for (const x of list) { let s = x.scene; if (!s) { s = new THREE.Scene(); s.add(new THREE.Mesh(tri, x)); } for (const m of r.compile(s, cam)) mats.add(m); } return [...mats]; };
+export const compiled = (r, ...list) => built(r, begun(r, list));
+// The same for shaders without which the picture would be black: throws with the name of the first that the driver has refused, and with what it says about it.
+export async function linked(r, ...list) {
+  const mats = begun(r, list), gl = r.getContext(); await built(r, mats); if (gl.isContextLost?.()) return;
+  for (const m of mats) { const p = r.properties.get(m).currentProgram; if (p?.program && !gl.getProgramParameter(p.program, gl.LINK_STATUS)) throw new Error(`The shader ${m.name} does not work: ${[gl.getProgramInfoLog(p.program), gl.getShaderInfoLog(p.vertexShader), gl.getShaderInfoLog(p.fragmentShader)].map(s => s?.trim()).filter(Boolean).join(' / ').slice(0, 1200)}`); }
+}
 // Resolves when the programs of these materials are ready. Asks about one at a time, the one that was asked for last first: the driver works roughly in order, so the others are mostly done by then.
 // Every question stops the page until the driver has worked off all it was given before (a quarter of a second while the city loads), so a fence is sent first and the question follows when that has come back.
 export async function built(r, mats) {
