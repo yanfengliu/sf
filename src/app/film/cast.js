@@ -1,8 +1,10 @@
 // Whoever a film puts into the city on a way of their own: birds, vehicles, people. The same in every take, because where they are follows from the second of the film alone.
 //   cast: { cab: { kind: 'powell', path: [{ t, at: [x, y, z] }, ...] }, parrot: { kind: 'parrot', path: [...] }, dolly: { kind: 'ghost', path: [...] } }
 // t counts seconds of the film, as in the camera's points. Between two points they go on in the time of the city, so slow motion slows them down as well.
-// A camera point that says on: 'cab' or on: 'parrot.eye' is in metres of their own: x to their right, y up, z behind them.
-import { curve } from './plan.js';
+// A camera point that says on: 'cab' or on: 'parrot.eye' is in metres of their own: x to their right, y up, z behind them. So is a point of a way, tied to somebody who stands before them in the cast: a bee that flies through a car.
+// The camera itself is there as well: on: 'camera' in a way means metres from the lens, so a bird can lead it round every corner. Its roll does not count.
+// Somebody who sits, a bird or a bee: leave: { t, at, ahead, … } until when, land: { t, … } from when. from, to: between which seconds of the film they are in the city at all.
+import { CLOCK, curve, pacer, rail, view, when } from './plan.js';
 
 const { hypot, atan, max, min } = Math, norm = v => { const l = hypot(...v) || 1; return v.map(c => c / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 // What turns a place in somebody's own metres into a place in the city.
@@ -10,33 +12,56 @@ export function frameOf({ at, ahead, up = [0, 1, 0] }) { const z = norm(ahead).m
 const framed = m => ([x, y, z]) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
 
 // A round way through points: w, seconds of the city since the film began -> { at, ahead, up, run: metres they have come, speed, bend: how sharply the way turns, 1/m, to the left if positive }
-export function way(K, F, ground = () => 0) {
-  const P = [...K].sort((a, b) => a.t - b.t), T = P.map(p => F.world(p.t)), Y = P.map(({ at: [x, y, z] }) => typeof y === 'string' ? ground(x, z) + parseFloat(y.replace('~', '')) : y), C = [P.map(p => p.at[0]), Y, P.map(p => p.at[2])].map(V => curve(T, V, true, false)), at = w => C.map(c => c(w));
-  const a = T[0], b = T.at(-1), n = max(1, min(4000, Math.ceil((b - a) * 30))), S = new Float64Array(n + 1), h = (b - a) / n; for (let i = 1, p = at(a); i <= n; i++) { const q = at(a + i * h); S[i] = S[i - 1] + hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); p = q; }
+export function way(K, F, ground = () => 0, frames = null) {
+  const P = [...K].sort((a, b) => a.t - b.t), T = P.map(p => F.world(p.t)); if (P.some(p => p.on)) { const R = rail(T, P.map(p => ({ on: p.on ?? null, v: [p.at[0], !p.on && typeof p.at[1] === 'string' ? ground(p.at[0], p.at[2]) + parseFloat(p.at[1].replace('~', '')) : +p.at[1], p.at[2]] })), true); return walk(w => R(w, frames?.(w)), T[0], T.at(-1)); } const Y = P.map(({ at: [x, y, z] }) => typeof y === 'string' ? ground(x, z) + parseFloat(y.replace('~', '')) : y), C = [P.map(p => p.at[0]), Y, P.map(p => p.at[2])].map(V => curve(T, V, true, false)), at = w => C.map(c => c(w)); return walk(at, T[0], T.at(-1));
+}
+function walk(at, a, b) {
+  const n = max(1, min(4000, Math.ceil((b - a) * 30))), S = new Float64Array(n + 1), h = (b - a) / n; for (let i = 1, p = at(a); i <= n; i++) { const q = at(a + i * h); S[i] = S[i - 1] + hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); p = q; }
   const pace = (w, e = 0.02) => { const p = at(w - e), q = at(w + e); return q.map((c, i) => (c - p[i]) / 2 / e); }; let face = null;
   return w => { const v = pace(w), speed = hypot(...v), u = (w - a) / (h || 1), i = max(0, min(n - 1, Math.floor(u))), run = u <= 0 ? (w - a) * speed : u >= n ? S[n] + (w - b) * speed : S[i] + (S[i + 1] - S[i]) * (u - i); if (speed > 1e-3) face = v; else for (let d = 0.1; !face && d < 60; d *= 2) for (const s of [1, -1]) { const g = pace(w + s * d); if (!face && hypot(...g) > 1e-3) face = g; } const p = pace(w - 0.05), q = pace(w + 0.05), f = hypot(v[0], v[2]); return { at: at(w), ahead: norm(face ?? [0, 0, -1]), up: [0, 1, 0], run, speed, bend: f > 0.05 ? ((q[0] - p[0]) * v[2] - (q[2] - p[2]) * v[0]) / 0.1 / f ** 3 : 0 }; };
 }
 
 const BIRDS = new Set(['parrot', 'gull', 'pelican', 'pigeon', 'hawk', 'crow', 'cormorant', 'hummingbird', 'duck', 'heron']), WHEELS = new Set(['ev', 'powell', 'sedan', 'suv', 'van', 'taxi']), BASE = 2.8; // metres between the axles, for the angle of the front wheels
 const only = files => { const [load] = Object.values(files); if (!load) throw new Error('that part of the cast is not built yet'); return load(); };
-// frame(w, part): their own frame at that second; set(w, dt): puts them there; leave(): takes them out of the city
-async function make(sf, F, name, o, ground) {
-  const own = Array.isArray(o.path) ? way(o.path, F, ground) : null, { kind } = o;
-  if (kind === 'ghost') return { frame: w => frameOf(own(w)) }; // nobody at all, only a place that moves
+const spot = (at, ground) => typeof at[1] === 'string' ? [at[0], ground(at[0], at[2]) + parseFloat(at[1].replace('~', '')), at[2]] : at, small = async sf => (await only(import.meta.glob('../../world/assets/garden/small.js'))).open(sf);
+// [[second, value], …], in straight lines from one to the next; or one value for good
+export const steps = (L, other = 0) => !Array.isArray(L) ? () => L ?? other : t => { if (t <= L[0][0]) return L[0][1]; for (let i = 1; i < L.length; i++) if (t < L[i][0]) { const [a, p] = L[i - 1], [b, q] = L[i]; return p + (q - p) * (t - a) / (b - a); } return L.at(-1)[1]; };
+// The points of a way as a function of a clock: clock(t) says what that clock shows at second t of the film, back turns what it shows into seconds of the city
+const course = (K, clock, back, ground, frames) => { const P = [...K].sort((a, b) => a.t - b.t), Q = rail(P.map(p => clock(p.t)), P.map(p => ({ on: p.on ?? null, v: p.on ? p.at : spot(p.at, ground) })), true), tied = P.some(p => p.on); return u => Q(u, tied ? frames(back(u)) : null); };
+
+// A bird keeps its own clock (pace), so everything it does is worked out in that. branch: 'perch': it sits s metres along the branch of the parrots and sways with it. calm: how still it holds its head, 0 to 1, or [[t, calm], …]
+async function bird(sf, F, o, ground, frames) {
+  const { open, pilot } = await only(import.meta.glob('../../world/birds/index.js')), B = await open(sf), clock = pacer(F, o.pace ?? 0.6), city = u => F.world(clock.back(u)), calm = steps(o.calm), from = o.from ?? -1e9, to = o.to ?? 1e9;
+  const seat = async s => { if (!s) return undefined; const time = s.t === undefined ? 1e7 : clock(s.t), { branch, s: along, ...rest } = s; if (!branch) return { ...rest, time, at: spot(s.at, ground) }; const p = (await small(sf))[branch], q = p.seat(along, CLOCK + (s.t === undefined ? 0 : F.world(s.t))); return { along: q.along, perch: q.radius, ...rest, time, at: u => p.seat(along, CLOCK + (u > 9e6 ? 0 : city(u))).at }; };
+  const leave = await seat(o.leave ?? o.sit), land = await seat(o.land), here = leave ?? land, stay = typeof here?.at === 'function' ? here.at(0) : here?.at, way = o.path?.length > 1 ? course(o.path, clock, city, ground, frames) : () => stay, a = B.actor(o), fly = pilot(way, { seed: o.seed, kind: o.kind, leave, land }); let now = null;
+  const state = w => { const t = when(F, w), q = fly(clock(t)); return t < from || t > to ? { ...q, at: [q.at[0], -900, q.at[2]] } : { ...q, calm: calm(t), ...o.as }; }, put = w => a.set(state(w));
+  return { it: a, frame: (w, part = 'back') => { put(w); const f = frameOf(a.place(part)); if (now !== null && now !== w) put(now); return f; }, set: w => put(now = w), leave: () => a.remove() };
+}
+// frame(w, part): their own frame at that second; set(w, dt): puts them there; gaze(w): where they look, once all are in their places; leave(): takes them out of the city
+// frames(w): the frames of everybody who stands before them in the cast
+async function make(sf, F, name, o, ground, frames) {
+  const own = Array.isArray(o.path) && !BIRDS.has(o.kind) && o.kind !== 'bee' ? way(o.path, F, ground, frames) : null, { kind } = o;
+  if (kind === 'ghost') return { frame: w => { const q = own(w); if (o.faces === undefined) return frameOf(q); const a = o.faces * Math.PI / 180; return frameOf({ at: q.at, ahead: [Math.sin(a), 0, -Math.cos(a)] }); } }; // nobody at all, only a place that moves; faces: degrees from north, if it does not look where it goes
   if (WHEELS.has(kind)) {
     const { staged, ...ways } = await only(import.meta.glob('../../world/assets/cars/staged.js')); let path = own && (w => { const q = own(w); return { ...q, steer: atan(q.bend * BASE) }; }); if (typeof o.path === 'string') { const lane = await ways[o.path](sf), t0 = F.world(o.t ?? 0), from = o.from ?? 0; path = w => lane(from + w - t0); } // a way that is known by its name: `from` seconds along it at second `t` of the film
-    const v = await staged(sf, { ...o, path }); return { it: v, frame: w => framed(v.frame(w).matrix.elements), set: (w, dt) => v.set(w, dt), leave: () => v.remove() };
+    const v = await staged(sf, { ...o, path }), gaze = o.gaze && Object.entries(o.gaze); // gaze: { driver: 'bee' }: eyes and head follow somebody of the cast, a seventh of a second late
+    return { it: v, frame: w => framed(v.frame(w).matrix.elements), set: (w, dt) => v.set(w, dt), gaze: gaze && (w => { const see = frames(F.world(max(0, when(F, w) - 0.14))); for (const [who, what] of gaze) v.look(who, see(what)?.([0, 0, 0]) ?? null); }), leave: () => v.remove() };
   }
-  if (BIRDS.has(kind)) { const { open, pilot } = await only(import.meta.glob('../../world/birds/index.js')), B = await open(sf); if (o.n) { const f = B.flock({ ...o, path: own }); return { it: f, frame: w => frameOf(own(w)), set: w => f.set(w), leave: () => f.remove() }; } const a = B.actor(o), fly = pilot(o.path.map(p => ({ ...p, t: F.world(p.t), at: p.at && [p.at[0], typeof p.at[1] === 'string' ? ground(p.at[0], p.at[2]) + parseFloat(p.at[1].replace('~', '')) : p.at[1], p.at[2]] })), o); return { it: a, frame: (w, part = 'back') => { a.set(fly(w)); return frameOf(a.place(part)); }, set: w => a.set(fly(w)), leave: () => a.remove() }; }
-  if (kind === 'person') { const C = sf.dress.people, [x, y, z] = o.at, p = C.addStanding({ ...o, variant: o.who, clip: o.does ?? 'idle', x, y: typeof y === 'string' ? ground(x, z) + parseFloat(y.replace('~', '')) : y, z, heading: (o.faces ?? 0) * -Math.PI / 180, ground: null }), a = (o.faces ?? 0) * Math.PI / 180; return { it: p, frame: () => frameOf({ at: [p.x, p.y, p.z], ahead: [Math.sin(a), 0, -Math.cos(a)] }), leave: () => C.remove(p) }; }
+  if (BIRDS.has(kind)) { if (!o.n) return bird(sf, F, o, ground, frames); const { open } = await only(import.meta.glob('../../world/birds/index.js')), B = await open(sf), clock = pacer(F, o.pace ?? 0.6), city = u => F.world(clock.back(u)), path = course(o.path, clock, city, ground, frames), f = B.flock({ ...o, path, land: o.land?.map(q => ({ ...q, time: clock(q.t) })) }); return { it: f, frame: w => frameOf({ at: path(clock(when(F, w))), ahead: [0, 0, -1] }), set: w => f.set(clock(when(F, w))), leave: () => f.remove() }; }
+  if (kind === 'flower') { const f = (await small(sf)).flower(o); return { it: f, frame: w => frameOf(f.frame(CLOCK + w)) }; } // a flower that nods in the wind; its axes stay those of the city
+  if (kind === 'bee') { const S = await small(sf), fly = course(o.path, t => CLOCK + F.world(t), c => c - CLOCK, ground, frames), sit = o.sit && { ...o.sit, until: CLOCK + F.world(o.sit.t) }, b = S.bee({ ...o, path: fly, sit }); return { it: b, frame: w => frameOf({ at: sit && CLOCK + w < sit.until ? sit.at : fly(CLOCK + w), ahead: [0, 0, -1] }), set: w => b.set(CLOCK + w), leave: () => b.remove() }; }
+  if (kind === 'person') { const C = sf.dress.people, [x, y, z] = spot(o.at, ground), p = C.addStanding({ ...o, variant: o.who, clip: o.does ?? 'idle', x, y, z, heading: (o.faces ?? 0) * -Math.PI / 180, ground: null }), a = (o.faces ?? 0) * Math.PI / 180; return { it: p, frame: () => frameOf({ at: [p.x, p.y, p.z], ahead: [Math.sin(a), 0, -Math.cos(a)] }), leave: () => C.remove(p) }; }
   throw new Error(`the cast of the film: nobody knows what "${name}" is (${kind})`);
 }
 
 export class Cast {
   constructor(film) { this.film = film; this.by = new Map(); }
-  static async of(sf, F, ground) { const C = new Cast(F.film); try { for (const [name, o] of Object.entries(F.film.cast ?? {})) if (!o.off) C.by.set(name, await make(sf, F, name, o, ground)); } catch (e) { C.leave(); throw e; } return C; }
-  // For the points of the camera that are tied to somebody.
-  frames(w) { return on => { const [name, part] = on.split('.'), who = this.by.get(name); return who ? who.frame(w, part) : null; }; }
-  set(w, dt) { for (const who of this.by.values()) who.set?.(w, dt); }
+  static async of(sf, F, ground) {
+    const C = new Cast(F.film), lens = w => { const t = max(0, min(when(F, w), F.length)), q = F.at(t), v = view(F, q, t - q.start, C.frames(w)); return frameOf({ at: v.at, ahead: v.look.map((c, i) => c - v.at[i]) }); }; C.by.set('camera', { frame: lens });
+    try { for (const [name, o] of Object.entries(F.film.cast ?? {})) if (!o.off) C.by.set(name, await make(sf, F, name, o, ground, w => C.frames(w))); } catch (e) { C.leave(); throw e; } return C;
+  }
+  // For the points of the camera and of ways that are tied to somebody.
+  frames(w) { const seen = new Map(); return on => { if (seen.has(on)) return seen.get(on); const [name, part] = on.split('.'), who = this.by.get(name), f = who ? who.frame(w, part) : null; seen.set(on, f); return f; }; }
+  set(w, dt) { for (const who of this.by.values()) who.set?.(w, dt); for (const who of this.by.values()) who.gaze?.(w); }
   leave() { for (const who of this.by.values()) who.leave?.(); this.by.clear(); }
 }

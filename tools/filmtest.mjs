@@ -1,8 +1,8 @@
 // The arithmetic of films (src/app/film/plan.js), without a browser: node tools/filmtest.mjs [film ...]
 // One unbroken camera has to stay unbroken where one chapter hands over to the next, a point tied to something that drives and turns has to stand still in there, and a lens that follows from `fill` has to keep its target the same size.
 // With names of films: their plans are read as well, and what the page can only find out on the spot (heights, walls) is left out.
-import fs from 'node:fs'; import path from 'node:path'; import { DIALS, SENSOR, even, faults, filmOf, irisOf, mark, view } from '../src/app/film/plan.js';
-import { frameOf, way } from '../src/app/film/cast.js'; import { away, spots, wise } from '../src/world/buildings/near.js';
+import fs from 'node:fs'; import path from 'node:path'; import { DIALS, SENSOR, even, faults, filmOf, irisOf, mark, pacer, view, when } from '../src/app/film/plan.js';
+import { Cast, frameOf, steps, way } from '../src/app/film/cast.js'; import { away, spots, wise } from '../src/world/buildings/near.js';
 const ROOT = path.resolve(import.meta.dirname, '..'), { hypot, cos, sin, abs, max, PI } = Math; let bad = 0, asked = 0;
 const ok = (what, yes, more = '') => { asked++; if (!yes) { bad++; console.log(`WRONG  ${what} ${more}`); } }, near = (a, b, e = 1e-9) => abs(a - b) <= e, gap = (a, b) => hypot(...a.map((v, i) => v - b[i]));
 
@@ -31,6 +31,19 @@ for (const t of [2, 3, 4, 5]) ok(`is where the plan says within the car at ${t} 
 // Down from the sky in equal steps of the scale, four times closer every second: that is how a dive has to be planned, or it shoots past its target.
 const zoom = filmOf({ size: [1920, 1080], camera: [...[4096, 1024, 256, 64, 16].map((d, i) => ({ t: i, at: [0, 2 + d * 0.3, d], look: [0, 2, 0], fill: 12 })), { t: 6, at: [0, 2, 6], look: [0, 2, -4], lens: 28 }], shots: [{ length: 6 }] }), [Z] = zoom.shots, cut = DIALS.lens[3];
 for (const t of [0.5, 1.5, 2.5, 3.5, 4]) { const v = view(zoom, Z, t), far = gap(v.at, v.look); if (SENSOR * far / 12 < cut) ok(`its target fills twelve metres of picture at ${t} s`, near(SENSOR * far / v.lens, 12, 1e-6)); } ok('then hands over to the lens of the plan', near(view(zoom, Z, 6).lens, 28, 1e-9)); { let step = 0, was = null; for (let t = 0; t <= 6; t += 1 / 120) { const l = Math.log(view(zoom, Z, t).lens); if (was !== null) step = max(step, abs(l - was)); was = l; } ok('the lens never jumps', step < 0.2, step.toFixed(3)); }
+
+// ---- the lens opens and closes
+{ const f = filmOf({ camera: [{ t: 0, at: [0, 2, 0], look: [0, 2, -9], f: 8, lens: 20 }, { t: 1, at: [1, 2, 0], look: [0, 2, -9], f: 0 }, { t: 2, at: [2, 2, 0], look: [0, 2, -9], f: 2.8 }], shots: [{ length: 2 }] }), wide = t => view(f, f.shots[0], t).wide; let most = 0; for (let t = 0; t <= 1; t += 0.01) most = max(most, wide(t)); ok('the lens closes without becoming a barn door on the way', near(most, 0.0025, 1e-9) && near(wide(1), 0) && near(wide(2), 20 / 2.8 / 1000, 1e-9), most); }
+
+// ---- a clock of one's own, and somebody who leads the camera
+{
+  const f = filmOf({ camera: [{ t: 0, at: [0, 2, 0], look: [0, 2, -30], speed: 5 }, { t: 2, at: [0, 2, -40], look: [20, 2, -60], speed: 0.1 }, { t: 4, at: [30, 6, -60], look: [90, 6, -60], speed: 1 }], cast: { lead: { kind: 'ghost', path: [{ t: 0, on: 'camera', at: [0, 0, -4] }, { t: 2, on: 'camera', at: [1, 0.5, -4] }, { t: 4, on: 'camera', at: [1, 0.5, -4] }] }, tail: { kind: 'ghost', path: [{ t: 0, at: [5, 1, 0] }, { t: 4, on: 'lead', at: [0, 2, 0] }] } }, shots: [{ length: 4 }] }), own = pacer(f, 0.6); let back = 0, fast = 0, slow = 0;
+  for (let t = 0; t <= 4; t += 0.05) { back = max(back, abs(own.back(own(t)) - t), abs(when(f, f.world(t)) - t)); const v = (own(t + 0.01) - own(t)) / 0.01, w = (f.world(t + 0.01) - f.world(t)) / 0.01; if (t < 3.95) { fast = max(fast, v); if (w < 0.55) slow = max(slow, abs(v - w)); } }
+  ok('a clock of its own runs as fast as it may and no faster, slows down with the city and can be read backwards', near(fast, 0.6, 1e-6) && slow < 0.01 && back < 1e-3, [fast, slow, back]);
+  const C = await Cast.of({}, f, () => 0); let off = 0, miss = 0; for (let t = 2; t <= 4; t += 0.1) { const w = f.world(t), v = view(f, f.shots[0], t, C.frames(w)), p = C.frames(w)('lead')([0, 0, 0]), d = p.map((c, i) => c - v.at[i]), u = v.look.map((c, i) => c - v.at[i]), l = Math.hypot(...u); miss = max(miss, abs(d.reduce((s, c, i) => s + c * u[i] / l, 0) - 4)); off = max(off, abs(Math.hypot(...d) - Math.hypot(1, 0.5, 4))); }
+  ok('somebody tied to the camera keeps their place before the lens', miss < 1e-3 && off < 1e-3, [miss, off]); const e = C.frames(f.world(4))('tail')([0, 0, 0]), l = C.frames(f.world(4))('lead')([0, 2, 0]); ok('and somebody tied to them finds them', e.every((c, i) => near(c, l[i], 1e-3)), [e, l]); C.leave();
+  const s = steps([[1, 0], [2, 1], [4, 0.5]]); ok('steps go straight from one value to the next', near(s(0), 0) && near(s(1.5), 0.5) && near(s(3), 0.75) && near(s(9), 0.5) && steps(0.3)(5) === 0.3 && steps()(1) === 0);
+}
 
 // ---- braking hard, aiming, leaning
 { // from 540 m/s to a wall that begins two metres behind the last point
