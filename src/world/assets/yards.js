@@ -9,7 +9,8 @@ import { LAP, edges, sewn } from './yards/cuts.js';
 import { PIECE, PINS, clothMaterial, surface } from './yards/draw.js';
 import { RAIL, VERTS, disc, gearMaterial, loop, peg, pulley, spreader, stick } from './yards/gear.js';
 import { FIRST, WEAVE, basket, cutOf, make, out } from './yards/hang.js';
-import { MOST, Pose } from './yards/pose.js';
+import { guard } from './yards/guard.js';
+import { ROWS, Pose } from './yards/pose.js';
 import { SAMPLES, hangs } from './yards/rope.js';
 import { Steam } from './yards/steam.js';
 import { Things, VENT, home, stuff } from './yards/things.js';
@@ -18,10 +19,23 @@ export const RANGE = 230; // metres: further off nobody can tell what hangs ther
 const LINES = 40, PIECES = 512, PARTS = [3, 1, 0.5, 0.25], STEPS = [0.0026, 0.010, 0.030], SHADE = 110, CALM = 0.8; // parts: see surface() in draw.js; steps: from so many metres to a pixel on the next one does; SHADE: so near, a line outside the picture is drawn if its shadow may fall into it; CALM: so many pixels a spot of cloth may be off, at worst
 const table = (w, h, format) => { const t = new THREE.DataTexture(new Float32Array(w * h * (format === THREE.RGFormat ? 2 : 4)), w, h, format, THREE.FloatType); t.needsUpdate = true; return t; }, grade = (q, was, steps) => { let k = steps.findIndex(s => q < s); if (k < 0) k = steps.length; if (was !== undefined && k !== was && Math.abs(k - was) === 1 && Math.abs(q / steps[Math.min(k, was)] - 1) < 0.1) return was; return k; };
 export class Yards {
-  constructor(engine) { this.e = engine; this.moves = true; this.places = [...FIRST]; this.lines = []; this.free = Array.from({ length: PIECES }, (_, i) => PIECES - 1 - i); this.rows = Array.from({ length: LINES }, (_, i) => LINES - 1 - i); this.on = false; this.at = new THREE.Vector3(1e9, 0, 0); }
-  // soft: somebody is looking around already, see pose.js. ground: (x, z) -> how high the ground is there, for what stands in the yards; without it nothing stands there. roofs: () -> the blocks of roofs that lie there now, whose flues and fans steam. url: another file than the city's public/world/yards.bin. False when it is made for another version of the page: then no washing hangs
-  async open(url, { soft = false, ground, roofs } = {}) {
-    const e = this.e, pose = this.pose = new Pose(e); if (!await pose.open(url, soft)) return false; if (pose.places) this.places.push(...pose.places);
+  constructor(engine) { this.e = engine; this.moves = true; this.places = [...FIRST]; this.loads = new Map(); this.on = false; this.at = new THREE.Vector3(); this.clear(); guard(this, 'washing', ['update', 'missing', 'flush', 'main', 'shadow']); }
+  // No line hangs, and nothing of them is drawn, until the next update puts them up again
+  clear() {
+    this.lines = []; this.free = Array.from({ length: PIECES }, (_, i) => PIECES - 1 - i); this.rows = Array.from({ length: LINES }, (_, i) => LINES - 1 - i); this.pose?.clear(); this.at.x = 1e9; this.waits = false; this.short = 0;
+    for (const g of [this.view, ...this.casts ?? [], ...this.fine?.values() ?? []]) if (g) g.visible = false; for (const list of Object.values(this.sets ?? {})) for (const m of list) { m.n = 0; m.done(); if (m.l) m.l[1].visible = false; }
+  }
+  // soft: somebody is looking around already, see pose.js. ground: (x, z) -> how high the ground is there, for what stands in the yards; without it nothing stands there. roofs: () -> the blocks of roofs that lie there now, whose flues and fans steam. now: () -> hour and day of the city, for missing(). url: another file than the city's public/world/yards.bin. Without that file, or with one for another version of the page, no washing hangs, which is told; steam and things come all the same. False when nothing came at all
+  async open(url, { soft = false, ground, roofs, now } = {}) {
+    const e = this.e, pose = this.pose = new Pose(e); this.roofs = roofs; this.now = now; const there = await pose.open(url, soft); if (there) await this.cloth(soft); else console.error(`[sf] washing: public/world/yards.bin ${pose.why}. No washing hangs, only the roofs steam, and nothing stands in most yards`);
+    // Steam: what the file lists, and what comes with the roofs. Whoever else builds pipes and hoods adds theirs with steam.add(list) and takes them away with steam.remove()
+    const s = new Steam(e); await s.open(soft).then(() => { s.add([VENT, ...pose.steam ?? []]); this.steam = s; }, err => console.error('[sf] steam', err));
+    // What stands in the yards: bins, bicycles, tubs, a sandbox (yards/things.js)
+    if (ground) { const t = new Things(e, ground); await t.open(soft).then(() => { t.add(home()); t.add(stuff(pose.stuff)); this.things = t; }, err => console.error('[sf] things in the yards', err)); } return this.on || !!this.steam || !!this.things;
+  }
+  // Everything that is needed to draw washing, once the file with the cloth is there
+  async cloth(soft) {
+    const e = this.e, pose = this.pose; if (pose.places) this.places.push(...pose.places);
     this.pieces = table(PIECE, PIECES, THREE.RGBAFormat); this.ropes = table(SAMPLES, LINES * 2, THREE.RGBAFormat); this.px = { value: 0.001 };
     // The nets of all kinds of pieces in one small table
     let n = 0; this.first = {}; const names = [...pose.items.keys()]; for (const k of names) { this.first[k] = n; n += cutOf(k).nets.length; } this.nets = table(n, 3, THREE.RGBAFormat);
@@ -31,11 +45,7 @@ export class Yards {
     // The cloth: all pieces in three grades in one buffer and one call, the finest grade of a piece in a buffer of its own once somebody comes that near
     const list = []; for (const k of names) { for (const g of [1, 2, 3]) list.push(this.net(k, g)); if (soft) await new Promise(ok => setTimeout(ok)); } const parts = merge(list), group = (scene, m, name) => { const g = new Group(e, scene, parts.geo, m, parts, { name }); g.moves = true; return g; }; this.kinds = new Map(names.map((k, i) => [k, i * 3])); this.view = group(e.opaque, mat.cloth.main, 'washing'); this.casts = [0, 1, 2].map(i => group(e.casters, mat.cloth.shadow, 'washing-shadow' + i)); release(parts.geo); this.fine = new Map();
     const ends = [['iEnd', 3]], lines = [['iLine', 1]], pegs = [['iPeg', 4], ['iKind', 4]]; this.sets = { peg: [this.add(peg(), mat.pegs, pegs, 512), this.add(stick(), mat.pegs, pegs, 1024)], rope: [this.add(loop(), mat.rope, lines, LINES, 1), this.add(loop(56, 4, 4), mat.rope, lines, LINES)], wheel: [this.add(pulley(), mat.wheel, ends, LINES * 2), this.add(disc(), mat.wheel, ends, LINES * 2)], spread: [this.add(spreader(), mat.spread, [['iSpread', 2]], LINES * 2)] };
-    (e.sets ??= []).push(this); this.on = true; this.roofs = roofs;
-    // Steam: what the file lists, and what comes with the roofs. Whoever else builds pipes and hoods adds theirs with steam.add(list) and takes them away with steam.remove()
-    const s = new Steam(e); await s.open(soft).then(() => { s.add([VENT, ...pose.steam ?? []]); this.steam = s; }, err => console.error('[sf] steam', err));
-    // What stands in the yards: bins, bicycles, tubs, a sandbox (yards/things.js)
-    if (!ground) return true; const t = new Things(e, ground); await t.open(soft).then(() => { t.add(home()); t.add(stuff(pose.stuff)); this.things = t; }, err => console.error('[sf] things in the yards', err)); return true;
+    (e.sets ??= []).push(this); this.on = true;
   }
   net(name, grade) { const cut = cutOf(name); return surface(cut, this.first[name], PARTS[grade], i => cut.held.has(i) ? LAP[name] : 0); }
   // A mesh for many things alike, in the picture and in the shadows. attrs: what each of them brings; far: the last of the shadow maps fine enough for them
@@ -45,24 +55,32 @@ export class Yards {
   }
   // The finest mesh of one kind of piece. One is built with a picture, unless there is time; until then the next one does
   finest(name, now) { let g = this.fine.get(name); if (g || this.built && !now) return g; this.built = true; const geo = this.net(name, 0); g = new Group(this.e, this.e.opaque, geo, this.mat.cloth.main, { start: [0], count: [geo.index.count] }, { name: 'washing-' + name }); g.moves = true; release(geo); this.fine.set(name, g); return g; }
-  // Puts up one line with everything that hangs on it on that day
-  hang(place, day = 179) {
-    if (!this.rows.length || this.free.length < 24) return null; const W = frame.uWind.value, bare = place.bare, spec = bare ? { ...place, load: [] } : place.load ? place : { ...place, load: basket(place.seed * 17 + day, Math.hypot(place.b[0] - place.a[0], place.b[2] - place.a[2]) - 0.7) }, l = make(spec, [W.x, W.y], place.seed), d = this.pieces.image.data, row = l.row = this.rows.pop(), line = o => { d.fill(0, o, o + PIECE * 4); d.set([0, row, 0, 1, ...l.a, l.L, ...l.e, ...l.side, l.dy / l.L, l.n * 0.37 + 0.11, 0, 0], o); };
-    l.t = [NaN, NaN]; l.lean = new Float64Array(l.pieces.length); l.id = this.free.pop(); line(l.id * PIECE * 4); l.start ??= (place.seed * 7.31) % 24; l.gain ??= 0.75 + 0.3 * ((place.seed * 0.618) % 1);
-    for (const p of l.pieces) { p.slot = this.pose.take(p.name, l.start - p.late, l.gain); if (!p.slot) continue; p.id = this.free.pop(); const o = p.id * PIECE * 4, k = p.look, c = p.cut, deep = c.deep ??= Math.max(...c.nets.map(g => g.p((g.nu - 1) / 2, g.nv - 1)[1])); line(o); p.part = this.kinds.get(p.name); p.x = l.a[0] + l.e[0] * p.s; p.y = l.a[1] - 0.2 - deep * p.size * 0.45; p.z = l.a[2] + l.e[1] * p.s; p.r = 0.4 + 0.6 * Math.hypot(c.w, deep) * p.size; const pins = l.pegs.filter(q => q.piece === p.i).slice(0, PINS).map(q => q.s); d.set([p.slot.row, row, p.s, p.turn], o); d.set([l.dy / l.L, p.seed, k.sheer, k.weave ?? WEAVE[c.fabric] ?? 0, ...k.tone, k.print, ...k.more, k.pitch, c.w / 2, 1 - (c.slack ?? 0), LAP[p.name], c.over ?? 0, p.size, k.wet ?? 0, k.third ?? 0, pins.length, ...pins], o + 12); }
-    l.pieces = l.pieces.filter(p => p.slot || (l.pegs.forEach(q => { if (q.piece === p.i) q.piece = -1; }), false)); l.by = new Map(l.pieces.map(p => [p.i, p])); l.pegs = l.pegs.filter(q => q.piece >= 0); l.mid = new THREE.Vector3((l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2 - 0.8, (l.a[2] + l.b[2]) / 2); l.r = l.L / 2 + 2; l.bare = !!bare; l.place = place; this.pieces.needsUpdate = true; this.lines.push(l); return l;
+  // What hangs on a line on that day, and how much room it takes: rows for its cloth, numbers for its pieces and for itself
+  load(place, day) { const key = place.load ? 0 : day, had = this.loads.get(place); if (had?.key === key) return had; const load = place.load ?? basket(place.seed * 17 + day, Math.hypot(place.b[0] - place.a[0], place.b[2] - place.a[2]) - 0.7), q = { key, load, rows: load.reduce((s, [name]) => s + this.pose.rowsOf(name), 0), n: load.length + 1 }; this.loads.set(place, q); return q; }
+  // Puts up one line with everything that hangs on it on that day: the whole of it, or nothing (null) when there is no room for all
+  hang(place, day = 179, bare = false) {
+    const load = bare ? [] : this.load(place, day).load; if (!this.rows.length || this.free.length <= load.length) return null; const W = frame.uWind.value, spec = { ...place, load }, l = make(spec, [W.x, W.y], place.seed), slots = l.pieces.map(() => null); l.start ??= (place.seed * 7.31) % 24; l.gain ??= 0.75 + 0.3 * ((place.seed * 0.618) % 1);
+    for (const [i, p] of l.pieces.entries()) if (!(slots[i] = this.pose.take(p.name, l.start - p.late, l.gain))) { for (const s of slots) if (s) this.pose.give(s); this.moved(); return null; }
+    const d = this.pieces.image.data, row = l.row = this.rows.pop(), line = o => { d.fill(0, o, o + PIECE * 4); d.set([0, row, 0, 1, ...l.a, l.L, ...l.e, ...l.side, l.dy / l.L, l.n * 0.37 + 0.11, 0, 0], o); };
+    l.t = [NaN, NaN]; l.lean = new Float64Array(l.pieces.length); l.id = this.free.pop(); line(l.id * PIECE * 4);
+    for (const [i, p] of l.pieces.entries()) { p.slot = slots[i]; p.id = this.free.pop(); const o = p.id * PIECE * 4, k = p.look, c = p.cut, deep = c.deep ??= Math.max(...c.nets.map(g => g.p((g.nu - 1) / 2, g.nv - 1)[1])); line(o); p.part = this.kinds.get(p.name); p.x = l.a[0] + l.e[0] * p.s; p.y = l.a[1] - 0.2 - deep * p.size * 0.45; p.z = l.a[2] + l.e[1] * p.s; p.r = 0.4 + 0.6 * Math.hypot(c.w, deep) * p.size; const pins = l.pegs.filter(q => q.piece === p.i).slice(0, PINS).map(q => q.s); d.set([p.slot.row, row, p.s, p.turn], o); d.set([l.dy / l.L, p.seed, k.sheer, k.weave ?? WEAVE[c.fabric] ?? 0, ...k.tone, k.print, ...k.more, k.pitch, c.w / 2, 1 - (c.slack ?? 0), LAP[p.name], c.over ?? 0, p.size, k.wet ?? 0, k.third ?? 0, pins.length, ...pins], o + 12); }
+    l.by = new Map(l.pieces.map(p => [p.i, p])); l.mid = new THREE.Vector3((l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2 - 0.8, (l.a[2] + l.b[2]) / 2); l.r = l.L / 2 + 2; l.bare = bare; l.place = place; l.day = day; this.pieces.needsUpdate = true; this.lines.push(l); this.moved(); return l;
   }
   drop(l) { for (const p of l.pieces) { this.pose.give(p.slot); this.free.push(p.id); } this.free.push(l.id); this.rows.push(l.row); this.lines.splice(this.lines.indexOf(l), 1); }
-  // Before every picture. hour, day: of the city; eye: where the camera is or will be in a moment; all: build everything at once (a still picture, the start of a film)
-  update(hour = 12, day = 179, eye = this.e.camera.position, all = false) {
-    if (!this.on) return; const e = this.e, c = e.camera, px = this.px.value = 2 * Math.tan(c.fov * Math.PI / 360) / (e.h ?? 1080), leap = all || Math.abs(hour - (this.hour ?? -9)) > 0.05 || day !== this.day || this.at.distanceToSquared(eye) > 3600; /* the camera is suddenly somewhere else: everything there at once */ this.hour = hour; this.day = day; this.built = false;
-    c.updateMatrixWorld(); aim(c); if (this.steam) { this.steam.follow(this.roofs?.(), leap); this.steam.update(hour, day, eye); } this.things?.update(eye);
-    // Which lines hang. Washing is put up and taken in only where nobody looks, unless the clock leaps
-    if (leap || this.at.distanceToSquared(eye) > 9 || this.waits) {
-      this.at.copy(eye); this.waits = false; const far = p => Math.hypot((p.a[0] + p.b[0]) / 2 - eye.x, (p.a[1] + p.b[1]) / 2 - eye.y, (p.a[2] + p.b[2]) / 2 - eye.z), want = []; for (const p of this.places) { const d = far(p); if (d < RANGE) want.push([d, p]); } want.sort((a, b) => a[0] - b[0]); want.length = Math.min(want.length, LINES - 2); const keep = new Set(want.map(w => w[1]));
-      for (const l of [...this.lines]) if (!keep.has(l.place) && (leap || far(l.place) > RANGE + 6 || want.length > LINES - 3)) this.drop(l); const there = new Map(this.lines.map(l => [l.place, l])); let n = 0;
-      for (const [d, p] of want) { const has = there.get(p), bare = !out(p, day, hour), stale = has && (has.bare !== bare || !bare && has.day !== day && !p.load); if (has && !stale) continue; if (!leap && has && d < 140 && sees(has.mid.x, has.mid.y, has.mid.z, has.r) >= 0) { this.waits = true; continue; } if (!leap && n++ > 1) { this.waits = true; break; } if (has) this.drop(has); const l = this.hang(bare ? { ...p, bare: true } : p, day); if (l) { l.place = p; l.day = day; } }
-    }
+  // The cloth of all pieces may have moved in its table to make room (Pose.pack): their new rows
+  moved() { if (this.packs === this.pose.packs) return; this.packs = this.pose.packs; const d = this.pieces.image.data; for (const l of this.lines) for (const p of l.pieces) d[p.id * PIECE * 4] = p.slot.row; this.pieces.needsUpdate = true; }
+  // Which lines hang around a place: the nearest ones, as many as there is room for. Washing is put up and taken in only where nobody looks, unless the clock leaps. all: however many that are, else two with a picture. -> how many should hang and do not
+  choose(hour, day, eye, leap, all = leap) {
+    this.waits = false; const far = p => Math.hypot((p.a[0] + p.b[0]) / 2 - eye.x, (p.a[1] + p.b[1]) / 2 - eye.y, (p.a[2] + p.b[2]) / 2 - eye.z), want = []; for (const p of this.places) { const d = far(p); if (d < RANGE) want.push([d, p, !out(p, day, hour)]); } want.sort((a, b) => a[0] - b[0]);
+    let fit = 0, rows = 0, n = 0; for (; fit < Math.min(want.length, LINES - 2); fit++) { const q = want[fit][2] ? null : this.load(want[fit][1], day); rows += q?.rows ?? 0; n += q?.n ?? 1; if (rows > ROWS || n > PIECES) break; } const tight = fit < want.length, keep = new Set(want.slice(0, fit).map(w => w[1])), tidy = () => { for (const l of [...this.lines]) if (!keep.has(l.place)) this.drop(l); };
+    if (leap || tight) tidy(); else for (const l of [...this.lines]) if (!keep.has(l.place) && far(l.place) > RANGE + 6) this.drop(l); const there = new Map(this.lines.map(l => [l.place, l])); let put = 0, short = 0;
+    for (const [d, p, bare] of want.slice(0, fit)) { const has = there.get(p), stale = has && (has.bare !== bare || !bare && has.day !== day && !p.load); if (has && !stale) continue; if (!leap && has && d < 140 && sees(has.mid.x, has.mid.y, has.mid.z, has.r) >= 0) { this.waits = true; continue; } if (!all && put++ > 1) { this.waits = true; break; } if (has) this.drop(has); if (!this.hang(p, day, bare)) { tidy(); if (!this.hang(p, day, bare)) short++; } } return short;
+  }
+  // Before every picture. hour, day: of the city; eye: where the camera is or will be in a moment; all: build everything at once (a still picture, the start of a film); whole: put up all that is missing, though the washing one sees stays as it is
+  update(hour = 12, day = 179, eye = this.e.camera.position, all = false, whole = all) {
+    const e = this.e, c = e.camera, px = this.px.value = 2 * Math.tan(c.fov * Math.PI / 360) / (e.h ?? 1080), leap = all || Math.abs(hour - (this.hour ?? -9)) > 0.05 || day !== this.day || this.at.distanceToSquared(eye) > 3600; /* the camera is suddenly somewhere else: everything there at once */ this.hour = hour; this.day = day; this.built = false;
+    c.updateMatrixWorld(); aim(c); if (this.steam) { this.steam.follow(this.roofs?.(), leap || whole); this.steam.update(hour, day, eye); } this.things?.update(eye, whole); if (!this.on) return;
+    if (leap || whole || this.at.distanceToSquared(eye) > 9 || this.waits) { this.at.copy(eye); this.short = this.choose(hour, day, eye, leap, leap || whole); }
     // How finely each of them is drawn. Outside the picture it may still throw a shadow into it: then its ball is moved away from the sun, as far as the shadow can reach
     const at = c.position, S = this.sets, sun = e.sky.light, reach = sun.y > 0.02 ? Math.min(70, 15 / sun.y) : 0;
     for (const l of this.lines) {
@@ -71,10 +89,12 @@ export class Yards {
         l.fine = grade(q, l.fine, [0.005]); S.rope[l.fine].put(l.id); const g = l.wheels = grade(q, l.wheels, [0.007, 0.03]); if (g < 2) { S.wheel[g].put(l.id, 0, l.held[0]); S.wheel[g].put(l.id, 1, l.held[1]); if (!g) for (const s of l.spacers) S.spread[0].put(l.id, s); }
         const h = l.pins = grade(q, l.pins, [0.004, 0.014]); if (h < 2) { for (const w of l.pegs) { const p = l.by.get(w.piece); S.peg[h].put(p.id, this.first[p.name] + w.peg.g, w.peg.u, w.s, w.kind < 0.62 ? 0 : 1, w.tone, (w.kind * 37 % 1 - 0.5) * 0.16, (w.tone * 53 % 1 - 0.5) * 0.14); } for (const w of l.loose) S.peg[h].put(l.id, -1, 0, w.s, w.kind < 0.62 ? 0 : 1, w.tone, (w.kind * 37 % 1 - 0.5) * 0.3, (w.tone * 53 % 1 - 0.5) * 0.9); }
       }
-      for (const p of l.pieces) { const d = Math.max(0.3, Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z) - 0.7), k = p.grade = grade(d * px, p.grade, STEPS); p.near = view && !k ? this.finest(p.name, leap) : null; p.slot.seen = true; p.slot.use = this.pose.enough(p.slot.it, view ? d * px * CALM : Math.max(0.03, d * px * 2)); }
+      for (const p of l.pieces) { const d = Math.max(0.3, Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z) - 0.7), k = p.grade = grade(d * px, p.grade, STEPS); p.near = view && !k ? this.finest(p.name, leap || whole) : null; p.slot.seen = true; p.slot.use = this.pose.enough(p.slot.it, view ? d * px * CALM : Math.max(0.03, d * px * 2)); }
     }
     for (const list of Object.values(S)) for (const m of list) m.done();
   }
+  // For a film or a still picture, which ask before a picture and let no time pass meanwhile (app/film/clock.js): puts up whatever belongs around the camera where it stands now, washing, steam and things. -> how many lines should hang there and do not: 0 when all is there
+  missing() { const [hour, day] = this.now?.() ?? [this.hour, this.day]; this.update(hour, day, this.e.camera.position, false, true); return this.on ? this.short : 0; }
   // All that hangs near a place, at once: before a still picture or a film
   async settle(hour, day, eye) { this.update(hour, day, eye, true); }
   // With every picture before anything is drawn: the ropes, then the cloth, for the second of this picture and that of the one before
@@ -95,7 +115,7 @@ export class Yards {
 // The yard of the film alone: its two lines between plain walls where the houses stand, so that sun and shade fall as they do there. Metres of the city, seen from YARD.
 const YARD = [-273, 41.4, -77], HOUSES = [[54.9, [[-256.4, -74.6], [-266.8, -72.86], [-269.32, -88.09], [-257, -90]]], [53.5, [[-279.1, -72.97], [-296.9, -70.03], [-298.8, -81.5], [-281.01, -84.49]]], [51.1, [[-269.83, -82.74], [-277.35, -81.5], [-281, -103.5], [-273.5, -104.7]]], [49.4, [[-280.85, -67.69], [-281.6, -72.24], [-294.43, -70.12], [-293.1, -62.1]]]];
 export async function stage(sf, engine) {
-  const Q = new URLSearchParams(location.search); if (Q.has('steam')) return (await import('./yards/steam.js')).stage(sf, engine); if (Q.has('things')) return (await import('./yards/things.js')).stage(sf, engine); const y = sf.yards = new Yards(engine), file = Q.get('washing') || undefined; if (!await y.open(file)) throw Error('no washing');
+  const Q = new URLSearchParams(location.search); if (Q.has('steam')) return (await import('./yards/steam.js')).stage(sf, engine); if (Q.has('things')) return (await import('./yards/things.js')).stage(sf, engine); const y = sf.yards = new Yards(engine), file = Q.get('washing') || undefined; await y.open(file); if (!y.on) throw Error('no washing');
   const local = p => [p[0] - YARD[0], p[1] - YARD[1], p[2] - YARD[2]]; y.places = FIRST.map(l => ({ ...l, a: local(l.a), b: local(l.b) })); sf.tick = () => y.update(sf.time, sf.day, engine.camera.position, true); y.update(8.65, 179, engine.camera.position, true);
   const P = [], N = [], I = []; for (const [top, ring] of HOUSES) { const h = top - YARD[1], q = ring.map(([x, z]) => [x - YARD[0], z - YARD[2]]), n = q.length; q.forEach((a, k) => { const b = q[(k + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), m = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l], o = P.length / 3; P.push(a[0], 0, a[1], b[0], 0, b[1], b[0], h, b[1], a[0], h, a[1]); for (let v = 0; v < 4; v++) N.push(m[0], 0, m[1]); I.push(o, o + 1, o + 2, o, o + 2, o + 3); }); const o = P.length / 3; for (const a of q) { P.push(a[0], h, a[1]); N.push(0, 1, 0); } I.push(o, o + 1, o + 2, o, o + 2, o + 3); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); g.setIndex(I); const m = gMaterial({ name: 'yard-walls', side: THREE.DoubleSide, vert: 'in vec3 position, normal; void main() { emit(position, position, normal); }', frag: 'void main() { vec3 N = normalize(vN); if (dot(N, vWorld - uCam) > 0.0) N = -N; writeG(vec3(0.44, 0.42, 0.37) * (0.9 + 0.2 * fbm(vWorld.xz * 0.8 + vWorld.y * 0.6)), N, 0.9, 0.0, 0.0, 0.0, 1.0); }' });

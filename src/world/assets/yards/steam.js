@@ -11,6 +11,7 @@ import { frame, gMaterial } from '../../../engine/materials.js';
 import { VIEW } from '../../../engine/renderer.js';
 import { SHADOW } from '../../../engine/shadows.js';
 import { AERIAL, LUX, SKY_SAMPLE } from '../../../engine/sky.js';
+import { guard } from './guard.js';
 import { NODES, Plume, SPAN, chill, hull, working } from './plume.js';
 
 export const MOST = 56, REACHES = 420; // plumes in one picture; metres from which the largest are drawn
@@ -84,7 +85,9 @@ void main() {
 
 const BALL = new THREE.Sphere(), SEEN = new THREE.Frustum(), M4 = new THREE.Matrix4(), CELL = 64;
 export class Steam {
-  constructor(engine) { this.e = engine; this.known = new Map(); this.turn = 0; this.cells = new Map(); this.active = []; this.n = 0; this.count = 0; this.on = false; this.moves = undefined; }
+  constructor(engine) { this.e = engine; this.known = new Map(); this.turn = 0; this.cells = new Map(); this.n = 0; this.on = false; this.moves = undefined; this.clear(); guard(this, 'steam', ['follow', 'update', 'flush', 'main']); }
+  // Nothing is drawn until the next update
+  clear() { this.active = []; this.count = 0; this.near = null; if (this.mesh) { this.mesh.visible = false; this.geo.instanceCount = 0; } }
   // soft: somebody is looking around already, so the billows are drawn a few layers at a time
   async open(soft = false) {
     const e = this.e, N = 64, V = this.volume = new THREE.WebGL3DRenderTarget(N, N, N, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: false, depthBuffer: false, stencilBuffer: false, colorSpace: THREE.NoColorSpace }); V.texture.wrapR = THREE.RepeatWrapping;
