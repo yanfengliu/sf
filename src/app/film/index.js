@@ -8,7 +8,7 @@ import { zoomOf } from '../../world/buildings/near.js';
 import { Cast } from './cast.js';
 import { arrive, gather } from './clock.js';
 import { Found, Stage, paint, run, until } from './events.js';
-import { faults, filmOf, irisOf, shotOf, spread, view } from './plan.js';
+import { even, faults, filmOf, irisOf, mark, shotOf, spread, view } from './plan.js';
 import { Recorder } from './record.js';
 
 const D = Math.PI / 180, { max, min, abs, round, tan, hypot } = Math, EVERY = 0.004; // hours the sun moves before the light is worked out anew
@@ -97,6 +97,10 @@ export class Film {
   async meter({ from = 0, to = Infinity, every = 0.125, size = [480, 270], say, stop } = {}) {
     const rows = [], it = this.sf.inside, { rough } = this; this.metering = this.rough = true; if (it) it.still = true; this.e.warm = 0; try { await this.record({ size, fps: round(1 / every), samples: 1, from, to, say, stop, each: () => rows.push([+this.t.toFixed(4), ...this.measured.map(v => +v.toFixed(4))]) }); return rows; } finally { this.metering = false; this.rough = rough; if (it) it.still = false; }
   }
+  // A film of one take has its light measured before it is recorded, unless its plan brings a measurement that still fits. The whole film: it is kept in the plan. A part: it serves this once.
+  async prelight({ from = 0, to = Infinity, say, stop } = {}) {
+    const P = this.plan, all = from <= 0 && to >= this.F.length; if (!P.camera || P.light?.of === mark(P)) return false; this.iris = null; const rows = await this.meter({ from: max(0, from - 1), to: min(this.F.length, to + 1), say, stop }); if (!rows.length) return false; const light = { of: mark(P), V: even(rows) }; if (all) P.light = light; this.iris = irisOf({ light }); return true;
+  }
   // The picture has the shape of the film, whatever the window looks like.
   fit(size = null) { const a = this.F.aspect, [w, h] = size ?? [min(innerWidth, innerHeight * a), min(innerHeight, innerWidth / a)].map(round); this.sf.frame = size ? [w, h, 1] : [w, h]; if (size) this.e.scale = 1; this.sf.resize(); document.body.classList.add('film'); document.body.style.setProperty('--shape', a); }
   play() { this.playing = true; this.message = null; if (!this.on || !this.q || this.t >= this.F.length - 1e-3) this.go(this.t >= this.F.length - 1e-3 ? 0 : this.t).catch(e => this.trouble(e)); this.onChange?.(); }
@@ -120,7 +124,8 @@ export class Film {
   async still(n) { const q = this.q, s = this.t - q.start, k = round(s * this.F.fps); await this.shoot(q, k, n); this.end(); this.over(s); }
   end() { if (!this.e.shutter) return; this.e.shutter.dispose(); this.e.shutter = null; this.spots = null; const c = this.e.camera; if (c.view?.enabled) c.clearViewOffset(); }
   // Records the film or some of its shots. size: [width, height], samples: moments per picture, say(done, all, seconds left), stop: { now: true } ends it early and keeps what is there. each(canvas, k): for whoever wants the pictures themselves
-  async record({ size = this.F.size, fps = this.F.fps, samples = this.F.samples, shots = null, from = 0, to = Infinity, runup = this.F.take ? 1 : 0, rate, say, stop = {}, each = null } = {}) {
+  async record({ size = this.F.size, fps = this.F.fps, samples = this.F.samples, shots = null, from = 0, to = Infinity, runup = this.F.take ? 1 : 0, rate, say, stop = {}, each = null, light = !each } = {}) {
+    if (light && !this.metering && !shots) await this.prelight({ from, to, say, stop });
     const keep = { fps: this.F.fps, samples: this.F.samples, size: this.F.size }; this.playing = false; Object.assign(this.F, { fps, samples, size }); let R = null, done = 0; const list = this.F.shots.map((q, i) => i).filter(i => !shots || shots.includes(i)), count = i => { const q = this.F.shots[i], a = max(0, Math.ceil((from - q.start) * fps - 1e-6)), b = min(round(q.length * fps), Math.ceil((to - q.start) * fps - 1e-6)); return [a, max(a, b)]; }, all = list.reduce((n, i) => { const [a, b] = count(i); return n + b - a; }, 0), t0 = performance.now(); this.recording = true; this.onChange?.();
     try {
       R = each ? null : await Recorder.open({ width: size[0], height: size[1], fps, rate }); const sheet = new OffscreenCanvas(size[0], size[1]), g = sheet.getContext('2d', { alpha: false });
