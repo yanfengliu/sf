@@ -11,14 +11,14 @@
 // Nobody is there without a pose either: whoever comes brings the first pictures of what they do along, and only then takes a place in the crowd.
 import { ROW } from '../assets/folk/pose.js'; import { waits } from '../assets/folk/change.js'; import { POSES, shown } from '../assets/folk/poses.js';
 import { zoomOf } from '../buildings/near.js'; import { homesLit, nightHour } from '../buildings/lights.js'; import { place } from '../interiors/stock.js'; import { sheetAt } from '../sheets.js';
-import { DO, WANTS } from './athome/doing.js'; import { leftOn } from './athome/lamps.js'; import { F, FIELDS, line, now } from './athome/stays.js';
+import { blend } from './athome/blend.js'; import { DO, WANTS } from './athome/doing.js'; import { leftOn } from './athome/lamps.js'; import { F, FIELDS, line, now } from './athome/stays.js';
 
 const CLOSE = 9, FEW = 10, REACH = 62, MOST = 160, LINGER = 3, PATIENCE = 2200, AT_ONCE = 6; // metres within which the crowd poses people itself, and how many at most; as far as people are drawn, and how many; seconds somebody stays who cannot be seen any more; milliseconds panes wait for people; pictures of so many people are asked for at a time, so that whoever comes nearer meanwhile need not wait long
 // Whom a film waits for: whoever is taller in the picture than MADE_OUT of its height (20 of 1,080 lines; behind a window one sees about SEEN metres of somebody, so with a wide lens that is some 45 m). A lens that flies faster than FAST metres a second waits only for those it still has before it SOON seconds later. BATCH, MOVES: so many houses and movements are asked for at a time, so that the nearest never stand behind hundreds of others
 const MADE_OUT = 20 / 1080, SEEN = .8, FAST = 40, SOON = .25, BATCH = 4, MOVES = 24;
-const { hypot, abs, max, min, floor, sin, tan, PI } = Math, DAY = 86400, LYING = /^(bed|sofabed|pallet)$/, GROUND = /^(floor|tvfloor|play|open)$/, chance = (a, b) => { const v = Math.sin(a * 12.9 + b * 78.2) * 43758.5; return v - floor(v); };
+const { hypot, abs, max, min, floor, sin, tan, PI } = Math, NOW = new Float32Array(ROW), PIC = new Float32Array(ROW), DAY = 86400, LYING = /^(bed|sofabed|pallet)$/, GROUND = /^(floor|tvfloor|play|open)$/, chance = (a, b) => { const v = Math.sin(a * 12.9 + b * 78.2) * 43758.5; return v - floor(v); };
 // Poses nobody has made yet, and what comes closest to them where the usual stand-in would stand on a chair or a bed.
-const STANDIN = { homework: 'write', piano: 'type', sofa: 'sleep', back: 'sleep', belly: 'sleep', sitguitar: 'sit', toys: 'toys' }, BODY = { sit: 'sit', lie: 'sleep', ground: 'legs', stand: 'idle' };
+const STANDIN = { homework: 'write', piano: 'type', sofa: 'sleep', back: 'sleep', belly: 'sleep', sitguitar: 'sit', toys: 'toys' }, BODY = { sit: 'sit', lie: 'sleep', ground: 'legs', stand: 'idle' }, PAIR = { over: 'homework', homework: 'over' };
 const bodyAt = e => (LYING.test(e.kind) ? 'lie' : e.seat ? 'sit' : GROUND.test(e.kind) && POSES[shown(e.clip)]?.body === 'ground' ? 'ground' : 'stand');
 export function poseAt(e) { const want = bodyAt(e); for (const n of [e.clip, STANDIN[e.clip]]) if (n && POSES[n]) { const m = shown(n); if (POSES[m].body === want) return m; } return BODY[want]; }
 // What one of the pictures takes: how many there are and how far apart. Whoever lies or rests hardly moves.
@@ -107,7 +107,7 @@ export class AtHome {
   }
   // Kettle and water belong to the room (../interiors/coffee.js), the hands to the crowd: both follow the same clock, which a film may set (sf.inside.pour).
   poured(q, on) { if (q.pose !== 'pour' || q.at.kind !== 'brew') return on; const P = this.it.pour?.(q.H.i); return P ? { ...on, own: true, seed: P.seed } : { ...on, seed: 0 }; }
-  kettles() { for (const q of this.present) { if (q.pose !== 'pour' || q.at.kind !== 'brew') continue; const P = this.it.pour?.(q.H.i); if (P && P.seed !== q.p.on?.seed) { this.crowd.change(q.p, { clip: 'pour', on: this.poured(q, q.at.on) }); if (!q.near) this.solve(q); } } }
+  kettles() { for (const q of this.present) { if (q.pose !== 'pour' || q.at.kind !== 'brew') continue; const P = this.it.pour?.(q.H.i); if (P && P.seed !== q.p.on?.seed) { this.crowd.change(q.p, { clip: 'pour', on: { ...this.poured(q, q.at.on) } }); if (!q.near) this.solve(q); } } }
   // Who is drawn: the nearest of all who can be seen; the first of them by the crowd itself.
   choose() {
     const L = this.wanted; L.length = 0; for (const H of this.houses.values()) for (const q of H.people) { if (q.want) L.push(q); else if (q.p) this.leave(q); } L.sort((a, b) => a.d - b.d); let close = 0;
@@ -127,21 +127,26 @@ export class AtHome {
   heed() {
     for (const q of this.present) {
       const s = this.sights.get(q.H.i + '/' + q.look); if (!s && !q.sees) continue; q.sees = !!s; q.p.look = s ?? null; if (s && q.near) upwards(q.p);
-      q.p.phase = s?.u === undefined ? 0 : moment(q.p.body) + s.u - this.clock - q.p.seed * 3.7;
+      if (s?.u === undefined) { q.p.phase = 0; if (q.p.on) delete q.p.on.at; } else if (q.p.on && q.p.body?.st?.key !== undefined) q.p.on.at = this.clock - s.u; /* acts that know their moment are told when it is to be */ else q.p.phase = moment(q.p.body) + s.u - this.clock - q.p.seed * 3.7;
     }
   }
+  // Whoever leans over a child's homework points at a line of it, and the child looks up at them: each has to know the other (../assets/folk/act). Whoever was there first goes over to that.
+  pair(q) {
+    const other = PAIR[q.pose], o = other && this.present.find(o => o !== q && o.H === q.H && o.pose === other && o.at.room === q.at.room && !o.mate?.p && hypot(o.at.x - q.at.x, o.at.z - q.at.z) < 1); if (!o) return; q.mate = o; o.mate = q; if (o.p.body) this.crowd.change(o.p, { clip: o.pose, on: { ...o.p.on } }); const [a, b] = q.pose === 'over' ? [q, o] : [o, q]; a.p.on.to = b.p; b.p.on.by = a.p;
+  }
+  alone(q) { const o = q.mate; q.mate = null; if (!o || o.mate !== q) return; o.mate = null; if (o.p) { const { to, by, ...on } = o.p.on; this.crowd.change(o.p, { clip: o.pose, on }); } }
   seed(q) { return 11 + q.id % 99991; }
   enter(q) {
-    const { e, pose, keys } = q.coming; Object.assign(q, { at: e, pose, keys, coming: null }); const C = this.crowd, dr = C.draw, sits = e.seat > 0 && !LYING.test(e.kind), p = q.p = C.addStanding({ variant: q.look ?? this.seed(q), clip: q.pose, x: e.x, y: e.y, z: e.z, heading: e.heading, seed: this.seed(q), tall: q.size, age: q.age, ground: null, on: this.poured(q, e.on), ...(sits ? { drop: e.seat } : {}) }); q.shown = q.now; q.last = null; q.near = q.new = true; this.present.push(q); this.turnTo(q, q.close); q.mix = 1; q.last = null;
-    dr.out.set(q.keys.rows.subarray(0, ROW), p.row * ROW); dr.fresh(p.row); this.shine(q, this.it.houses.get(q.H.i)?.rooms.get(e.room)); return p; // the row may have been somebody else's
+    const { e, pose, keys } = q.coming; Object.assign(q, { at: e, pose, keys, coming: null }); const C = this.crowd, dr = C.draw, sits = e.seat > 0 && !LYING.test(e.kind), p = q.p = C.addStanding({ variant: q.look ?? this.seed(q), clip: q.pose, x: e.x, y: e.y, z: e.z, heading: e.heading, seed: this.seed(q), tall: q.size, age: q.age, ground: null, on: { ...this.poured(q, e.on) }, ...(sits ? { drop: e.seat } : {}) }); q.shown = q.now; q.last = null; q.near = q.new = true; this.present.push(q); this.turnTo(q, q.close); q.mix = 1; q.last = null;
+    dr.out.set(q.keys.rows.subarray(0, ROW), p.row * ROW); dr.fresh(p.row); this.shine(q, this.it.houses.get(q.H.i)?.rooms.get(e.room)); this.pair(q); return p; // the row may have been somebody else's
   }
-  leave(q) { if (!q.p) return; q.coming = q.keys && { now: q.shown, e: q.at, pose: q.pose, keys: q.keys, lost: false }; /* should they be seen again in a moment */ this.crowd.remove(q.p); const k = this.present.indexOf(q); if (k >= 0) this.present.splice(k, 1); q.p = q.at = null; q.near = false; q.shown = -1; }
+  leave(q) { if (!q.p) return; q.coming = q.keys && { now: q.shown, e: q.at, pose: q.pose, keys: q.keys, lost: false }; /* should they be seen again in a moment */ this.alone(q); this.crowd.remove(q.p); const k = this.present.indexOf(q); if (k >= 0) this.present.splice(k, 1); q.p = q.at = null; q.near = false; q.shown = -1; }
   // Whose turn it is to pose them: the crowd's, or the pictures from the helper. Until those have come they stay as they were last seen.
   turnTo(q, near) { const S = this.crowd.stands, k = S.indexOf(q.p); if (near && k < 0) S.push(q.p); else if (!near && k >= 0) S.splice(k, 1); if (q.near !== near) { q.mix = 0; q.last = near ? null : this.crowd.draw.out.slice(q.p.row * ROW, (q.p.row + 1) * ROW); } q.near = near; if (!near && !q.keys) this.solve(q); }
   // The next thing of the day. In the same place they go over to it as one watches; to another place only while nobody can see them.
   move(q, jumped, eye) {
     const gone = q.now < 0 || q.H.stays[q.now * FIELDS + F.CLIP] < 0, seen = !jumped && this.visible(q, q.at, eye); if (gone) { if (!seen) this.leave(q); return; } const e = line(q.H, q, q.now);
-    if (!jumped && e.place === q.at.place && e.kind === q.at.kind) { const clip = poseAt(e), sits = e.seat > 0 && !LYING.test(e.kind); q.at = e; q.shown = q.now; if (clip !== q.pose) { q.pose = clip; this.crowd.change(q.p, { clip, on: this.poured(q, e.on), x: e.x, y: e.y, z: e.z, heading: e.heading, ...(sits ? { drop: e.seat } : {}) }); if (q.near) q.keys = null; else this.solve(q); } return; }
+    if (!jumped && e.place === q.at.place && e.kind === q.at.kind) { const clip = poseAt(e), sits = e.seat > 0 && !LYING.test(e.kind); q.at = e; q.shown = q.now; if (clip !== q.pose) { this.alone(q); q.pose = clip; this.crowd.change(q.p, { clip, on: { ...this.poured(q, e.on) }, x: e.x, y: e.y, z: e.z, heading: e.heading, ...(sits ? { drop: e.seat } : {}) }); this.pair(q); if (q.near) q.keys = null; else this.solve(q); } return; }
     if (jumped) { this.leave(q); return; } if (seen || this.visible(q, e, eye) || this.taken(q)) return; if (q.coming?.now !== q.now) { this.call(q); return; } const c = q.coming; if (!c.keys) return; this.leave(q); q.coming = c; if (q.want) this.enter(q);
   }
   visible(q, e, eye) { const R = q.H.rooms.get(e.room), h = this.it.houses.get(q.H.i), y = e.y + (e.seat ? .3 : 1.1); return !!h && (h.in || h.sides.some(s => s.open)) && this.crowd.draw.seen({ x: e.x, y: e.y - .5, z: e.z, H: 2 }, 1) && (h.in || through(R, eye, e.x, y, e.z, .35)); }
@@ -172,7 +177,7 @@ export class AtHome {
       const p = q.p, o = p.row * ROW, K = q.keys; if (q.near && !waits(p) && (q.mix >= 1 || !K)) { q.new = false; q.last = null; continue; }
       if (!K) { if (!q.near) dr.hold(p.row); continue; } if (!q.new && !dr.seen(p, 1.5) && p.far > 5) { dr.hold(p.row); continue; }
       const round = ROUND.has(q.pose), u = clock / K.step + (round ? 0 : p.seed * .37), N = round ? K.n : 2 * (K.n - 1), v = ((u % N) + N) % N, w = round || v < K.n - 1 ? v : N - v, k = min(round ? K.n - 1 : K.n - 2, floor(w)), next = (k + 1) % K.n, f = w - k, a = k * ROW, b = next * ROW, R = K.rows, g = 1 - f;
-      if (q.mix < 1) { q.mix = min(1, q.mix + max(dt, 1e-3) * 2); const m = q.mix * q.mix * (3 - 2 * q.mix), far = q.near && !waits(p) ? 1 - m : q.near ? 1 : m, L = q.near ? null : q.last ??= out.slice(o, o + ROW); for (let i = 0; i < ROW; i++) { const x = R[a + i] * g + R[b + i] * f; out[o + i] = L ? L[i] + (x - L[i]) * far : out[o + i] + (x - out[o + i]) * far; } if (q.mix >= 1) q.last = null; }
+      if (q.mix < 1) { q.mix = min(1, q.mix + max(dt, 1e-3) * 2); const m = q.mix * q.mix * (3 - 2 * q.mix), far = q.near && !waits(p) ? 1 - m : q.near ? 1 : m, L = q.near ? NOW : q.last ??= out.slice(o, o + ROW); if (q.near) NOW.set(out.subarray(o, o + ROW)); for (let i = 0; i < ROW; i++) PIC[i] = R[a + i] * g + R[b + i] * f; blend(out, o, L, PIC, far, p.v.it.bind); if (q.mix >= 1) q.last = null; }
       else { for (let i = 0; i < ROW; i++) out[o + i] = R[a + i] * g + R[b + i] * f; if (!q.near) q.last = null; }
       const j = f < .5 ? k : next, t = K.things[j]; p.thing = t?.[0] ?? null; p.thingMode = t?.[1] ?? 0; p.items = K.items[j].length ? K.items[j] : null; p.count = K.items[j].length; if (K.place) p.place = K.place; if (q.new) { q.new = false; dr.fresh(p.row); }
     } this.cost.ms += (performance.now() - t0) * .05;
@@ -228,11 +233,11 @@ export class AtHome {
   }
 }
 
-const LAUGH = { smileL: .8, smileR: .76, cheeks: .75, squint: .42, dimple: .3, jaw: .36, upperUp: .34, lowerDown: .12 }; // what a face does then, on top of what it does anyway (../assets/folk/face.js)
+const LAUGH = { smileL: 1.15, smileR: 1.1, cheeks: .95, squint: .6, dimple: .3, jaw: .48, upperUp: .5, lowerDown: .15, browUpL: .34, browUpR: .3, browDown: -.16 }; // what a face does then, on top of what it does anyway (../assets/folk/face.js)
 // Who eats or works has places of their own for the eyes (../assets/folk/act). This lays the look that a film asks for over them: head and eyes go there by its share, the eyes first, with a little of a smile.
 function upwards(p) {
   const b = p.body; if (!b || b.upwards) return; const { def } = b; b.upwards = true;
-  b.def = { ...def, at(me, S, st, t, time) { def.at(me, S, st, t, time); const l = me.p.look, h = st.at; if (l?.share === undefined) return; if (!S.look) S.see(h?.[0] ?? 0, h ? h[1] + .01 : me.lips - .25, h?.[2] ?? .8, .62, 1.6); S.free = l.share; S.smile = max(S.smile, l.smile * l.share); const k = l.laugh; if (k) { S.nod -= .15 * k; S.pitch -= .07 * k; S.bend += .022 * k * sin(27 * l.t); S.add = { ...S.add }; for (const n in LAUGH) S.add[n] = (S.add[n] ?? 0) + LAUGH[n] * k; } if (l.dip) { S.nod += .36 * l.dip; S.bend += .05 * l.dip; } } };
+  b.def = { ...def, at(me, S, st, t, time) { def.at(me, S, st, t, time); const l = me.p.look, h = st.at; if (l?.share === undefined) return; if (!S.look) S.see(h?.[0] ?? 0, h ? h[1] + .01 : me.lips - .25, h?.[2] ?? .8, .62, 1.6); S.free = l.share; S.smile = max(S.smile, l.smile * l.share); const k = l.laugh; if (k) { S.nod -= .2 * k; S.pitch -= .08 * k; S.bend += .022 * k * sin(27 * l.t); S.add = { ...S.add }; for (const n in LAUGH) S.add[n] = (S.add[n] ?? 0) + LAUGH[n] * k; } if (l.dip) { S.nod += .36 * l.dip; S.bend += .05 * l.dip; } } };
 }
 
 // What shines brightest around somebody in a room, as seen from their head h: by day a window, after dark a lamp. Their eyes mirror it (../assets/folk/draw.js). light: the table of the rooms (../interiors/light.js), sky: light of the hour. Fills pane, the same object in every picture: to: from the head to its middle, half: half its width and height, across: along its width, shine: how bright.
@@ -253,7 +258,7 @@ export function glint(light, slot, h, sky, pane) {
 function through(R, eye, x, y, z, more) {
   for (const w of R?.wins ?? []) { const a = (eye.x - w.x) * w.n[0] + (eye.z - w.z) * w.n[1], b = (x - w.x) * w.n[0] + (z - w.z) * w.n[1]; if (a < .02 || b > 0) continue; const t = a / (a - b), u = eye.x + (x - eye.x) * t - w.x, v = eye.z + (z - eye.z) * t - w.z; if (abs(v * w.n[0] - u * w.n[1]) < w.half + more && abs(eye.y + (y - eye.y) * t - w.y) < w.high + more) return true; } return false;
 }
-// The second in the course of somebody's pose (../assets/folk/act) that shows best what they do: the hand with a card half way down to the table. Acts that know it themselves say so in their plan (moment); where there is none, any will do.
+// The second in the course of somebody's pose (../assets/folk/act) that shows best what they do: the hand with a card half way down to the table. Acts that know it themselves say so in their plan (key) and are asked in heed(); where there is none, any will do.
 function moment(b) {
-  const st = b?.st, E = st?.card?.E ?? []; if (st?.moment !== undefined) return st.moment; for (let k = 1; k + 2 < E.length; k++) if (E[k].rel && !E[k + 1].rel && E[k + 2].rel && E[k + 2].t - E[k + 1].t < .8) return E[k].t + .58; return 10;
+  const E = b?.st?.card?.E ?? []; for (let k = 1; k + 2 < E.length; k++) if (E[k].rel && !E[k + 1].rel && E[k + 2].rel && E[k + 2].t - E[k + 1].t < .8) return E[k].t + .58; return 10;
 }

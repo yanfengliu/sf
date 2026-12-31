@@ -30,10 +30,10 @@ export function away(q, p) { const v = [p[0] - q.at[0], p[1] - q.at[1]], a = Mat
 
 // Which size of the pose is the height of the work before somebody.
 const TOP = { cook: 'stove', chop: 'counter', pour: 'counter', serve: 'counter', dishes: 'sink', sink: 'sink', teeth: 'sink' }, SEATED = new Set(['chair', 'desk', 'sofa', 'arm', 'windowseat', 'tvsofa', 'tvarm', 'edge', 'piano']);
-// What lies on a table or stands on a range that somebody has furnished by hand (lay, pots in ../../interiors/byhand.js): nobody brings that along once more.
-const READY = { cards: 'cards', write: 'school', homework: 'school', over: 'school', fold: 'linen' };
+// What lies on a table or stands on a range that somebody has furnished by hand (lay, pots in ../../interiors/byhand.js): nobody brings that along once more. The exercise book a child writes in is its own, wherever others lie.
+const READY = { cards: 'cards', fold: 'linen' };
 export function sizes(clip, q) {
-  const on = {}, by = q.by ?? q.piece; if (READY[clip] && by?.lay === READY[clip] || by?.pots && clip === 'cook') on.laid = true; if (q.top) { on[TOP[clip] ?? 'table'] = q.top; on.reach = Math.round((q.edge + (q.up ? .18 : .17)) * 100) / 100; } if (SEATED.has(q.kind)) { on.back = q.back; if (q.kind === 'edge') on.wide = 1.2; if (q.look && /watch|nod|rest/.test(clip)) on.look = q.look; } if (q.long) { on.long = q.long; on.wide = q.wide; } return on;
+  const on = {}, by = q.by ?? q.piece; if (READY[clip] && by?.lay === READY[clip] || by?.pots && clip === 'cook') on.laid = true; if (q.top) { on[TOP[clip] ?? 'table'] = q.top; on.reach = Math.round((q.edge + (q.up || q.kind === 'beside' ? .18 : .17)) * 100) / 100; } if (SEATED.has(q.kind)) { on.back = q.back; if (q.kind === 'edge') on.wide = 1.2; if (q.look && /watch|nod|rest/.test(clip)) on.look = q.look; } if (q.long) { on.long = q.long; on.wide = q.wide; } return on;
 }
 
 export function placesOf(L) {
@@ -54,7 +54,7 @@ export function placesOf(L) {
       if (u.piece === 'chair') { // hips a little behind the middle of the chair, the back right behind them
         const desk = u.what === 'desk', T = near(desk ? /^desk$/ : /^table$/, u.at, 900), hip = go(u.at, n, -20); let edge = .15; if (T) { let d = 0; while (d < 600 && away(T, go(hip, n, d)) > 0) d += 10; edge = Math.max(.1, d / 1000); } const seat = desk ? .52 : .47;
         add(desk ? 'desk' : 'chair', hip, n, { up: seat, table: desk ? null : u.table ?? null, piece, by: T, foot: step(u.at, [-n[0], -n[1]], [piece]), look: see(hip, n), top: T ? T.h / 1000 : .75, edge, back: desk ? .19 : .17 });
-        if (T) for (const e of [1, -1]) { const at = go(go(hip, side(n), e * 480), n, -90), l = desk ? 1e9 : Math.min(...room.uses.filter(o => o !== u && o.piece === 'chair').map(o => Math.hypot(o.at[0] - at[0], o.at[1] - at[1]))); if (free(at, [piece]) < 130 || l < 330 || away(T, go(at, n, 700)) > 120) continue; add('beside', at, n, { piece, by: T, table: desk ? null : u.table ?? null, foot: at, top: T.h / 1000, edge: edge + .09 }); }
+        if (T) for (const e of [1, -1]) { const at = go(hip, side(n), e * 470), l = desk ? 1e9 : Math.min(...room.uses.filter(o => o !== u && o.piece === 'chair').map(o => Math.hypot(o.at[0] - at[0], o.at[1] - at[1]))); if (free(at, [piece]) < 130 || l < 330 || away(T, go(at, n, 700)) > 170) continue; add('beside', at, n, { piece, by: T, table: desk ? null : u.table ?? null, foot: at, top: T.h / 1000, edge }); }
       } else if (u.piece === 'sofa' && u.kind === 'sit') { // seats side by side between the arms
         const arm = SOFT[P.tastes[room.home]?.style] ?? .2, m = u.places, w = piece.w / 1000 - 2 * arm, old = P.tastes[room.home]?.style === 'midcentury', takes = Array.from({ length: m }, () => taken++); for (let i = 0; i < m; i++) { const at = go(go(piece.at, side(n), ((i + .5) / m - .5) * w * 1000), n, old ? 50 : 170), look = see(at, n); add(look ? 'tvsofa' : 'sofa', at, n, { up: .45, take: [takes[i]], piece, foot: step(at, n, [piece]), look, back: old ? .26 : .23 }); }
         if (piece.w > 1700) add('sofabed', piece.at, side(n), { up: .45, take: takes, piece, foot: step(piece.at, n, [piece]), long: w, wide: .6 });
