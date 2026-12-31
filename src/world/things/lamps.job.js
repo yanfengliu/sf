@@ -5,6 +5,8 @@ import { AROUND, GRID, KELVIN, REACH, WAYS, cellOf, isOld, spread } from '../../
 const LED = 0, GLOBE = 1, LANTERN = 2, PENDANT = 3;
 export const LIGHTS = {
   light_hyde: { at: [[0, 9.32, -2.67]], as: LED, lm: 9000, tone: 0 }, light_painted: { at: [[0, 8.44, -2.22]], as: LED, lm: 6200, tone: 0 }, light_straight: { at: [[0, 7.69, -1.92]], as: LED, lm: 5600, tone: 0 }, light_lombard: { at: [[0, 8.36, -2.17]], as: LED, lm: 5800, tone: 3 }, lamp_concrete: { at: [[0, 8.61, -2.37]], as: LED, lm: 9500, tone: 0 }, lamp_twin: { at: [[0, 9.80, -2.42], [0, 9.80, 2.42]], as: LED, lm: 11000, tone: 0 }, pole_light: { at: [[0, 7.38, -2.30]], as: LED, lm: 5400, tone: 1 },
+  // Along the paths of parks and squares (night/parks.js), in the same acorn: 75 watts of LED. The city's own list has 60 watts of LED or 100 of sodium in most of its acorns.
+  lamp_park: { at: [[0, 4.20, 0]], as: GLOBE, lm: 8500, tone: 0 },
   // On the bridges (assets/landmarks/bridges.js): sodium behind amber glass on the Golden Gate, white lamps over and under the roadways of the Bay Bridge.
   bridge_gate: { at: [[0, 9.35, 0]], as: PENDANT, lm: 25000, tone: 2 }, bridge_bay: { at: [[0, 10.32, 0]], as: LED, lm: 15000, tone: 1 }, bridge_low: { at: [[0, 6.2, 0]], as: LED, lm: 7000, tone: 1 }, bridge_east: { at: [[0, 17.5, 0]], as: LED, lm: 24000, tone: 1 }, tower_uplight: { at: [[0, 0, 0]], as: GLOBE, lm: 2500, tone: 2 },
   // At the outer railing of each sidewalk of the Golden Gate Bridge, x and z of the glass itself: 250 watts of sodium, of which the amber glass lets 60 percent out.
@@ -16,6 +18,8 @@ export const LIGHTS = {
 };
 // On the freeways (src/world/freeways): a post gives the place of the light itself above the roadway; the masts carry a ring of floodlights 30 m up.
 for (const h of [9, 10, 11, 12, 13]) LIGHTS['freeway_' + h] = { at: [[0, h, 0]], as: LED, lm: 17000, tone: 1 }; LIGHTS.freeway_mast = { at: [[0, 0, 0]], as: LED, lm: 160000, tone: 1 };
+// On the quays and piers of the northern waterfront (night/wharf.js): the place of the glass itself, by its height. On the high posts it hangs on an arm.
+for (const h of [3.7, 4.5, 4.7, 5.1, 5.3]) LIGHTS['quay_' + h] = { at: [[0, h, 0]], as: GLOBE, lm: 4200, tone: 0 }; LIGHTS['quay_7.4'] = { at: [[0, 7.3, 0]], as: LED, lm: 6500, tone: 0 };
 const LUX = 5.72 / 33400; // as in engine/sky.js
 // Candelas per lumen of each manner: one over its share summed over all directions.
 const perLumen = [0, 1, 2, 3].map(cls => { let sum = 0; const A = 48, B = 48; for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) sum += spread(cls, 1 - (i + 0.5) / A * 2, Math.cos((j + 0.5) / B * 2 * Math.PI)); return 1 / (sum * 4 * Math.PI / (A * B)); });
