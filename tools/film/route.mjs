@@ -108,7 +108,7 @@ at(30.8, W0, add(K, [0, .08, .06]), { lens: 24, speed: .06 });
 [[31.2, [-281.80, 47.22, -70.30], .36], [31.6, [-282.05, 47.21, -70.30], .27], [32.0, [-282.25, 47.18, -70.17], .22], [32.4, [-282.33, 47.16, -70.05], .22], [32.75, [-282.38, 47.16, -69.97], .27]].forEach(([t, p, fill], i) => at(t, p, K, { fill, speed: .05, ...(i ? {} : { f: 5.6 }) }));
 // past whoever pours, with a whip over the wall to whoever eats and looks up at us, and on to the hall
 const EATER = [-283.35, 47.17, -67.8];
-aim(32.96, add(W0, mul(U, 1.3)), 115, 10, .95, { lens: 26, speed: .06, f: 8 }); // up to her face, which turns after the parrot
+aim(32.96, add(add(W0, mul(U, 1.3)), [0, .08, 0]), 115, 9, .95, { lens: 26, speed: .06, f: 8 }); // up to her face, which turns after the parrot
 aim(33.2, add(W0, mul(U, 1.66)), 172, -2, 1.8, { shutter: 180 });
 at(33.42, add(W0, mul(U, 2.15)), add(EATER, [-.12, -.03, 0]), { lens: 28, speed: .06, f: 5.6 });
 aim(33.6, add(W0, mul(U, 2.65)), 183, -3, 1.4, { lens: 27 });
