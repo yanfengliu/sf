@@ -24,4 +24,14 @@ Four checks say so. The highest laser points form a closed level ring all round 
 
 The brown patches with sharp edges came from the map of yards: it is read out of the photograph from the air, where the shadow of the tower and the crowns of the trees look like bare soil. On the hilltop every look is laid by hand, so the map no longer decides there.
 
-`tools/hilltest.mjs` checks that no outline crosses itself, that no wall stands in the way of nine ways people take, that these ways can be walked without a jump, and that nine places lie as high as measured.
+The tower is a famous building of two versions (`docs/work/landmarks.md`): `src/world/assets/landmarks/coit/` with `plan.js` (every number), `look.js` (materials), `gallery.js`, `front.js`, `tower.js`, `steel.js` (windows and doors). The far one has 4,100 triangles, the near one 41,000. It has no sunlight map of its own; the finest level of the city's map is sharp enough and the 192 maps are few.
+
+Its concrete is a kind of the shared material (`cast` in `landmarks/styles.js`): marks of the boards, joints between two fillings, sheets of the forms, plugged holes, the grain of the cement coat, dirt that rain carries down below every ledge. All of it follows heights of the sea and metres along the wall, so it sits where the real joints were measured.
+
+Behind the tall windows lies a passage whose lamps burn day and night: the material follows the line of sight through the glass to a painted wall, a red floor that mirrors it and a ceiling with lamps. The painting is made of plain bodies, faces and tools, not a copy of the murals.
+
+The things of the park are the second entry, `pioneer-park`: `places.js` says where they stand, `props.js` builds bench, bin, lamp, notice board, telescope and cup, `litter.js` leaves and bark, `park.js` puts them up with the shrubs, the railing of the deck, grass that the mower misses and crumbs that soften the edges of worn places. `level.js` works out the height of the ground from the same numbers as the page, so everything stands on it before the ground is loaded. 139,000 triangles near by, 900 from afar, nothing elsewhere.
+
+People may use the benches: `BENCHES` in `places.js` with `seats()`; the hips are 17 cm before the back, the wood 45.5 cm above the ground.
+
+`tools/hilltest.mjs` checks that no outline crosses itself, that no wall and no thing stands in the way of nine ways people take, that these ways can be walked without a jump, that nine places lie as high as measured, that every thing stands on its ground and in no other, and that the park is built the same twice.
