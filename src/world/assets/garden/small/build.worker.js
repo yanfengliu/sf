@@ -1,9 +1,12 @@
-// Builds what the small things are made of away from the page. 'heads': flower heads at two levels and the veins of their petals. 'bees': two kinds of bee at three levels, their wings and the veins in them. 'leaves': four leaves of the hydrangea at three levels and their veins. 'dew': where the drops sit on the three heads, and the light that comes through a drop.
+// Builds what the small things are made of away from the page. 'heads': flower heads at two levels and the veins of their petals. 'bees': two kinds of bee at three levels, their wings and the veins in them. 'leaves': four leaves of the hydrangea at three levels and their veins. 'dew': where the drops sit on the three heads, and the light that comes through a drop. 'town': for the bees of the city, where they can sit on the three heads, and what the two kinds look like from a few metres away. 'butterfly': its mesh and its wings.
 import { head } from './flower.js';
 import { SIZE, picture } from './veins.js';
 import { body, hair, wingPicture, wings } from './bee/shape.js';
 import * as Leaf from './leaf.js';
 import { beads, glow } from './drops.js';
+import { seats } from './seats.js';
+import { speck } from './bee/speck.js';
+import { mesh, pictures } from './butterfly/shape.js';
 
 export function heads() {
   const t = performance.now(), out = [1, 0].map(fine => [0, 1, 2].map(c => head(c, fine))), veins = new Uint8Array(SIZE * SIZE * 2 * 4); for (let c = 0; c < 4; c++) veins.set(picture(c), c * SIZE * SIZE * 2);
@@ -18,4 +21,6 @@ export function foliage() {
   return [{ leaves, pics, ms: performance.now() - t }, [pics.buffer, ...leaves.flat().flatMap(m => [m.A.buffer, m.B.buffer, m.I.buffer])]];
 }
 export function dew() { const t = performance.now(), light = glow(), drops = [0, 1, 2].map(c => beads(c)); return [{ glow: light, beads: drops, ms: performance.now() - t }, [light.buffer, ...drops.map(d => d.buffer)]]; }
-if (typeof WorkerGlobalScope !== 'undefined') self.onmessage = ({ data }) => { const [out, share] = { heads, bees, leaves: foliage, dew }[data](); self.postMessage(out, share); };
+export function town() { const t = performance.now(), S = [0, 1, 2].map(seats), honey = speck('honey'), bumble = speck('bumble'); return [{ seats: S, honey, bumble, ms: performance.now() - t }, [...S.map(a => a.buffer), ...[honey, bumble].flatMap(g => [g.P, g.Q, g.N, g.M, g.C, g.I].map(a => a.buffer))]]; }
+export function butterfly() { const t = performance.now(), m = mesh(1), p = pictures(); return [{ mesh: m, pictures: p, ms: performance.now() - t }, [p.buffer, ...[m.P, m.Q, m.N, m.M, m.C, m.I].map(a => a.buffer)]]; }
+if (typeof WorkerGlobalScope !== 'undefined') self.onmessage = ({ data }) => { const [out, share] = { heads, bees, leaves: foliage, dew, town, butterfly }[data](); self.postMessage(out, share); };

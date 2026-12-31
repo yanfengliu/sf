@@ -91,3 +91,13 @@ Shape in `small/bee/shape.js` (honey bee and yellow-faced bumblebee), joints in 
 The wings beat 230 times a second. When a picture is averaged from eight moments or more, they are drawn at the exact angle of each moment. Otherwise up to 48 thin copies share the way since the last picture, one for ten degrees of the beat. They have no depth of their own; only their veins are written into the depth.
 
 A petal gives way under a bee like a spring and swings back when it leaves. At most four bees push at once.
+
+### Bees for everybody, and a butterfly
+
+`garden/small/town.js` brings bees to whoever walks past flowers: `const t = await town(sf)`, then `t.update(dt, clock)` before every picture. It is one of the parts of `src/world/later.js`. Nothing is loaded before somebody is within 25 m of a plant in bloom, and nothing happens while a film runs: a film has its own bees.
+
+Who flies where follows from the place and the clock alone (`small/swarm.js`). The plants in bloom are shared out among lanes; each lane has a visitor now and then, a honey bee or a bumblebee, which comes down from 12 m or more above, goes from flower to flower and leaves upwards. No more than twelve are shown at once and none comes into being nearer than six metres. The sun must stand higher than eight degrees; wind, winter and shade send them home. `small/seats.js` finds the good places on a flower head, `garden/plants.js` tells which flowers of the other plants are open.
+
+These bees are plain ones of 856 triangles (`small/bee/speck.js`), drawn by `small/flock.js` in one call for each kind, with wings as the light swept by the beat.
+
+A butterfly, an anise swallowtail, comes over beds with at least eight plants in bloom when the sun stands higher than about 14 degrees and the air is quiet (`small/butterfly/flight.js`): some beats, a glide, a tumble to the side, then it sits for five to fifteen seconds and opens and closes its wings. A picture of the wings says how many scales of each colour lie in a place; close by every scale is drawn by itself (`look.js`).

@@ -3,13 +3,12 @@
 //   a.at(t) -> { C, A, M, wings, load }     C: the middle of its chest in the city, A: its axes (x right, y up, z behind), M: its bones (./rig.js), all in full precision; null while it is not there
 // On a flower the feet are spots of petals (../blooms.js, live), so they stay where they are put whatever the petal does under them.
 import { add, cross, dot, len, norm, rng } from '../../math.js';
-import { BEAT, CALM, HANG, HIGH, SIZE, axes, bones, quat } from './rig.js';
+import { BEAT, CALM, HANG, HIGH, SIZE, bones } from './rig.js';
+import { flat, frameOn, into, out, poise, slerp, turned } from './axes.js';
 
-const { sin, cos, min, max, floor, exp, PI, abs, atan2, asin, sqrt, round, hypot } = Math, TAU = 2 * PI, MM = 0.001, sat = x => max(0, min(1, x)), mix = (a, b, t) => a + (b - a) * t, mix3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)], ease = x => { const t = sat(x); return t * t * (3 - 2 * t); }, ramp = (a, b, x) => ease((x - a) / (b - a)), sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const { sin, cos, min, max, floor, exp, PI, sqrt, round, hypot } = Math, TAU = 2 * PI, MM = 0.001, sat = x => max(0, min(1, x)), mix = (a, b, t) => a + (b - a) * t, mix3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)], ease = x => { const t = sat(x); return t * t * (3 - 2 * t); }, ramp = (a, b, x) => ease((x - a) / (b - a)), sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 // Smooth chance: a number that wanders between -1 and 1, rate times a second
 const wander = (t, seed, rate) => { const x = t * rate + seed * 17.31, i = floor(x), f = x - i, h = n => { const s = sin(n * 127.1 + seed * 311.7) * 43758.5453; return (s - floor(s)) * 2 - 1; }; return mix(h(i), h(i + 1), f * f * f * (f * (f * 6 - 15) + 10)); };
-const flat = (d, n) => norm(add(d, n, -dot(d, n))), frameOn = (n, ahead) => { const Y = norm(n), Z = flat(ahead, Y).map(x => -x), X = cross(Y, Z); return [...X, ...Y, ...Z]; }, out = (A, v) => [0, 1, 2].map(i => A[i] * v[0] + A[3 + i] * v[1] + A[6 + i] * v[2]), into = (A, v) => [dot([A[0], A[1], A[2]], v), dot([A[3], A[4], A[5]], v), dot([A[6], A[7], A[8]], v)];
-const slerp = (A, B, t) => { if (t <= 0) return A; if (t >= 1) return B; const p = quat(A), q = quat(B); let k = p.reduce((s, x, i) => s + x * q[i], 0); const g = k < 0 ? -1 : 1; k = abs(k); let u = 1 - t, v = t; if (k < 0.9995) { const o = Math.acos(min(1, k)), z = sin(o); u = sin(u * o) / z; v = sin(v * o) / z; } const m = p.map((x, i) => x * u + g * q[i] * v), l = hypot(...m); return axes(m.map(x => x / l)); };
 const STRIDE = 4.6, DOWN = 0.65, TRI = [0, 0.5, 0.5, 0, 0, 0.5]; // millimetres from step to step of one leg, the share of it that the foot stands, and which three legs go together
 export const PACE = 17, SINK = 0.0020; // millimetres a second it walks; metres a flower gives way under it
 
@@ -45,8 +44,7 @@ export class Act {
   // ---- In the air. Along the way: nose up while it hovers, level when it is fast, leaning into bends, and the head level throughout
   flying(t) {
     const P = u => this.path(max(u, this.until ?? -Infinity)), h = 0.005, p = P(t), a = P(t - h), b = P(t + h), gap = (this.until !== undefined ? min(h, max(0, t - this.until)) : h) + h, v = sub(b, a).map(x => x / gap), H = 0.014, p0 = P(t - H), p2 = P(t + H), acc = t - H > (this.until ?? -Infinity) ? add(add(p0, p2), p, -2).map(x => x / H / H) : [0, 0, 0];
-    const fast = len(v), old = this.seat ? this.face ??= (() => { const q = this.body(this.end); return [-q.A[6], -q.A[7], -q.A[8]]; })() : [0, 0, -1], slow = exp(-((fast / 0.5) ** 2)), way = norm([v[0] + old[0] * (0.35 * slow + 1e-4), 0, v[2] + old[2] * (0.35 * slow + 1e-4)]), climb = asin(max(-1, min(1, v[1] / max(fast, 0.3)))), right = [-way[2], 0, way[0]], lean = max(-1.05, min(1.05, atan2(dot(acc, right), 9.81 + max(-6, acc[1])) * 0.85)), push = max(-1, min(1, dot(acc, way) / 14)), nose = mix(0.80, 0.16, ramp(0.2, 4.5, fast)) + climb * 0.55 - push * 0.16;
-    const fw = norm([way[0] * cos(nose), sin(nose), way[2] * cos(nose)]), X0 = right, Y0 = cross(X0, fw).map(x => x), c = cos(lean), s = sin(lean), X = add(X0.map(x => x * c), Y0, -s), Y = add(Y0.map(x => x * c), X0, s); return { C: p, A: [...X, ...Y, ...fw.map(x => -x)], nose, lean, fast, push };
+    return { C: p, ...poise(v, acc, this.seat ? this.face ??= (() => { const q = this.body(this.end); return [-q.A[6], -q.A[7], -q.A[8]]; })() : [0, 0, -1]) };
   }
   // Its wings alone, for the places they pass while one picture is open
   wings(t, more = 0) { const s = !!this.seat, T = s ? this.until - t : -1; return { beat: (t - (s && this.until < 1e12 ? this.until - 0.0195 : 0)) * BEAT, k: s ? ramp(0.019, -0.004, T) : 1, open: s ? ramp(0.047, 0.017, T) : 1, more }; }
@@ -75,5 +73,3 @@ export class Act {
   }
   leave() { if (this.seat) this.blooms.press(this, null); }
 }
-// The axes of a body, tipped nose down by a and rolled by r about itself
-function turned(A, a, r) { const c = cos(a), s = sin(a), X = [A[0], A[1], A[2]], Y = [A[3], A[4], A[5]], Z = [A[6], A[7], A[8]], Y1 = add(Y.map(x => x * c), Z, -s), Z1 = add(Z.map(x => x * c), Y, s), k = cos(r), q = sin(r); return [...add(X.map(x => x * k), Y1, q), ...add(Y1.map(x => x * k), X, -q), ...Z1]; }

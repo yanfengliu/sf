@@ -2,6 +2,8 @@
 // Lengths are millimetres in the axes of the body: x to its right, y up, z behind it, the middle of the chest at 0. A bone is twelve numbers: its x, y and z axis and where it begins (see ./shape.js for what hangs on it).
 import { add, cross, dot, len, mul, norm } from '../../math.js';
 import { BONE, BONES, KINDS } from './shape.js';
+import { HIGH, SIZE, quat } from './axes.js';
+export { HIGH, SIZE };
 
 const { sin, cos, tanh, PI, sqrt, abs, min, max } = Math, TAU = 2 * PI, sat = x => max(0, min(1, x)), mix = (a, b, t) => a + (b - a) * t, mix3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)], DEG = PI / 180;
 export const BEAT = 230; // beats of the wings in a second
@@ -32,8 +34,6 @@ export function wing(B, w, beat, k, open, more = 0) {
 }
 // From one pair of axes to another, turning about the one axis that leads there
 function between([a, b], [c, d], t) { const A = [...a, ...b, ...cross(a, b)], C = [...c, ...d, ...cross(c, d)], q = quat(C), p = quat(A); let k = p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3]; const g = k < 0 ? -1 : 1; k = abs(k); let u = 1 - t, v = t; if (k < 0.9995) { const o = Math.acos(min(1, k)), z = sin(o); u = sin((1 - t) * o) / z; v = sin(t * o) / z; } const m = p.map((x, i) => x * u + g * q[i] * v), l = Math.hypot(...m), [x, y, z, w] = m.map(e => e / l); return [[1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)], [2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)]]; }
-export function quat(m) { const [a, b, c, d, e, f, g, h, i] = m, t = a + e + i; let q; if (t > 0) { const s = sqrt(t + 1) * 2; q = [(f - h) / s, (g - c) / s, (b - d) / s, s / 4]; } else if (a > e && a > i) { const s = sqrt(1 + a - e - i) * 2; q = [s / 4, (d + b) / s, (g + c) / s, (f - h) / s]; } else if (e > i) { const s = sqrt(1 + e - a - i) * 2; q = [(d + b) / s, s / 4, (h + f) / s, (g - c) / s]; } else { const s = sqrt(1 + i - a - e) * 2; q = [(g + c) / s, (h + f) / s, s / 4, (b - d) / s]; } return q; }
-export const axes = ([x, y, z, w]) => [1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w), 2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w), 2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)];
 
 // ---- The whole bee. A posture:
 //   head: [down, left, roll]; belly: [down, curl of each ring, left], breath: -1..1; feelers: [[lift, spread, elbow], [...]]; jaw: 0..1; tongue: [0 folded away under the head .. 1 pointing down and forward, how much of it is out]
@@ -55,4 +55,3 @@ export function bones(kind, p) {
 }
 // Where the feet of a leg hang in the air: tucked in flight, stretched out for landing (body's axes, millimetres of a honeybee)
 export const HANG = { fly: [[0.95, -2.35, -2.35], [2.05, -3.55, 0.75], [1.95, -4.05, 6.1]], land: [[2.3, -4.35, -4.3], [4.0, -4.6, -0.9], [3.3, -5.0, 4.2]], stand: [[2.55, 0, -3.7], [4.25, 0, 0.2], [3.65, 0, 5.0]] };
-export const HIGH = { honey: 2.75, bumble: 3.7 }, SIZE = { honey: 1, bumble: 1.28 }; // how high the middle of the chest is over the ground; how much wider everything is
