@@ -4,31 +4,48 @@ import { FABRIC } from './cloth.js';
 import { HELD, HOLD } from './gear.js';
 import { lot } from './wind.js';
 
-// How a piece looks. tone: the colour, more: that of stripes or print, print: 0 none, 1 stripes along the drop, 2 checks, 3 stripes across, 4 small flowers, 5 dots; pitch in metres. sheer: how much light one layer lets through. weave: see draw.js
+// How a piece looks. tone: the colour, more: that of stripes or print, print: 0 none, 1 stripes along the drop, 2 checks, 3 stripes across, 4 small flowers, 5 dots; 6 broad stripes in three colours, 7 big flowers, 8 one picture (pitch: which, 0 rainbow, 1 star, 2 sun, 3 heart, 4 whale, 5 bridge), 9 stripes near both ends, 10 patchwork, 11 flannel; pitch in metres. sheer: how much light one layer lets through. weave: see draw.js. size: a child's things are the same cut made smaller. wet: how much of it is still wet, from the lower hem up
 export const WEAVE = { sheet: 0, poplin: 0, viscose: 0, jersey: 1, terry: 2, waffle: 3, denim: 4, knit: 5, net: 6, twill: 7 };
 const hex = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2);
-export const look = (tone, o = {}) => ({ tone: hex(tone), more: hex(o.more ?? tone), print: 0, pitch: 0.05, sheer: 0.24, ...o, ...(o.more ? { more: hex(o.more) } : {}) });
-
-// PASS: what the city's clock shows when the film flies through the gap in line A (film/showcase.json: 1000 and the seconds that have passed in the city since it began). At that moment a gust has just lifted the striped cloth beside the gap, second LIFTED of the loop.
-export const PASS = 1042.0, LIFTED = 12.8;
-// The two lines behind the house at (-281, -70): from the wall of the tall house in the east, beside its windows, to the fire escape in the west. The film dives past them.
-export const FIRST = [
-  { a: [-267.73, 51.16, -78.50], b: [-278.934, 51.20, -77.80], held: [HELD.WALL, HELD.RAIL], start: LIFTED - PASS, gain: 1.0, pull: 230, always: true, seed: 1, load: [
-    ['socks', 0.40, look('#D8D4C8', { more: '#8E3B34', print: 3, pitch: 0.018 })], ['socks', 0.64, look('#343842')], ['socks', 0.88, look('#B9B3A4')],
-    ['tee', 1.46, look('#B5483C', { sheer: 0.10 })], ['shirt', 2.28, look('#DCE6F0', { more: '#7F9CC2', print: 1, pitch: 0.011, sheer: 0.22 })], ['bee', 2.95, look('#E9B52A', { more: '#1C1916', print: 3, pitch: 0.092, sheer: 0.08 })],
-    ['pillow', 3.52, look('#EFECE4')], ['pillow', 4.06, look('#E6E9EC', { more: '#9FB4C9', print: 1, pitch: 0.030 })],
-    ['laid', 5.40, look('#EDE9DF', { more: '#7D97B3', print: 1, pitch: 0.075 })], ['sheet', 8.44, look('#F2F0EA')], ['towel', 9.98, look('#6F9A98', { sheer: 0.03 })],
-  ] },
-  { a: [-267.73, 48.24, -78.66], b: [-279.105, 48.18, -78.84], held: [HELD.WALL, HELD.RAIL], start: 14.6, gain: 0.85, pull: 230, always: true, seed: 2, load: [
-    ['towel', 0.75, look('#D9CDB8', { sheer: 0.03 })], ['small', 1.32, look('#EDEBE4', { more: '#5C7FA3', print: 3, pitch: 0.12 })], ['tee', 1.99, look('#E9E7E1')], ['tee', 8.80, look('#4C6A58', { sheer: 0.10 })],
-    ['trousers', 2.71, look('#555E6B', { sheer: 0.0 })], ['trousers', 3.25, look('#8C8068', { sheer: 0.02, weave: 7 })], ['apron', 3.87, look('#C9563F', { more: '#F0E8DA', print: 2, pitch: 0.022, sheer: 0.08 })],
-    ['cloth', 5.05, look('#F0ECE2', { more: '#C4685C', print: 2, pitch: 0.10 })], ['dress', 6.02, look('#E4C766', { more: '#F6F1E2', print: 4, pitch: 0.055, sheer: 0.2 })], ['pillow', 6.58, look('#F0EDE6')], ['cloth', 7.55, look('#C8D6DE')], ['socks', 9.38, look('#3A3A3E')], ['socks', 9.62, look('#A9462F', { more: '#E8DCC8', print: 3, pitch: 0.03 })], ['towel', 10.08, look('#C98F7A', { sheer: 0.03 })],
-  ] },
-];
+const pack = h => [1, 3, 5].reduce((n, i) => n * 256 + Math.round((parseInt(h.slice(i, i + 2), 16) / 255) ** 1.1 * 255), 0); // three numbers in one, their roots, which the shader squares
+export const look = (tone, o = {}) => ({ print: 0, pitch: 0.05, sheer: 0.24, size: 1, wet: 0, ...o, tone: hex(tone), more: hex(o.more ?? tone), third: pack(o.third ?? '#ffffff') });
 
 // How much of the rope a piece needs to itself, sleeves and skirts included; for the others it is as wide as it hangs
 const SPREAD = { socks: 0.20, trousers: 0.52, tee: 0.88, shirt: 0.72, bee: 0.58, apron: 0.68, dress: 0.52 };
 const known = {}; export const cutOf = name => known[name] ??= (() => { const c = CUTS[name](); let kilos = 0; for (const g of c.nets) { const m = FABRIC[g.fabric ?? c.fabric].mass; for (let j = 0; j + 1 < g.nv; j++) for (let i = 0; i + 1 < g.nu; i++) { const a = g.p(i, j), b = g.p(i + 1, j), d = g.p(i, j + 1); kilos += Math.abs((b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0])) * m; } } c.kilos = kilos; c.name = name; c.long = SPREAD[name] ?? c.w * (1 - (c.slack ?? 0)); return c; })();
+
+// Pieces side by side from s metres along the rope on: [what, how it looks, room after it, seconds ahead of the others]
+const strung = (s, list) => list.map(([name, how, room = 0.06, ahead]) => { const l = cutOf(name).long * how.size, at = s + l / 2; s += l + room; return [name, +at.toFixed(3), how, ahead]; });
+
+// PASS: what the city's clock shows when the film flies through the gap in line A (films/showcase.json: 1000 and the seconds that have passed in the city since it began). At that moment a gust has just lifted the striped cloth beside the gap, second LIFTED of the loop.
+export const PASS = 1042.32, LIFTED = 12.8;
+const JEANS = '#48699B', FADED = '#7391B8', kid = (tone, o) => look(tone, { size: 0.6, ...o });
+// The lines behind the house at (-281, -70). The film dives over the roof in the east, flies along the first one and through the gap in it, then over the last two to the kitchen window. load: what, how many metres along the rope, how it looks, how many seconds ahead of the others (the white sheet has a belly when the film passes)
+export const FIRST = [
+  // A and B: from the wall of the tall house in the east, beside its windows, to the fire escape in the west
+  { a: [-267.73, 51.16, -78.50], b: [-278.934, 51.20, -77.80], held: [HELD.WALL, HELD.RAIL], start: LIFTED - PASS, gain: 1.0, pull: 320, always: true, seed: 1, load: [
+    ['socks', 0.34, look('#D8D4C8', { more: '#8E3B34', print: 3, pitch: 0.018 })], ['socks', 0.58, look('#343842')],
+    ['tee', 1.18, look('#B5483C', { sheer: 0.10 })], ['shirt', 2.02, look('#DCE6F0', { more: '#7F9CC2', print: 1, pitch: 0.011, sheer: 0.22 })], ['bee', 2.71, look('#E9B52A', { more: '#1C1916', print: 3, pitch: 0.092, sheer: 0.08 })],
+    ['trousers', 3.29, look(JEANS, { sheer: 0 })], ['towel', 4.07, look('#F1E7D2', { more: '#E0684B', third: '#2E8C9A', print: 6, pitch: 0.35, sheer: 0.04 })],
+    ['laid', 5.42, look('#EDE9DF', { more: '#7D97B3', print: 1, pitch: 0.075 })], ['sheet', 8.44, look('#F2F0EA', { wet: 0.6 }), 18.3], ['towel', 9.98, look('#4F9A98', { more: '#EFE9DA', print: 9, sheer: 0.03 })], ['socks', 10.50, kid('#F0EBDD', { size: 0.7, more: '#D2452F', print: 3, pitch: 0.022 })],
+  ] },
+  { a: [-267.73, 48.24, -78.66], b: [-279.105, 48.18, -78.84], held: [HELD.WALL, HELD.RAIL], start: 14.6, gain: 0.85, pull: 230, always: true, seed: 2, load: [
+    ['towel', 0.75, look('#D9CDB8', { sheer: 0.03 })], ['small', 1.32, look('#EDEBE4', { more: '#5C7FA3', print: 3, pitch: 0.12 })], ['tee', 1.99, look('#E9E7E1')],
+    ['trousers', 2.71, look('#555E6B', { sheer: 0.0 })], ['trousers', 3.25, look('#8C8068', { sheer: 0.02, weave: 7 })], ['apron', 3.87, look('#C9563F', { more: '#F0E8DA', print: 2, pitch: 0.022, sheer: 0.08 })],
+    ['cloth', 5.05, look('#F0ECE2', { more: '#C4685C', print: 2, pitch: 0.10 })], ['dress', 6.02, look('#E4C766', { more: '#F6F1E2', print: 4, pitch: 0.055, sheer: 0.2 })],
+    ...strung(6.36, [['trousers', look(FADED, { sheer: 0 })], ['trousers', look(JEANS, { sheer: 0 }), 0.13], ['tee', kid('#EFEDE6', { more: '#D2452F', print: 8, pitch: 0 }), 0.05], ['trousers', kid('#C8553D', { size: 0.56, sheer: 0.02, weave: 7 })], ['tee', kid('#F0C93A', { more: '#C8402F', third: '#FFFFFF', print: 8, pitch: 1, sheer: 0.12 })], ['socks', look('#3A3A3E')], ['socks', look('#A9462F', { more: '#E8DCC8', print: 3, pitch: 0.03 })], ['towel', look('#C98F7A', { more: '#F2E8DA', print: 9, sheer: 0.03 })]]),
+  ] },
+  // C: from beside a window of the house in the north across its yard to a thick limb of the tree; the film sees it from above, side on
+  { a: [-276.95, 46.55, -81.566], b: [-274.578, 46.50, -69.156], held: [HELD.WALL, HELD.TREE + 0.20], start: 3.1, gain: 0.9, pull: 230, always: true, seed: 3, load: strung(0.36, [
+    ['socks', look('#E8E2D2', { more: '#2F6E8E', print: 3, pitch: 0.024 }), 0.05], ['socks', look('#2B3550'), 0.05], ['socks', look('#8C9196'), 0.09], ['tee', kid('#6FB2D6', { size: 0.62, more: '#1F3F66', third: '#F4F1E8', print: 8, pitch: 4, sheer: 0.14 })], ['tee', kid('#EDEBE6', { more: '#35486B', print: 3, pitch: 0.035 })], ['trousers', kid(JEANS, { size: 0.6, sheer: 0 })],
+    ['trousers', look('#3F5E8E', { sheer: 0 })], ['trousers', look('#6A88B0', { sheer: 0 }), 0.10], ['shirt', look('#A93B34', { more: '#1E1C20', third: '#E8D9B0', print: 11, pitch: 0.075, sheer: 0.06, weave: 7 }), 0.13], ['shirt', look('#EDEEEE')], ['tee', look('#2F6E62', { sheer: 0.1 })], ['towel', look('#1F7F8C', { more: '#F28A62', third: '#EBD9A0', print: 7, pitch: 0.235, sheer: 0.03 })], ['towel', look('#F4D35E', { more: '#E4572E', third: '#FFFFFF', print: 6, pitch: 0.28, sheer: 0.03 }), 0.13], ['cloth', look('#EEEBE2', { more: '#6B8CAE', print: 2, pitch: 0.05 })]]) },
+  // D: from the house in the west, at its last window, to the same limb: below the way of the film between the gap and the kitchen
+  { a: [-279.196, 46.40, -73.55], b: [-274.682, 46.50, -69.10], held: [HELD.WALL, HELD.TREE + 0.20], start: 9.4, gain: 0.9, pull: 105, always: true, seed: 4, load: strung(0.34, [
+    ['small', look('#E8DFC9', { more: '#B4574A', print: 2, pitch: 0.055 })], ['small', look('#EFECE3', { more: '#3F7F6A', print: 9 }), 0.09], ['dress', kid('#E9849F', { more: '#FFF6EE', print: 5, pitch: 0.03, sheer: 0.2 })], ['tee', kid('#F2EFE8', { size: 0.56, more: '#C73E3A', third: '#F2EFE8', print: 8, pitch: 3 }), 0.10], ['cloth', look('#D9C7A6', { more: '#B4483C', third: '#3F6C8C', print: 10, pitch: 0.142, sheer: 0.06 }), 0.09], ['socks', kid('#E9B52A', { size: 0.7 }), 0.04], ['socks', kid('#F0EBDD', { size: 0.7, more: '#3F7F6A', print: 3, pitch: 0.022 })]]) },
+  // E: the line of the flat with the kitchen, from below its window to the same limb
+  { a: [-280.877, 46.32, -67.86], b: [-274.738, 46.28, -68.93], held: [HELD.WALL, HELD.TREE + 0.20], start: 20.2, gain: 0.9, pull: 120, always: true, seed: 5, load: strung(0.30, [
+    ['small', look('#EFECE3', { more: '#7C9268', print: 2, pitch: 0.04 }), 0.05], ['small', look('#F1EDE2', { more: '#35577F', print: 9 }), 0.08], ['apron', look('#3E5270', { more: '#F0E8DA', print: 1, pitch: 0.03, sheer: 0.05 }), 0.08], ['shirt', look('#D9E4EE', { more: '#6E8FBA', print: 2, pitch: 0.02 }), 0.08], ['tee', kid('#EFEDE6', { more: '#C8402F', third: '#F2B632', print: 8, pitch: 5 })], ['socks', kid('#C8402F', { size: 0.7 }), 0.04], ['socks', kid('#3F6C8C', { size: 0.7 }), 0.08], ['towel', look('#F4E3B0', { more: '#E39A2B', third: '#7A3E12', print: 8, pitch: 2, sheer: 0.04 })]]) },
+];
 
 // ---- the other lines of the city, by rule. All of it follows from the number of the line and the day.
 const L = (...a) => a.map(q => look(...q)), WHITES = L(['#F1EEE6'], ['#EDEBE4'], ['#E9ECEE']), ROOM = {
@@ -41,8 +58,8 @@ const L = (...a) => a.map(q => look(...q)), WHITES = L(['#F1EEE6'], ['#EDEBE4'],
 }, BASKETS = [['sheet', 'pillow', 'pillow', 'laid', 'towel', 'towel', 'shirt', 'shirt', 'tee', 'tee', 'trousers', 'small', 'socks', 'socks', 'socks', 'cloth', 'dress'], ['sheet', 'laid', 'pillow', 'pillow', 'pillow', 'pillow', 'sheet', 'cloth'], ['shirt', 'shirt', 'tee', 'tee', 'shirt', 'tee', 'trousers', 'trousers', 'socks', 'socks', 'socks', 'socks'], ['towel', 'towel', 'towel', 'small', 'small', 'towel', 'cloth', 'apron'], ['tee', 'dress', 'bee', 'socks', 'socks', 'small', 'tee', 'pillow', 'socks', 'cloth']], OFTEN = [0, 0, 0, 1, 1, 2, 2, 3, 3, 4], WARDROBE = ['tee', 'shirt', 'trousers', 'dress', 'bee', 'socks'];
 // One basket of washing on a rope with this much room
 export function basket(seed, room) {
-  const R = lot(seed * 7919 + 101), list = [...BASKETS[OFTEN[Math.floor(R() * OFTEN.length)]]], full = room * (R() < 0.25 ? 0.3 + 0.3 * R() : 0.75 + 0.25 * R()), out = []; let s = 0.42 + 0.35 * R(), kilos = 0; const rest = []; for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } list.sort((a, b) => (WARDROBE.includes(a) ? 0 : 1) - (WARDROBE.includes(b) ? 0 : 1) || 0); if (R() < 0.5) list.reverse();
-  for (let i = 0; i < list.length * 2; i++) { const name = list[i % list.length], c = cutOf(name); if (i >= list.length && R() < 0.5) continue; if (s + c.long > full || kilos + c.kilos * 1.4 > 9) { rest.push(name); continue; } const choice = ROOM[name], pitch = c.long / 2; out.push([name, s + pitch, choice[Math.floor(R() * choice.length)]]); s += c.long + 0.05 + 0.13 * R() ** 2 + (name === 'socks' ? 0.03 : 0); kilos += c.kilos * 1.4; } return out;
+  const R = lot(seed * 7919 + 101), list = [...BASKETS[OFTEN[Math.floor(R() * OFTEN.length)]]], full = room * (R() < 0.25 ? 0.3 + 0.3 * R() : 0.75 + 0.25 * R()), out = []; let s = 0.42 + 0.35 * R(), kilos = 0; for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } list.sort((a, b) => (WARDROBE.includes(a) ? 0 : 1) - (WARDROBE.includes(b) ? 0 : 1) || 0); if (R() < 0.5) list.reverse();
+  for (let i = 0; i < list.length * 2; i++) { const name = list[i % list.length], c = cutOf(name), choice = ROOM[name], how = choice[Math.floor(R() * choice.length)], long = c.long * how.size, heavy = c.kilos * 1.4 * how.size ** 2; if (i >= list.length && R() < 0.5) continue; if (s + long > full || kilos + heavy > 9) continue; out.push([name, s + long / 2, how]); s += long + 0.05 + 0.13 * R() ** 2 + (name === 'socks' ? 0.03 : 0); kilos += heavy; } return out;
 }
 // Is there washing out? Put up in the morning, taken in before the evening, not every day; a few ropes are never bare. day 178 is a Monday
 export function out(line, day, hour) { if (line.always) return hour > 6.6 && hour < 19.2; const q = lot(line.seed * 613 + day * 7 + 5), free = ((day - 178) % 7 + 7) % 7 > 4, often = 0.42 + 0.34 * lot(line.seed * 31 + 3)() + (free ? 0.12 : 0); if (q() > often) return false; const up = 6.9 + 2.6 * q(), down = 15.2 + 4.0 * q(); return q() < 0.04 || hour > up && hour < down; }
@@ -50,10 +67,10 @@ export function out(line, day, hour) { if (line.always) return hour > 6.6 && hou
 // Works out one line: directions, pieces, pegs, what holds the strands apart. wind: [x, z], which way it blows
 export function make(spec, wind, n = 0) {
   const { a: from, b: to, held = [HELD.WALL, HELD.WALL] } = spec, D = Math.hypot(to[0] - from[0], to[2] - from[2]), e = [(to[0] - from[0]) / D, (to[2] - from[2]) / D], L = D - 2 * HOLD, a = [from[0] + e[0] * HOLD, from[1], from[2] + e[1] * HOLD], b = [to[0] - e[0] * HOLD, to[1], to[2] - e[1] * HOLD], R = lot((spec.seed ?? n) * 131 + 7); let side = [-e[1], e[0]]; if (side[0] * wind[0] + side[1] * wind[1] < 0) side = [e[1], -e[0]]; const along = Math.sign(e[0] * wind[0] + e[1] * wind[1]) || 1, load = spec.load ?? [];
-  const pieces = load.map(([name, s, look], i) => { const cut = cutOf(name); return { name, cut, s, look, turn: along, kilos: cut.kilos * 1.4, late: along * s / 2.6 + (R() - 0.5) * 0.5, seed: R(), i }; }), pegs = [];
-  pieces.forEach((p, i) => p.cut.pegs.forEach((q, k) => pegs.push({ s: p.s + q.x * p.turn, piece: i, share: 1 / p.cut.pegs.length, peg: q, kind: R(), tone: R(), k }))); pegs.sort((p, q) => p.s - q.s);
+  const pieces = load.map(([name, s, look, ahead = 0], i) => { const cut = cutOf(name), size = look.size ?? 1; return { name, cut, s, look, size, long: cut.long * size, turn: along, kilos: cut.kilos * 1.4 * size * size * (1 + 0.6 * (look.wet ?? 0)), late: along * s / 2.6 + (R() - 0.5) * 0.5 - ahead, seed: R(), i }; }), pegs = [];
+  pieces.forEach((p, i) => p.cut.pegs.forEach((q, k) => pegs.push({ s: p.s + q.x * p.turn * p.size, piece: i, share: 1 / p.cut.pegs.length, peg: q, kind: R(), tone: R(), k }))); pegs.sort((p, q) => p.s - q.s);
   // The free stretches: a spreader goes into the widest near a third and two thirds of the way, and some pegs have stayed on the rope
-  const free = []; { let s = 0.16; for (const p of [...pieces].sort((p, q) => p.s - q.s)) { const w = p.cut.long / 2 + 0.03; if (p.s - w > s) free.push([s, p.s - w]); s = Math.max(s, p.s + w); } if (L - 0.2 > s) free.push([s, L - 0.2]); }
+  const free = []; { let s = 0.16; for (const p of [...pieces].sort((p, q) => p.s - q.s)) { const w = p.long / 2 + 0.03; if (p.s - w > s) free.push([s, p.s - w]); s = Math.max(s, p.s + w); } if (L - 0.2 > s) free.push([s, L - 0.2]); }
   const spacers = L < 5 ? [] : (L < 8 ? [0.5] : [0.36, 0.68]).map(t => { let best = null, far = 9; for (const [p, q] of free) if (q - p > 0.05) { const s = Math.min(q - 0.025, Math.max(p + 0.025, t * L)), d = Math.abs(s - t * L) - Math.min(0.15, q - p); if (d < far) { far = d; best = s; } } return best ?? t * L; }).filter((s, i, l) => !i || s - l[i - 1] > 1), loose = []; for (const [p, q] of free) for (let k = Math.floor((q - p) * 2.6 * R() + 0.35 * R() + 0.3); k > 0; k--) { const s = p + 0.02 + (q - p - 0.04) * R(); if (q - p > 0.05 && spacers.every(t => Math.abs(t - s) > 0.03) && loose.every(t => Math.abs(t.s - s) > 0.014)) loose.push({ s, kind: R(), tone: R() }); }
   return { ...spec, L, a, b, dy: b[1] - a[1], e, side, along, pieces, pegs, spacers, loose, held, n, pull: spec.pull ?? 230 };
 }

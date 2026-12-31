@@ -10,7 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 // The quarters, along the streets: u from Hyde Street to the east, v from Lombard Street to the south, metres; and how many of a hundred lines each of them gets
 const TURN = 9.5 * PI / 180, UV = (x, z) => [(x + 6) * cos(TURN) - z * sin(TURN), (x + 6) * sin(TURN) + z * cos(TURN)];
 const QUARTERS = [['Russian Hill', -300, 430, -260, 630, 24], ['North Beach', 430, 1030, -330, 630, 30], ['Chinatown', 600, 1180, 630, 1240, 30], ['Telegraph Hill', 1030, 1420, -200, 630, 10], ['Nob Hill', -160, 600, 730, 1180, 6]];
-const quarter = (x, z) => { const [u, v] = UV(x, z); return QUARTERS.findIndex(q => u > q[1] && u < q[2] && v > q[3] && v < q[4]); };
+export const quarter = (x, z) => { const [u, v] = UV(x, z); return QUARTERS.findIndex(q => u > q[1] && u < q[2] && v > q[3] && v < q[4]); };
 
 const SHORT = 5.2, LONG = 16.5, DEEP = 2.0, SIDE = 0.55; // metres: how long a line may be, how far the washing hangs down, how far it swings to each side
 const world = r => { const c = cos(r.a), s = sin(r.a); return ([u, v]) => [r.o[0] + u * c + v * s, r.o[1] - u * s + v * c]; };
