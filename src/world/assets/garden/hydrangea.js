@@ -1,7 +1,7 @@
 // Bigleaf hydrangea. One skeleton of shoots per seed, drawn at five levels: single petals and leaves; single leaves with photographed heads; whole shoots on cards; patches of leaves with a card per head; patches alone.
 import { BLADE, DOME, PATCH, PETAL, STEM, Veg, gardenMaterial, petalHue } from './veg.js';
 import { DOME as RIM, OVATE } from './sheet.js';
-import { GOLD, TAU, add, clamp, cross, dot, fan, frame, lerp, mix3, mul, noise2, norm, put, rng, smooth } from './math.js';
+import { GOLD, TAU, add, apply, clamp, cross, dot, fan, frame, lerp, mix3, mul, noise2, norm, put, rng, smooth } from './math.js';
 
 // One leaf of unit length, bent along its rows and folded along the midrib, wearing cell hl<i>.
 function leafPiece(A, i, { rows, droop, fold = 0.32, wide = 1.22, cols = 2, tw = 0 }) {
@@ -11,16 +11,21 @@ function leafPiece(A, i, { rows, droop, fold = 0.32, wide = 1.22, cols = 2, tw =
   for (let i = 0; i < g.n; i++) { const l = Math.hypot(g.N[i * 3], g.N[i * 3 + 1], g.N[i * 3 + 2]); for (let k = 0; k < 3; k++) g.N[i * 3 + k] /= l; } return g;
 }
 const headAt = (th, ph, r = 1) => { const c = Math.cos(th); return [Math.sin(th) * Math.cos(ph) * r, (c > 0 ? 0.80 : 0.52) * c * r, Math.sin(th) * Math.sin(ph) * r]; }, headN = (th, ph) => { const c = Math.cos(th), k = c > 0 ? 0.80 : 0.52; return norm([Math.sin(th) * Math.cos(ph) * k, c, Math.sin(th) * Math.sin(ph) * k]); };
-// Mophead of separate petals, radius 1, stalk at the origin, crown towards +y.
-function mophead(A, seed, n = 156) {
-  const g = new Veg(2700), r = rng(seed);
-  for (let i = 0; i < n; i++) {
-    const th = Math.acos(1 - (i + 0.5) / n * (1 - Math.cos(1.98))), ph = i * GOLD + (r() - 0.5) * 0.3, N = headN(th, ph), lift = r(), p = headAt(th, ph, 0.86 + 0.20 * lift), s = 0.212 * (0.80 + 0.36 * r()), tilt = [N[0] + (r() - 0.5) * 0.85, N[1] + (r() - 0.5) * 0.85, N[2] + (r() - 0.5) * 0.85], F = frame(p, cross(norm(tilt), [0.3, 0.9, 0.2]), tilt), low = (0.60 + 0.40 * smooth(1.95, 1.0, th)) * (0.55 + 0.45 * lift), h = petalHue(0, r()), a0 = r() * TAU, cup = 0.1 + 0.45 * r();
-    for (let k = 0; k < 4; k++) {
-      const t = cup + (r() - 0.5) * 0.7, c = Math.floor(r() * 4), m = mul(F, fan(a0 + k * TAU / 4 + (r() - 0.5) * 0.2, t, [0, 0, (k & 1) * 0.02 - 0.02], s)), q = [[0, -0.06, 0], [0.70, 0.60, -0.16 + 0.34 * r()], [0, 1.24, -0.16 + 0.44 * (r() - 0.4)], [-0.70, 0.60, -0.16 + 0.34 * r()]], uv = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]], b = g.n;
-      const P = q.map(([x, y, z]) => [m[0] * x + m[3] * y + m[6] * z + m[9], m[1] * x + m[4] * y + m[7] * z + m[10], m[2] * x + m[5] * y + m[8] * z + m[11]]), fn = norm([m[6], m[7], m[8]]);
-      P.forEach((p, i) => { const out = i === 0 ? 0 : 1, sd = i === 1 ? 0.42 : i === 3 ? -0.42 : 0, sl = i === 2 ? 0.38 : i === 0 ? -0.20 : 0.05, nn = norm(add(add(add(fn, [m[0] / s, m[1] / s, m[2] / s], sd), [m[3] / s, m[4] / s, m[5] / s], sl), N, 0.22)), [u, v] = A.uv('pt' + c, uv[i][0] * 0.985, uv[i][1] * 0.985); g.vert(p, nn, u, v, PETAL, (out ? 1 : 0.66) * low, 0, 0.5, h); }); g.quad(b, b + 1, b + 2, b + 3);
-    }
+// Where every petal of a mophead sits: 156 flowers of four petals each, on a head of radius 1 with its stalk at the origin and its crown towards +y. The drawn head, the head for the camera that goes right in (small/flower.js) and whoever walks on it (small/bee) take the petals from here.
+// A flower: N the way out of the head there, lift how far it stands out (0..1), p its middle, F its frame (z out of the flower), s the size of its petals, low how much daylight it gets, h age and chance number. A petal: m its frame (y along it, x across), z how far its right side, its tip and its left side are bent up, c which of the four photographs it wears.
+export function florets(seed, n = 156) {
+  const r = rng(seed), out = []; for (let i = 0; i < n; i++) {
+    const th = Math.acos(1 - (i + 0.5) / n * (1 - Math.cos(1.98))), ph = i * GOLD + (r() - 0.5) * 0.3, N = headN(th, ph), lift = r(), p = headAt(th, ph, 0.86 + 0.20 * lift), s = 0.212 * (0.80 + 0.36 * r()), tilt = [N[0] + (r() - 0.5) * 0.85, N[1] + (r() - 0.5) * 0.85, N[2] + (r() - 0.5) * 0.85], F = frame(p, cross(norm(tilt), [0.3, 0.9, 0.2]), tilt), low = (0.60 + 0.40 * smooth(1.95, 1.0, th)) * (0.55 + 0.45 * lift), h = petalHue(0, r()), a0 = r() * TAU, cup = 0.1 + 0.45 * r(), petals = [];
+    for (let k = 0; k < 4; k++) { const t = cup + (r() - 0.5) * 0.7, c = Math.floor(r() * 4), m = mul(F, fan(a0 + k * TAU / 4 + (r() - 0.5) * 0.2, t, [0, 0, (k & 1) * 0.02 - 0.02], s)); petals.push({ m, c, z: [-0.16 + 0.34 * r(), -0.16 + 0.44 * (r() - 0.4), -0.16 + 0.34 * r()] }); }
+    out.push({ N, lift, p, F, s, low, h, petals });
+  } return out;
+}
+export const HEADS = [11, 18, 25]; // the seeds of the three heads that all bushes share
+// Mophead of separate petals, two triangles each.
+export function mophead(A, seed) {
+  const g = new Veg(2700); for (const { N, s, low, h, petals } of florets(seed)) for (const { m, c, z } of petals) {
+    const q = [[0, -0.06, 0], [0.70, 0.60, z[0]], [0, 1.24, z[1]], [-0.70, 0.60, z[2]]], uv = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]], b = g.n, P = q.map(v => apply(m, v)), fn = norm([m[6], m[7], m[8]]);
+    P.forEach((p, i) => { const out = i === 0 ? 0 : 1, sd = i === 1 ? 0.42 : i === 3 ? -0.42 : 0, sl = i === 2 ? 0.38 : i === 0 ? -0.20 : 0.05, nn = norm(add(add(add(fn, [m[0] / s, m[1] / s, m[2] / s], sd), [m[3] / s, m[4] / s, m[5] / s], sl), N, 0.22)), [u, v] = A.uv('pt' + c, uv[i][0] * 0.985, uv[i][1] * 0.985); g.vert(p, nn, u, v, PETAL, (out ? 1 : 0.66) * low, 0, 0.5, h); }); g.quad(b, b + 1, b + 2, b + 3);
   }
   dome(A, g, 0, [0, 0.75, 1.4, 1.95], 8, 0.84, 0.52); return g;
 }
@@ -45,7 +50,7 @@ export function skeleton(seed, { R = 0.50, H = 0.85, shoots = 58, heads = 22, ca
 const pairs = s => s.young ? [[0.0, 0.16, 0.085], [0.018, 0.34, 0.130], [0.060, 0.55, 0.160], [0.125, 0.78, 0.168], [0.200, 1.02, 0.160], [0.285, 1.25, 0.145]] : s.head ? [[0.012, 1.18, 0.135], [0.055, 1.38, 0.165], [0.125, 1.5, 0.165], [0.20, 1.6, 0.155]] : [[0.0, 0.34, 0.075], [0.022, 0.62, 0.118], [0.062, 0.92, 0.152], [0.118, 1.18, 0.168], [0.185, 1.42, 0.165], [0.265, 1.55, 0.150]];
 // Calls fn(position, direction, upper side, length, order down the shoot 0..1, random) for every leaf.
 function leaves(sk, fn) { for (const s of sk.S) { const r = rng(Math.floor(s.seed * 1e6)), list = pairs(s); list.forEach(([down, e0, L], k) => { for (let j = 0; j < 2; j++) { const a = s.a0 + k * Math.PI / 2 + j * Math.PI + (r() - 0.5) * 0.5, e = e0 + (r() - 0.5) * 0.42, x = norm(cross(s.axis, [0.21, 0.1, 0.97])), z = cross(x, s.axis), rad = add([x[0] * Math.cos(a), x[1] * Math.cos(a), x[2] * Math.cos(a)], z, Math.sin(a)), u = norm(add([s.axis[0] * Math.cos(e), s.axis[1] * Math.cos(e), s.axis[2] * Math.cos(e)], rad, Math.sin(e))), f = add([s.axis[0] * Math.sin(e), s.axis[1] * Math.sin(e), s.axis[2] * Math.sin(e)], rad, -Math.cos(e)); const t = k / (list.length - 1), size = L * s.size * (0.86 + 0.26 * r()), look = { cell: pick(r(), r(), t), droop: r(), roll: (r() - 0.5) * 0.5, phase: r(), hue: s.young ? 0.60 + 0.24 * r() : leafHue(r(), r(), t) }; fn(s, add(s.p, s.axis, -down * 1.25), u, f, size, t, look); } }); } }
-const headFrame = s => { const a = norm([s.axis[0] + s.d[0] * s.head.nod, s.axis[1], s.axis[2] + s.d[2] * s.head.nod]); return frame(add(s.p, a, s.head.r * 0.42), a, [Math.cos(s.a0), 0, Math.sin(s.a0)], s.head.r); };
+export const headFrame = s => { const a = norm([s.axis[0] + s.d[0] * s.head.nod, s.axis[1], s.axis[2] + s.d[2] * s.head.nod]); return frame(add(s.p, a, s.head.r * 0.42), a, [Math.cos(s.a0), 0, Math.sin(s.a0)], s.head.r); };
 const leafHue = (x, y, k) => x < 0.010 + 0.045 * k * k ? 0.89 + 0.11 * y * y : clamp(0.44 + (k < 0.3 ? 0.18 : 0) + (y - 0.5) * 0.75, 0, 0.87), pick = (x, y, k) => k < 0.2 ? 3 : x < 0.05 + 0.10 * k ? 2 : y < 0.5 ? 0 : 1;
 
 function stems(g, sk, seg, share) { const r = rng(sk.seed + 77); sk.S.forEach((s, i) => { if (i % share) return; const b = [s.d[0] * 0.10 + (r() - 0.5) * 0.06, 0, s.d[2] * 0.10 + (r() - 0.5) * 0.06], low = add(s.p, s.axis, -0.30), mid = [lerp(b[0], low[0], 0.62), Math.max(0.05, low[1] * 0.45), lerp(b[2], low[2], 0.62)]; g.limb([b, mid, [low[0], Math.max(0.06, low[1]), low[2]], s.p], 0.0085, 0.0038, seg, { ao: 0.30, ao1: 0.75 * s.ao, sway: 0, sway1: 0.35, phase: s.phase, hue: 0.9, hue1: 0.0 }); }); }
@@ -62,7 +67,7 @@ export function hydrangeaLods(A, opts, seed) {
 // Every corner of a petal must carry the same byte: age and random number share it, and a blend of two values would read as stripes.
 function repack(g, b, piece, age) { let seen = 0, first = 0; for (let i = 0; i < piece.n; i++) { const k = piece.U[i * 3 + 2]; let y = piece.P[i * 3 + 1]; if (k === PETAL) { if (seen++ % 4 === 0) first = y; y = first; } const a = age * (0.72 + 0.42 * clamp(y * 1.25)); g.D[(b + i) * 4 + 3] = k === PETAL ? petalHue(a, (piece.D[i * 4 + 3] * 63.75 % 1) * 1.34) : a; } }
 const memo = new WeakMap(), once = (A, k, f) => { let m = memo.get(A); if (!m) memo.set(A, m = {}); return m[k] ??= f(); };
-const heroHeads = A => once(A, 'h0', () => [0, 1, 2].map(i => mophead(A, 11 + i * 7))), nearHeads = A => once(A, 'h1', () => [0, 1, 2].map(i => headNear(A, 3 + i))), midHeads = A => once(A, 'h2', () => [0, 1, 2].map(i => dome(A, new Veg(32), i, [0, 0.95, 1.8], 6)));
+const heroHeads = A => once(A, 'h0', () => HEADS.map(seed => mophead(A, seed))), nearHeads = A => once(A, 'h1', () => [0, 1, 2].map(i => headNear(A, 3 + i))), midHeads = A => once(A, 'h2', () => [0, 1, 2].map(i => dome(A, new Veg(32), i, [0, 0.95, 1.8], 6)));
 
 function mid(A, sk) {
   const g = new Veg(900), r = rng(sk.seed + 5), H = midHeads(A); for (const s of sk.S) {

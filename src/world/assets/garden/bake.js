@@ -53,12 +53,12 @@ void main() {
   vec3 n = normalize(vN), c = vC.rgb; bool under = n.z < 0.0; if (under) n = -n; int k = int(vK.x + 0.5); float aux = vK.y, u = vQ.x, v = vQ.y, x = vQ.z, sd = vQ.w, au = abs(u), ax = abs(x), side = u < 0.0 ? 0.5 : 0.0, age = vC.a, h = 0.0; vec2 q = vec2(x, v);
   float mott = vnoise(q * 9.0 + sd * 37.0), fine = vnoise(q * 64.0 + sd * 91.0);
   if (k == 1) { // toothed blade with quilted side veins: hydrangea, rose
-    float w = ax / max(au, 1e-3), saw = fract(v * vK.z + side * 0.7 + sd); if (au > 1.0 - vK.w * (1.0 - saw) / max(w, 0.03)) discard;
+    float w = ax / max(au, 1e-3), row = v * vK.z + 0.9 * vnoise(vec2(v * vK.z * 0.42 + sd * 31.0, side * 9.0 + 3.0)) + side * 0.7 + sd, saw = fract(row), big = 0.50 + 1.0 * fract(sin((floor(row) + side * 57.0 + sd * 91.0) * 12.9898) * 43758.5453); if (au > 1.0 - vK.w * (0.12 + big * (1.0 - saw)) / max(w, 0.03)) discard;
     float t = (v - ax * (1.25 - 1.2 * ax)) * 8.0 + side * 0.4, f = fract(t), dv = min(f, 1.0 - f) / 8.0, vw = mix(0.0062, 0.0018, sat(ax * 3.4));
     float vein = (1.0 - smoothstep(vw * 0.5, vw * 1.7, dv)) * smoothstep(1.0, 0.82, au), mid = 1.0 - smoothstep(0.35, 1.0, ax / mix(0.014, 0.004, v)), bulge = pow(max(sin(PI * f), 0.0), 0.6) * smoothstep(0.0, 0.04, ax);
     float net = vnoise(vec2(ax * 46.0, t * 7.0) + sd * 13.0), cell = smoothstep(0.30, 0.55, abs(net - 0.5) * 2.0);
-    h = 0.011 * bulge * (1.0 - 0.55 * au * au) + 0.0022 * net - 0.005 * mid;
-    c *= (0.80 + 0.26 * mott + 0.12 * fine) * (0.86 + 0.18 * bulge); c = mix(c, c * vec3(1.55, 1.36, 1.35) + 0.010, sat(vein * 0.55 + mid * 0.85)); c *= 1.0 - 0.07 * cell;
+    h = 0.013 * bulge * (1.0 - 0.55 * au * au) + 0.0046 * net - 0.005 * mid;
+    c *= (0.80 + 0.26 * mott + 0.12 * fine) * (0.86 + 0.18 * bulge); c = mix(c, c * vec3(1.75, 1.45, 1.50) + 0.016, sat(vein * 0.80 + mid * 0.95)); c *= 1.0 - 0.10 * cell;
     if (under) c = c * 0.75 + vec3(0.040, 0.052, 0.028) + 0.02 * vein;
     if (age > 0.0) { float e = au * 0.60 + 0.30 * v * v + 0.42 * vnoise(q * 7.0 + sd * 5.0) + 0.22 * vnoise(q * 21.0 + sd * 8.0) - 0.64, y = smoothstep(0.62 - 0.9 * age, 1.0 - 0.6 * age, e + 0.28), d = smoothstep(0.86 - 0.72 * age, 0.96 - 0.72 * age, e + 0.30); c = mix(c, c * vec3(1.9, 1.35, 0.6), y * 0.7); c = mix(c, vec3(0.135, 0.075, 0.034) * (0.5 + 0.9 * vnoise(q * 23.0 + sd * 3.0)), d); aux *= 1.0 - 0.75 * d; h += 0.006 * d * fine; }
     aux *= 1.0 - 0.45 * max(vein, mid);

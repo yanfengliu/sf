@@ -1,0 +1,149 @@
+// Flower heads for a camera that goes right in. The dozen mopheads nearest to the lens are taken out of the garden's own meshes (../veg.js, away) and drawn here with every petal round, veined and as thick as it is, each on its own stalk.
+//   const b = await openBlooms(engine, store)
+//   b.seat(at, normal)            the spot of a petal nearest to a place of the city, for the flower at rest: { head, petal, u, v }
+//   b.live(seat, clock)           where that spot is at any second: { p, n, x, y }, with the wind in the bush, the trembling of the single flower and whoever sits on it
+//   b.sway(head, clock)           how far the wind has carried a whole head from its place
+//   b.press(who, seat, how)       somebody sits there. how(clock) -> { down, kick }: how many metres the spot has given way downwards, and against the petal's face; null or 0: not there
+//   b.clear(points, r)            leaves of hydrangeas that would stand in the way of a camera on that line are left out; null brings them back
+// Heads move as stiff bodies, exactly as the garden's shader moves the coarser ones, so nothing jumps when one takes over from the other.
+import * as THREE from 'three';
+import { gMaterial, frame } from '../../../../engine/materials.js';
+import { compiled } from '../../../../engine/common.js';
+import { trickle } from '../../../../engine/trickle.js';
+import { AWAY, PETALS, away, lens } from '../veg.js';
+import { hydrangeaLods } from '../hydrangea.js';
+import { add, cross, dot, len, norm } from '../math.js';
+import { REACH, SIZE, SPAN, X0, Y0 } from './veins.js';
+import { Head, spot } from './petal.js';
+import { gust, windAt } from './air.js';
+
+const { abs, max, min, sin, cos, sqrt, floor, PI } = Math, TAU = 2 * PI, sat = x => max(0, min(1, x));
+const FAR = 0.85, NEAR = 0.20, FINE = 3, HEADS_AT_ONCE = 12, GIVES = 4; // FAR, NEAR: metres from the lens to the head at a normal lens where the two levels begin
+
+// ---- What a single flower does by itself. The same lines stand in the shader below.
+const RATE = [5.1, 7.7, 4.3, 9.3], WOBBLE = 0.018, FLUTTER = 0.0022;
+const turn = (q, W) => { const a = len(W); if (a < 1e-7) return q; const k = W.map(x => x / a), c = cos(a), s = sin(a), x = cross(k, q), d = dot(k, q) * (1 - c); return q.map((v, i) => v * c + x[i] * s + k[i] * d); };
+
+const LIVE = /* glsl */`
+uniform vec4 uPhase[2]; uniform vec2 uBreeze, uGiveId[${GIVES}]; uniform vec4 uGive[${GIVES * 2}]; // phases of the trembling now and before, strength of the wind now and before; who sits where, and how far flower and petal give way: now, then before
+vec3 turned(vec3 q, vec3 W) { float a = length(W); if (a < 1e-6) return q; vec3 k = W / a; return q * cos(a) + cross(k, q) * sin(a) + k * dot(k, q) * (1.0 - cos(a)); }
+// i: 0 now, 1 a picture ago. id: number of the flower, petal 0 to 3, share: how far the corner goes with its flower, v: place along the petal. n is turned as well.
+vec3 live(vec3 p, inout vec3 n, vec3 pivot, float share, float id, float petal, float v, int i) {
+  vec4 h = uPhase[i]; float g = i == 0 ? uBreeze.x : uBreeze.y; vec3 W = ${WOBBLE} * g * vec3(sin(h.x + id * 2.399963), 0.6 * sin(h.y + id * 4.1), sin(h.z + id * 1.77)); float A = petal < 3.5 ? ${FLUTTER} * g * sin(h.w + id * 5.3 + petal * 1.9) : 0.0;
+  for (int k = 0; k < ${GIVES}; k++) if (abs(uGiveId[k].x - id) < 0.5) { vec4 G = uGive[k + i * ${GIVES}]; W += G.xyz; if (abs(uGiveId[k].y - petal) < 0.5) A += G.w; }
+  if (petal < 3.5) p -= n * A * pow(max(v, 0.0), 1.6); W *= share; n = turned(n, W); return pivot + turned(p - pivot, W); }
+`;
+const VERT = /* glsl */`
+in vec3 position; in vec4 normal, aU, aK, aB; uniform mat4 uClip; uniform mat3 uMat, uTurn; uniform vec3 uAt; ${LIVE}
+#ifndef SHADOW
+uniform mat4 uNow, uWas; out vec4 vU; out vec3 vRel; out float vAo; flat out vec4 vK; flat out vec2 vSort;
+#else
+flat out float vSort;
+#endif
+void main() {
+  float code = floor(aK.x * 255.0 + 0.5), petal = floor(code / 8.0), sort = code - petal * 8.0, id = floor(aK.w * 255.0 + 0.5); vec3 n = normal.xyz, p = live(position, n, aB.xyz, aB.w, id, petal, aU.w, 0);
+#ifndef SHADOW
+  vec3 n1 = normal.xyz, was = live(position, n1, aB.xyz, aB.w, id, petal, aU.w, 1); vU = aU; vAo = normal.w; vK = aK; vSort = vec2(sort, mod(petal + id, 4.0)); vRel = uMat * p; vWorld = uAt + vRel; vN = normalize(uTurn * n); vCur = uNow * vec4(p, 1.0); vPrv = uWas * vec4(was, 1.0);
+#else
+  vSort = sort + 8.0 * mod(id * 3.0 + petal, 4.0);
+#endif
+  gl_Position = uClip * vec4(p, 1.0);
+}`;
+const FRAG = /* glsl */`
+in vec4 vU; in vec3 vRel; in float vAo; flat in vec4 vK; flat in vec2 vSort; uniform sampler2DArray tVein; uniform vec4 uTint; uniform vec3 uHead; uniform float uFade, uLens; // uTint: colour of the bush, age of the head. uHead: chance number, millimetres in one length of a petal, daylight
+${PETALS}
+float dn(float f) { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); }
+vec3 slope(vec3 N, vec3 p, float hx, float hy, float k) { vec3 a = dFdx(p) * k, b = dFdy(p) * k, r1 = cross(b, N), r2 = cross(N, a); float d = dot(a, r1); vec3 g = sign(d) * (hx * r1 + hy * r2); return normalize(abs(d) * N - g); }
+// The skin of a petal: a mosaic of cells 35 micrometres wide, each a little dome. x: 1 in the middle of one, 0 where two meet; y: its chance number
+vec2 cells(vec2 p) { vec2 i = floor(p), f = p - i; float a = 9.0, b = 9.0, who = 0.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 c = vec2(x, y), r = hash22(i + c + 7.0), d = c + 0.15 + 0.7 * r - f; float q = dot(d, d); if (q < a) { b = a; a = q; who = r.x; } else if (q < b) b = q; } return vec2(sat((sqrt(b) - sqrt(a)) * 1.6), who); }
+// A petal is thin. With the sun behind it one sees the light that has come through, in the colour that is left after the way. The light pass is then told of the side the sun shines on, turned away from the eye as with cloth and glass against the light, or the petal would lie in its own shade.
+void through(vec3 c, vec3 N, float ao) {
+  vec3 dir = normalize(fromCam()), M = -N; float nl = dot(M, uSunDir), d = dot(M, dir); if (d < 0.33) M = normalize(M - dir * d) * 0.944 + dir * 0.33; float m = dot(M, uSunDir); if (m < 0.2) { M = normalize(M + uSunDir * (0.2 - m)); m = max(dot(M, uSunDir), 0.12); }
+  writeG(min(c * sqrt(c) * 0.96 * (0.12 + 0.88 * nl) / m, vec3(0.93)), M, 0.84, 0.0, 0.0, 0.0, min(1.0, ao * 1.3)); }
+struct Skin { float h, vein, wide, net, cell, chance; };
+// m: place on the petal in millimetres, q: the same in lengths of the petal, px: millimetres to a pixel. h: how far the upper side stands out, in millimetres
+Skin skin(vec2 q, float layer, float px) {
+  Skin s; vec2 m = q * uHead.y; vec2 t = textureLod(tVein, vec3((q - vec2(${X0}, ${Y0})) / ${SPAN}, layer), 0.0).rg; float d = t.r * ${REACH} * uHead.y, w = t.g * 0.006 * uHead.y, fine = 1.0 - smoothstep(0.018, 0.045, px), mid = 1.0 - smoothstep(0.06, 0.20, px);
+  s.wide = sat(w / 0.09); s.vein = (0.35 + 0.65 * s.wide) * (1.0 - smoothstep(0.0, 0.035 + 0.06 * s.wide + px, d)); vec2 b = m + 0.16 * (vec2(vnoise(m * 2.1), vnoise(m * 2.1 + 31.0)) - 0.5); vec2 n = mid > 0.0 ? cells(b * vec2(3.1, 2.4)) : vec2(0.5); s.net = mid * (1.0 - smoothstep(0.03, 0.16 + px * 2.0, n.x)) * (1.0 - s.vein); vec2 c = fine > 0.0 ? cells(m * 28.0) : vec2(0.5); s.cell = fine * (c.x - 0.5); s.chance = fine * (c.y - 0.5);
+  s.h = -(0.001 + 0.011 * s.wide) * exp(-d * d / (0.006 + 0.030 * s.wide)) - 0.0008 * s.net + 0.0022 * s.cell + 0.05 * (vnoise(m * 0.45 + layer * 9.0) - 0.5); return s; }
+void main() {
+  float n = dn(uFrameNo); if (n > uFade || (uMacro.w < 0.5 && n > smoothstep(0.15, 0.6, distance(vWorld, uCam) * uLens))) discard;
+  int sort = int(vSort.x + 0.5); float side = gl_FrontFacing ? 1.0 : -1.0; vec3 N = normalize(vN) * side, at = vRel * 1000.0; float hue = floor(vK.z * 255.0 + 0.5) / 4.0 + 0.03, r = min(fract(hue) * 1.3, 1.0), age = uTint.w; vec3 j = fract(vec3(uHead.x * 7.13, uHead.x * 13.7, uHead.x * 29.1)) - 0.5, tint = uTint.rgb * (1.0 + vec3(0.24 * j.x, 0.03 - 0.16 * abs(j.y), 0.26 * j.z)); float ao = vAo * uHead.z;
+  if (sort <= 1) {
+    vec2 q = vU.xy * 2.0, dx = dFdx(q), dy = dFdy(q), m = q * uHead.y; float layer = vSort.y, px = max(length(dx), length(dy)) * uHead.y, k = max(1.0, 0.010 / max(px, 1e-5)); Skin s = skin(q, layer, px); float rim = vU.z * uHead.y, edge = exp(-rim / 0.55);
+    if (sort == 0) { float hx = skin(q + dx * k, layer, px).h - s.h, hy = skin(q + dy * k, layer, px).h - s.h; N = slope(N, at, hx * side, hy * side, k); }
+    vec3 c = bloom(tint, age, r, 0.6 * edge) * (0.88 + 0.24 * r); float l = lum(c), foot = 1.0 - smoothstep(0.02, 0.42, vU.w), cloudy = vnoise(m * 0.42 + layer * 13.0 + r * 40.0) - 0.5, spotty = vnoise(m * 2.7 + 90.0) - 0.5;
+    c = mix(c, vec3(0.80, 0.83, 0.66) * (0.35 + 0.65 * l / max(l, 0.35)), 0.42 * foot * foot); c *= 1.0 + 0.16 * cloudy + 0.07 * spotty; c = mix(c, c * c / max(max(c.r, max(c.g, c.b)), 0.05) * 1.04, min(0.22 * edge + 0.55 * s.vein + 0.10 * s.net, 0.8)); // deeper in colour at the rim and along the veins
+    c *= 1.0 - 0.13 * s.vein - 0.030 * s.net + 0.10 * s.cell + 0.07 * s.chance;
+    float sun = dot(N, uSunDir), back = smoothstep(0.10, -0.20, sun); c *= 1.0 - back * (0.26 * s.vein + 0.07 * s.net); // against the light the veins are dark
+    if (sort == 1) c = mix(c, vec3(0.84, 0.80, 0.80), 0.25); c = min(c, vec3(0.93)); if (sun < 0.0) through(c, N, ao); else petals(c, N, ao); return; }
+  float g = vnoise(vec2(vU.x * 11.0, vU.y * 37.0) + vK.y * 91.0), f = vnoise(at.xy * 9.0 + at.z * 7.0); vec3 c; float rough = 0.7;
+  if (sort == 2) { c = mix(bloom(tint, age, 0.4, 0.0), vec3(0.62, 0.66, 0.44), 0.45) * (0.80 + 0.25 * g + 0.10 * f) * (1.0 - 0.30 * smoothstep(0.55, 1.0, -vU.z) * smoothstep(0.05, 0.4, vU.y)); rough = 0.5; }
+  else if (sort == 3) c = mix(vec3(0.235, 0.300, 0.100), tint * 0.8, 0.22 * aoShare(vU.y)) * (0.8 + 0.4 * g);
+  else if (sort == 4) c = mix(vec3(0.78, 0.79, 0.70), tint, 0.35) * (0.86 + 0.2 * g);
+  else { float dust = vnoise(at.xy * 24.0 + at.z * 19.0); c = mix(vec3(0.66, 0.58, 0.40), vec3(0.86, 0.82, 0.68), dust) * (0.7 + 0.5 * f); rough = 0.95; }
+  petals(min(c, vec3(0.93)), N, ao);
+}`;
+// A petal lets a quarter of the sun through: one in four of the cells of its shadow stays open, in an even pattern that every petal begins elsewhere and every picture shifts, so that it leaves no grain.
+const SHADE = /* glsl */`flat in float vSort; uniform float uFrameNo; out vec4 o; void main() { int s = int(vSort + 0.5); ivec2 p = ivec2(gl_FragCoord.xy); if ((s & 7) < 2 && ((p.x + 2 * p.y + (s >> 3) + int(uFrameNo)) & 3) == 0) discard; o = vec4(1.0); }`;
+
+export class Blooms {
+  constructor(engine, store) { this.engine = engine; this.store = store; this.heads = new Map(); this.sitting = new Map(); this.gone = []; this.shown = []; this.on = false; this.moves = true; }
+  get plants() { return this.store.flowers; }
+  shoots(f) { return hydrangeaLods.last[f.variant].S; }
+  head(i, j) { const k = i * 128 + j; let h = this.heads.get(k); if (!h) this.heads.set(k, h = new Head(this.plants[i], this.shoots(this.plants[i])[j], k)); return h; }
+  // All heads whose middle is less than R away from a place, the nearest first: [[distance, head], …]
+  round(p, R) { const out = [], F = this.plants, wide = R + 0.95; for (let i = 0; i < F.length; i++) { const m = F[i].m; if (abs(m[12] - p[0]) > wide || abs(m[14] - p[2]) > wide || abs(m[13] + 0.6 - p[1]) > wide) continue; this.shoots(F[i]).forEach((s, j) => { if (!s.head) return; const h = this.head(i, j), d = Math.hypot(h.mid[0] - p[0], h.mid[1] - p[1], h.mid[2] - p[2]); if (d < R) out.push([d, h]); }); } return out.sort((a, b) => a[0] - b[0]); }
+  seat(at, normal = null) {
+    let best = null; for (const [, h] of this.round(at, 0.24)) { const o = normal ? at.map((x, i) => x + normal[i] * 0.02) : add(at, norm(at.map((x, i) => x - h.at[i])), 0.03), q = h.ray(o, normal ? normal.map(x => -x) : norm(h.at.map((x, i) => x - o[i])), 0.06); if (!q) continue; const d = Math.hypot(q.p[0] - at[0], q.p[1] - at[1], q.p[2] - at[2]); if (!best || d < best.d) best = { d, head: h, petal: q.petal, u: q.u, v: q.v, p: q.p, n: q.n, side: q.front ? 1 : -1 }; } return best;
+  }
+  // ---- Where things are at a second of the city's clock
+  sway(h, t) { return windAt(h.mid, h.root, h.weight, h.phase, 0, max(0, h.mid[1] - h.root[1]), t, frame.uWind.value); }
+  breeze(h, t) { return gust(h.root[0], h.root[2], t, frame.uWind.value) * frame.uWind.value.z; }
+  phases(t) { return RATE.map(w => (t * w) % TAU); }
+  // What everybody who sits on head h does to it at that second: [{ id, petal, W, A }]
+  gives(h, t) { const out = []; for (const { seat, how } of this.sitting.values()) { if (seat.head !== h || out.length >= GIVES) continue; const q = how(t); if (!q || (!q.down && !q.kick)) continue; const f = seat.petal.f, s = spot(seat.petal, seat.u, seat.v), g = norm(h.turn([0, -1, 0])), r = s.p.map((x, i) => x - f.pivot[i]), push = g.map((x, i) => (x * q.down - s.n[i] * q.kick) / h.r), W = cross(r, push).map(x => x * 0.7 / max(0.01, dot(r, r))); out.push({ id: f.i, petal: seat.petal.k, W, A: -dot(push, s.n) * 0.75 / max(0.2, seat.v) ** 1.6 }); } return out; }
+  live(seat, t) {
+    const { head: h, petal: p, u, v } = seat, s = spot(p, u, v), f = p.f, H = this.phases(t), g = this.breeze(h, t), id = f.i; let W = [sin(H[0] + id * 2.399963), 0.6 * sin(H[1] + id * 4.1), sin(H[2] + id * 1.77)].map(x => x * WOBBLE * g), A = FLUTTER * g * sin(H[3] + id * 5.3 + p.k * 1.9);
+    for (const q of this.gives(h, t)) if (q.id === id) { W = add(W, q.W); if (q.petal === p.k) A += q.A; } const w = this.sway(h, t), at = turn(add(add(s.p, s.n, -A * max(v, 0) ** 1.6), f.pivot, -1), W), k = seat.side ?? 1, long = turn([p.m[3], p.m[4], p.m[5]], W);
+    return { p: add(h.place(add(f.pivot, at)), w), n: h.normal(turn(s.n, W)).map(x => x * k), y: norm(h.way(long)) };
+  }
+  press(who, seat, how) { if (seat) this.sitting.set(who, { seat, how }); else this.sitting.delete(who); }
+  clear(points, r = 0.1) {
+    this.gone = []; if (!points) return 0; const path = []; for (let i = 0; i + 1 < points.length; i++) { const a = points[i], b = points[i + 1], n = Math.ceil(Math.hypot(...a.map((x, k) => b[k] - x)) / 0.03); for (let k = 0; k <= n; k++) path.push(a.map((x, q) => x + (b[q] - x) * k / n)); }
+    for (const f of this.plants) { const m = f.m; if (!path.some(p => Math.hypot(p[0] - m[12], p[2] - m[14]) < 1.2)) continue; const g = this.store.model('hydrangea')[f.variant].lods[0].geo, P = g.attributes.position.array, U = g.attributes.aUv.array, D = g.attributes.aData.array; let run = null; const end = () => { if (run && run.d < r) { const c = [0, 1, 2].map(k => (run.lo[k] + run.hi[k]) / 2), R = Math.hypot(...run.lo.map((x, k) => run.hi[k] - x)) / 2 + 0.012; this.gone.push({ at: c, r: R, phase: run.ph, d: run.d }); } run = null; };
+      for (let i = 0; i < P.length / 3; i++) { if (U[i * 3 + 2] !== 2) { end(); continue; } const ph = D[i * 4 + 2] / 255, hue = D[i * 4 + 3]; if (!run || run.ph !== ph || run.hue !== hue) { end(); run = { ph, hue, d: 9, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }; } const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], w = [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]]; for (let k = 0; k < 3; k++) { run.lo[k] = min(run.lo[k], w[k]); run.hi[k] = max(run.hi[k], w[k]); } for (const p of path) run.d = min(run.d, Math.hypot(p[0] - w[0], p[1] - w[1], p[2] - w[2])); } end(); }
+    this.gone.sort((a, b) => a.d - b.d); return this.gone.length;
+  }
+
+  async open(got) {
+    const e = this.engine, T = trickle(e), wait = [], NAME = { P: ['position', 3, false], N: ['normal', 4, true], U: ['aU', 4, true], K: ['aK', 4, true], B: ['aB', 4, true] }, ball = new THREE.Sphere(new THREE.Vector3(), 1.5);
+    this.geo = got.heads.map(level => level.map(h => { const g = new THREE.BufferGeometry(); for (const k in NAME) { const [name, size, normalized] = NAME[k], [b, p] = T.buffer(h[k], { size, normalized }); g.setAttribute(name, b); wait.push(p); } const [I, p] = T.buffer(h.I, { index: true }); wait.push(p); g.setIndex(I); g.setDrawRange(0, h.I.length); g.boundingSphere = ball; return g; })); this.count = got.heads.map(l => l.map(h => h.I.length / 3));
+    const veins = new THREE.DataArrayTexture(got.veins, SIZE, SIZE, 4); veins.format = THREE.RGFormat; veins.type = THREE.UnsignedByteType; veins.minFilter = veins.magFilter = THREE.LinearFilter; veins.unpackAlignment = 1; veins.needsUpdate = true;
+    const four = n => ({ value: Array.from({ length: n }, () => new THREE.Vector4()) }), u = this.u = { uClip: { value: new THREE.Matrix4() }, uNow: { value: new THREE.Matrix4() }, uWas: { value: new THREE.Matrix4() }, uMat: { value: new THREE.Matrix3() }, uTurn: { value: new THREE.Matrix3() }, uAt: { value: new THREE.Vector3() }, uPhase: four(2), uBreeze: { value: new THREE.Vector2() }, uGiveId: { value: Array.from({ length: GIVES }, () => new THREE.Vector2(-9, -9)) }, uGive: four(GIVES * 2), tVein: { value: veins }, uTint: { value: new THREE.Vector4() }, uHead: { value: new THREE.Vector3() }, uFade: { value: 1 }, uLens: lens };
+    const mat = this.mat = gMaterial({ name: 'bloom', vert: VERT, frag: FRAG.replace('aoShare(vU.y)', 'smoothstep(0.5, 0.0, vU.y)'), shadowFrag: SHADE, uniforms: u, side: THREE.DoubleSide }); wait.push(compiled(e.r, mat.main, mat.shadow));
+    const mesh = (m, scene) => { const o = new THREE.Mesh(this.geo[0][0], m); o.name = m.name; o.matrixAutoUpdate = false; o.frustumCulled = false; o.visible = false; o.moves = true; o.onBeforeRender = (_, __, cam) => this.set(o, cam); scene.add(o); return o; };
+    this.views = Array.from({ length: HEADS_AT_ONCE + FINE }, () => mesh(mat.main, e.opaque)); this.casts = Array.from({ length: HEADS_AT_ONCE }, () => mesh(mat.shadow, e.casters));
+    let there = false; const all = Promise.all(wait).then(() => { there = true; }); while (!there) { T.flush(); await Promise.race([all, new Promise(ok => setTimeout(ok, 8))]); } (e.sets ??= []).push(this); this.on = true; return this;
+  }
+  // The matrix that takes lengths of the head to a camera's picture, worked out in full precision.
+  static lift(out, vp, h, w) { const m = h.M; return out.set(m[0], m[3], m[6], h.at[0] + w[0], m[1], m[4], m[7], h.at[1] + w[1], m[2], m[5], m[8], h.at[2] + w[2], 0, 0, 0, 1).premultiply(vp); }
+  set(o, cam) {
+    const { u } = this, q = o.now, h = q.h, M = h.M, N = h.N; Blooms.lift(u.uClip.value, _vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), h, q.sway[0]); u.uFade.value = o.fade; q.H.forEach((v, i) => u.uPhase.value[i].set(...v)); u.uBreeze.value.set(q.g[0], q.g[1]);
+    for (let k = 0; k < GIVES; k++) { const a = q.gives[0][k], b = q.gives[1][k], who = a ?? b; u.uGiveId.value[k].set(who ? who.id : -9, who ? who.petal : -9); u.uGive.value[k].set(...(a ? [...a.W, a.A] : [0, 0, 0, 0])); u.uGive.value[k + GIVES].set(...(b && b.id === who.id && b.petal === who.petal ? [...b.W, b.A] : [0, 0, 0, 0])); }
+    if (o.material === this.mat.main) { Blooms.lift(u.uNow.value, frame.uCurVP.value, h, q.sway[0]); Blooms.lift(u.uWas.value, frame.uPrevVP.value, h, q.sway[1]); u.uMat.value.set(M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]); u.uTurn.value.set(N[0], N[3], N[6], N[1], N[4], N[7], N[2], N[5], N[8]); u.uAt.value.set(h.at[0] + q.sway[0][0], h.at[1] + q.sway[0][1], h.at[2] + q.sway[0][2]); u.uTint.value.set(...h.tint, h.age * 0.92); u.uHead.value.set(h.phase, h.r * 208, h.ao); }
+    o.material.uniformsNeedUpdate = true;
+  }
+  // At the start of every picture: which heads are near enough, and where they are now and were one picture ago.
+  flush() {
+    if (!this.on) return; const cam = this.engine.camera, c = [cam.position.x, cam.position.y, cam.position.z], k = min(1.6, Math.tan(cam.fov * PI / 360) / Math.tan(25 * PI / 180)), T = [frame.uTime.value, frame.uPrevTime.value], reach = FAR / k; const L = reach < 6 ? this.round(c, reach + 0.2) : [], S = this.shown = [];
+    const D = L.map(([d, h]) => max(0, d - h.r) * k), limit = min(FAR, D[HEADS_AT_ONCE] ?? 1e9); L.slice(0, HEADS_AT_ONCE).forEach(([, h], i) => { const f = sat((limit - D[i]) / (0.22 * limit)); if (f <= 0) return; S.push({ h, f, fine: i < FINE ? sat((NEAR - D[i]) / (0.25 * NEAR)) : 0, sway: T.map(t => this.sway(h, t)), g: T.map(t => this.breeze(h, t)), H: T.map(t => this.phases(t)), gives: T.map(t => this.gives(h, t)) }); });
+    const A = away.at.value, B = away.by.value; let n = 0; const put = (p, r, phase, f, leaf) => { if (n >= AWAY) return; A.set([p[0], p[1], p[2], r * r], n * 4); B.set([phase, f, leaf, 0], n * 4); n++; }; for (const { h, f } of S) put(h.at, h.r * 1.5, h.phase, f, 0); for (const g of this.gone) if (Math.hypot(g.at[0] - c[0], g.at[1] - c[1], g.at[2] - c[2]) < 14) put(g.at, g.r, g.phase, 1, 1); away.n.value = n;
+    let i = 0; for (const o of this.views) o.visible = false; const show = (q, level, fade) => { const o = this.views[i++]; if (!o) return; o.visible = true; o.now = q; o.fade = fade; o.geometry = this.geo[level][q.h.c]; }; for (const q of S) { if (q.fine > 0) show(q, 0, q.fine * q.f); if (q.fine < 1) show(q, 1, q.f); }
+  }
+  main() {}
+  shadow() { if (!this.on) return; const fine = this.engine.shadows.fine; this.casts.forEach((o, i) => { const q = this.shown[i]; o.visible = !!q && q.f > 0.5; if (o.visible) { o.now = q; o.fade = 1; o.geometry = this.geo[fine && q.fine > 0 ? 0 : 1][q.h.c]; } }); }
+  movers(f) { for (const { h } of this.shown) f(h.mid[0], h.mid[1], h.mid[2], h.r * 1.5); }
+}
+const _vp = new THREE.Matrix4(); void floor; void sqrt;
+let made = null; export const openBlooms = (engine, store) => made ??= new Promise((ok, no) => { const w = new Worker(new URL('./build.worker.js', import.meta.url), { type: 'module' }), b = new Blooms(engine, store); w.onerror = e => no(new Error('flowers: ' + e.message)); w.onmessage = ({ data }) => { w.terminate(); console.log('[sf] flowers: built in', Math.round(data.ms), 'ms'); b.open(data).then(ok, no); }; w.postMessage('heads'); });

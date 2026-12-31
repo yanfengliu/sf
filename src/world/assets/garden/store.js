@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { assetMaterial } from '../../assets.js';
 import { gather } from '../../../engine/batch.js';
 import { develop, gardenSheet } from './sheet.js';
-import { gardenMaterial } from './veg.js';
+import { before, gardenMaterial } from './veg.js';
 import { GardenSet, Planting, aim, share, within } from './sets.js';
 import { hydrangeaLods } from './hydrangea.js';
 import { ivyParts, hedgeParts } from './hedge.js';
@@ -12,7 +12,7 @@ import { POTS } from './pots.js';
 import * as P from './plants.js';
 
 const HYD = [{ shoots: 62, heads: 27, R: 0.52, H: 0.84, cap: 1.16 }, { shoots: 58, heads: 17, R: 0.50, H: 0.74, cap: 1.00, spring: 3, old: 0.16 }, { shoots: 44, heads: 3, R: 0.46, H: 0.72, cap: 0.9, upright: 0.85, spring: 7 }, { shoots: 60, heads: 23, R: 0.50, H: 1.02, cap: 1.10, upright: 0.7, spring: 2, old: 0.2 }]; // full, half, leafy, tall. old: how far the flowers of a bush have faded
-const wood = [[0.105, 0.090, 0.070], [0.075, 0.058, 0.042]], MATS = { bloom: { mass: 0.4, turn: 0.30 }, rose: { stem: [[0.075, 0.090, 0.030], [0.095, 0.070, 0.045]], hue: 0.14, mass: 0.5 }, leaf: { stem: wood, tinted: true, hue: 0.15, soft: 0.42, mass: 0.7 }, shiny: { stem: wood, tinted: true, hue: 0.13, soft: 0.38, rough: 0.80, mass: 0.6 }, strap: { stem: [[0.080, 0.100, 0.034], [0.13, 0.10, 0.05]], tinted: true, hue: 0.17, rough: 0.82 }, hedge: { stem: wood, tinted: true, hue: 0.15, soft: 0.24, wind: 0.22, rough: 0.97, patchy: 0.30, trans: 0.5 }, ivy: { stem: wood, tinted: true, hue: 0.13, soft: 0.30, rough: 0.85, wind: 0.35, patchy: 0.25, trans: 0.6 }, turf: { tinted: true, hue: 0.17, rough: 0.9, patchy: 0.22 }, climb: { stem: [[0.15, 0.125, 0.095], [0.085, 0.075, 0.040]], hue: 0.12, soft: 0.45, fade: 0.12 }, fat: { stem: wood, tinted: true, hue: 0.10, rough: 0.42, trans: 0.4, wind: 0.2 }, dead: { stem: wood, tinted: true, hue: 0.12, rough: 0.8, trans: 0.3, wind: 0 } };
+const wood = [[0.105, 0.090, 0.070], [0.075, 0.058, 0.042]], MATS = { bloom: { stem: [[0.105, 0.160, 0.055], [0.150, 0.112, 0.070]], mass: 0.4, turn: 0.04 }, rose: { stem: [[0.075, 0.090, 0.030], [0.095, 0.070, 0.045]], hue: 0.14, mass: 0.5 }, leaf: { stem: wood, tinted: true, hue: 0.15, soft: 0.42, mass: 0.7 }, shiny: { stem: wood, tinted: true, hue: 0.13, soft: 0.38, rough: 0.80, mass: 0.6 }, strap: { stem: [[0.080, 0.100, 0.034], [0.13, 0.10, 0.05]], tinted: true, hue: 0.17, rough: 0.82 }, hedge: { stem: wood, tinted: true, hue: 0.15, soft: 0.24, wind: 0.22, rough: 0.97, patchy: 0.30, trans: 0.5 }, ivy: { stem: wood, tinted: true, hue: 0.13, soft: 0.30, rough: 0.85, wind: 0.35, patchy: 0.25, trans: 0.6 }, turf: { tinted: true, hue: 0.17, rough: 0.9, patchy: 0.22 }, climb: { stem: [[0.15, 0.125, 0.095], [0.085, 0.075, 0.040]], hue: 0.12, soft: 0.45, fade: 0.12 }, fat: { stem: wood, tinted: true, hue: 0.10, rough: 0.42, trans: 0.4, wind: 0.2 }, dead: { stem: wood, tinted: true, hue: 0.12, rough: 0.8, trans: 0.3, wind: 0 } };
 // name: [material, switch distances, builder returning meshes near to far (or a list of variants), radius, height]
 const M3 = [15, 50, 200], MODELS = {
   hydrangea: ['bloom', [4.5, 15, 50, 190, 340], A => HYD.map((o, i) => { const h = hydrangeaLods(A, o, 4 + i * 9); return [h.g0, h.g1, h.g2, h.g3, h.g4]; }), 0.58, 0.95],
@@ -29,7 +29,7 @@ const partsOf = new WeakMap(), parts = A => { let p = partsOf.get(A); if (!p) pa
 
 export class Store {
   constructor(engine) {
-    this.engine = engine; this.built = {}; this.mats = {}; this.queue = new Map(); this.sets = []; this.ms = 0; this.fresh = []; this.done = []; (engine.sets ??= []).push(this);
+    this.engine = engine; this.built = {}; this.mats = {}; this.queue = new Map(); this.sets = []; this.ms = 0; this.fresh = []; this.done = []; this.flowers = []; (engine.sets ??= []).push(this);
   }
   get sheet() { return gardenSheet(this.engine); }
   mat(k) { return this.mats[k] ??= k === 'pot' ? assetMaterial({ instanced: true }) : gardenMaterial(this.sheet, MATS[k]); }
@@ -43,10 +43,10 @@ export class Store {
   solo(geo, mat, far = 400, shadow = true) { if (!mat.main.uniforms.tCopy) return gather(this.engine, mat, share(geo), { shadow, name: 'beds' }); this.fresh.push(new GardenSet([{ geo: share(geo), mat, far }], [{ m: new THREE.Matrix4(), tint: [1, 1, 1] }], { casts: shadow ? 3 : 0, stay: 4000 })); }
   headsOf(v) { return hydrangeaLods.last[v].S.filter(s => s.head).map(s => ({ p: s.p, d: s.d, age: s.head.age, r: s.head.r })); }
   flush() {
-    if (!this.queue.size && !this.fresh.length) return; const t = performance.now(), Q = this.queue; this.queue = new Map(); for (const [name, list] of Q) this.model(name).forEach((v, i) => { if (list[i]?.length) { const h = v.height ?? 0, s = new GardenSet(v.lods, list[i], { shadowBias: 1.25, shadowFar: 320, casts: h > 0.4 ? 3 : h > 0.28 ? 2 : 1, stay: /^hedge|^lawn|^litter|^bracts/.test(name) ? 0 : 4000, fade: /^lawn|^litter|^bracts/.test(name) ? 0.45 : 0.12 }); s.name = name; this.fresh.push(s); } });
+    if (!this.queue.size && !this.fresh.length) return; const t = performance.now(), Q = this.queue; this.queue = new Map(); for (const [name, list] of Q) this.model(name).forEach((v, i) => { if (list[i]?.length) { const h = v.height ?? 0, s = new GardenSet(v.lods, list[i], { shadowBias: 1.25, shadowFar: 320, casts: h > 0.4 ? 3 : h > 0.28 ? 2 : 1, stay: /^hedge|^lawn|^litter|^bracts/.test(name) ? 0 : 4000, fade: /^lawn|^litter|^bracts/.test(name) ? 0.45 : 0.12 }); s.name = name; this.fresh.push(s); if (name === 'hydrangea') for (const { m, tint } of list[i]) this.flowers.push({ m: m.elements, tint, variant: i }); /* for the bees and the dew, see small.js */ } });
     this.sets.push(...this.fresh); this.done.push(new Planting(this.engine, this.fresh)); this.fresh = []; this.ms += performance.now() - t;
   }
-  main(cam) { this.flush(); develop(this.engine); aim(cam); within(null); for (const p of this.done) p.main(cam); }
+  main(cam) { this.flush(); develop(this.engine); before(cam); aim(cam); within(null); for (const p of this.done) p.main(cam); }
   // One cascade of the sun's shadow map. What the finer cascade before it already covers is left out, and the last one is too coarse to see a garden.
   shadow(cam, eye) { this.flush(); develop(this.engine); const { cams, radii } = this.engine.shadows, c = cams.indexOf(cam); aim(cam); within(c && c < 3 ? cams[c - 1] : null, 0.8 * radii[c - 1]); for (const p of this.done) p.shadow(c, eye, [0, 17, 55][c]); }
 }
