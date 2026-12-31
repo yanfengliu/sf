@@ -29,7 +29,7 @@ export function working(s, hour) {
 export class Plume {
   // source: { at: [x, y, z] middle of the mouth, kind, r?, dir?: [x, y, z] where it blows if not upwards, much?: 0..1, hours?: [from, to], … } — anything of KINDS may be given
   constructor(source, seed = 1) {
-    const K = KINDS[source.kind] ?? KINDS.vent; Object.assign(this, K, source); this.seed = source.seed ?? seed; const k = rnd(this.seed), q = rnd(this.seed + 1); this.k = k; this.life *= 0.85 + 0.3 * q; this.much ??= 1; this.gusts = new Map();
+    const K = KINDS[source.kind] ?? KINDS.vent; Object.assign(this, K, source); this.seed = source.seed ?? seed; const k = rnd(this.seed), q = rnd(this.seed + 1); this.k = k; this.life *= 0.85 + 0.3 * q; this.much ??= 1; this.gusts = new Map(); /* idle: a flue whose steam nobody ever sees */ this.idle = this.kind === 'flue' && !this.always && rnd(this.seed + 9) > SHOWS;
     const d = this.dir ?? [0, 1, 0], l = hypot(...d) || 1, h = hypot(d[0], d[2]); this.dir = d.map(v => v / l); /* what blows sideways comes out of a wall, and no wind blows into a wall: there it runs along it (face: which way the wall looks) */ this.face = h > 0.5 * l ? [d[0] / h, d[2] / h] : null; this.slow = 3.2 * this.r / this.out; /* b squared: the jet loses its speed over a few widths of its mouth */ this.b = sqrt(this.slow); this.age = new Float64Array(NODES); this.set(1);
   }
   // The weather of the hour: warm dry air swallows steam sooner. cold: chill() of the hour
