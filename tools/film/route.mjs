@@ -1,13 +1,13 @@
 // The way of the showcase film (docs/work/showcase.md): one camera, its cast and its chapters. Whoever wants another way changes it here, not in the file it writes.
 // node tools/film/route.mjs [out.json]     writes films/showcase.json, or out.json. Its light has to be measured again then: node tools/film.mjs showcase --meter
-import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { filmOf, pacer, curve } from '../../src/app/film/plan.js'; import { trueBird } from './truebird.mjs'; import { through } from '../../src/world/assets/cars/fine.js';
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { filmOf, pacer, curve } from '../../src/app/film/plan.js'; import { frameOf } from '../../src/app/film/cast.js'; import { trueBird } from './truebird.mjs'; import { through } from '../../src/world/assets/cars/fine.js';
 const { sin, cos, exp, log, PI, hypot } = Math, D = PI / 180, add = (a, ...b) => a.map((v, i) => +(v + b.reduce((s, q) => s + q[i], 0)).toFixed(4)), mul = (a, k) => a.map(v => v * k), mix = (a, b, k) => a + (b - a) * k, soft = k => k * k * (3 - 2 * k);
 const dir = (h, p = 0) => [sin(h * D) * cos(p * D), sin(p * D), -cos(h * D) * cos(p * D)]; // h: degrees from north to the east, p: upwards
 const E0 = [1228.2361, 101.1647, -87.7071];               // the parrot's left eye while it sits on its branch by Coit Tower; it looks to 194 degrees, 3 up (measured in the page)
 const F = [93.680, 62.587, -78.626], S = [93.692, 62.683, -78.687]; // middle of the lilac flower head and the petal the bee sits on
 const W0 = [-281.41, 47.20, -70.45], W1 = [-293.13, 47.29, -62.91], U = [-0.8433, 0.0065, 0.5425]; // kitchen and living room window of house 77, and along that line
 const T = [-5144.5, 214, -1358.2];                        // top of the south tower
-const ROD = [-281.188, 47.06, -69.756], WALL = [.163, 0, .987]; // top of the perch on the wall beside the open kitchen window, and along that wall (to the south); the perch is parallel to it
+const ROD = [-280.971, 47.06, -69.792], WALL = [.163, 0, .987]; // top of the perch, 22 cm before the wall beside the open kitchen window, and along that wall (to the south); the perch is parallel to it
 const K = [-281.93, 47.08, -69.92];                       // the stream of coffee
 const ROOST = [2021.3, 24.5, 621.9], TURNED = 292, SEEN = 263, E1 = [2021.254, 24.625, 621.88]; // the bark under its feet on the dead top of a poplar in Sue Bierman Park, which way the bird faces there, which way its left eye looks once it has turned its head to us, and where that eye is (good to a few centimetres until the tree stands)
 const CAR = [[1.6, 1.215, -0.011], [-0.136, 1.190, -0.352], [-1.6, 1.139, -0.048]], RACE = [[-1.6, 1.20, .12], [-.74, 1.188, -.255], [-.38, 1.222, -.462], [.02, 1.224, -.481], [.40, 1.203, -.411], [.76, 1.175, -.305], [1.6, 1.12, -.015]], CAB = [[2.2, 2.02, -1.99], [0, 1.93, -2.54], [-2.2, 1.97, -3.09]]; // THROUGH in src/world/assets/cars/staged.js
@@ -19,20 +19,20 @@ const aims = new Map(), aim = (t, at, h, p, far, o = {}) => { key(t, { at, look:
 const mix3 = (a, b, k) => a.map((v, i) => +(v + (b[i] - v) * k).toFixed(4)), round = (t, c, d, h, e, o = {}, look = c) => key(t, { at: add(c, mul(dir(h, e), d)), look, ...o }); // d metres from c, seen from there towards h and e degrees up
 
 // 1 the eye: straight before it, then round to the front of the bird, the sunrise behind it. The first second and a half the lens is tied to the eye itself, for the twig sways and the bird breathes
-[[0, .055, .011, 5.6], [1.0, .061, .014], [1.4, .10, .03]].forEach(([t, d, fill, f], i) => key(t, { at: [0, 0, -d], look: [0, 0, 0], on: 'hero.eye-left', fill, ...(i ? {} : { f, speed: .4, hour: 5.87 }) }));
+[[0, .055, .011, 5.6], [1.0, .061, .014], [1.4, .10, .03]].forEach(([t, d, fill, f], i) => key(t, { at: [0, 0, -d], look: [0, 0, 0], on: 'hero.eye-left', fill, ...(i ? {} : { f, speed: .4, hour: 5.9 }) }));
 round(1.75, E0, .19, 196, 4, { fill: .085 }, add(E0, [0, -.006, 0]));
 round(2.1, E0, .36, 199, 5, { fill: .24 }, add(E0, [.006, -.025, 0]));
-round(2.5, E0, .66, 205, 5, { fill: .55 }, add(E0, [.02, -.06, 0]));
-round(2.95, E0, .99, 214, -1, { fill: 1.0, f: 4 }, add(E0, [.03, -.09, 0]));
+round(2.5, E0, .66, 209, 5, { fill: .55, hour: 5.94 }, add(E0, [.02, -.06, 0]));
+round(2.95, E0, .99, 221, -1, { fill: 1.0, f: 4 }, add(E0, [.03, -.09, 0]));
 // it lets go at LEAP. Time nearly stands still: the lens goes round the bird, which hangs in the air on open wings, from the sunrise over the bay by way of the islands to the city in its first light; then time runs again and it is off. hero(t): the way it is asked to fly, bird(t): where the middle of its body really is, after its own pilot
 const LEAP = 3.3, PACE = .6, SPEED = [[0, .4], [2.5, .4], [3.0, .3], [3.4, .17], [4.9, .17], [5.3, .3], [5.7, .6], [6.1, 1.2], [6.5, 2], [6.9, 3]];
 for (const [t, speed] of SPEED) key(t, { speed });
 const slow = filmOf({ camera: SPEED.map(([t, speed]) => ({ t, at: [t, 2, 0], look: [t, 2, -9], speed })), shots: [{ length: 7.4 }] }), own = pacer(slow, PACE), dip = curve([0, 1.4, 3, 4.6, 7, 10, 14, 20], [0, -.16, -.32, -.26, .2, 1.1, 2.6, 5.2], true), hero = t => { const u = Math.max(0, own(t) - own(LEAP)), d = u < 1.05 ? 2.6 * u + 4.5 * u * u : 7.69 + 12.05 * (u - 1.05); return add([1228.249, 101.147, -87.733], mul(dir(262), d), [0, dip(d), 0]); };
 const OFF = Array.from({ length: 24 }, (_, i) => LEAP + i * .15).map(t => ({ t: +t.toFixed(3), at: hero(t) })), LEAVE = { t: LEAP, branch: 'perch', s: 1.5, ahead: dir(257) }, bird = (f => t => f(t).at)(trueBird(slow, { kind: 'parrot', seed: 3, pace: PACE, leave: LEAVE, path: OFF }, null));
 // how the lens stands to the bird: metres from it, seen from there to which side and how high, focal length, and where the bird is in the picture (metres to the right of the middle and above it)
-const ORBIT = [[3.3, 1.02, 221, -1, 31, 0, 0], [3.7, .96, 213, -1, 28, 0, .03], [4.1, .88, 197, 1, 26, 0, .05], [4.5, .82, 175, 5, 25, 0, .06], [4.9, .82, 151, 8, 24, 0, .07], [5.3, .92, 128, 10, 23, 0, .09], [5.7, 1.25, 109, 10, 21.5, 0, .10], [6.1, 1.9, 96, 9, 20.5, 0, .08], [6.5, 2.7, 87, 6, 20, 0, 0]], orbit = [1, 2, 3, 4, 5, 6].map(k => curve(ORBIT.map(q => q[0]), ORBIT.map(q => q[k]), true)), calmly = t => mul([-.12, -.08, -.04, 0, .04, .08, .12].map(e => bird(t + e)).reduce((a, b) => a.map((v, i) => v + b[i])), 1 / 7);
-for (let i = 0; i <= 31; i++) { const t = 3.3 + i * .1, [d, h, e, lens, x, y] = orbit.map(f => f(t)), B = calmly(t), n = Math.round(i); at(t, add(B, mul(dir(h, e), d)), add(B, [0, -y, 0]), { lens: +lens.toFixed(2), ...(n === 0 ? { f: 4 } : n === 18 ? { f: 5.6 } : n === 28 ? { f: 8, hour: 5.9 } : {}) }); }
-{ const C = add(calmly(6.5), mul(dir(87, 6), 2.7)), d = calmly(6.5).map((v, i) => v - C[i]); aim(6.5, C, Math.atan2(d[0], -d[2]) / D, Math.asin(d[1] / hypot(...d)) / D, 12, { shutter: 150 }); }
+const ORBIT = [[3.3, 1.02, 230, -1, 31, 0, 0], [3.7, .96, 227, -2, 28, 0, .03], [4.1, .88, 210, 0, 26, 0, .05], [4.5, .82, 183, 4, 25, 0, .06], [4.9, .80, 156, 7, 24, 0, .07], [5.3, .84, 131, 9, 23, 0, .08], [5.7, 1.0, 111, 9, 21.5, 0, .09], [6.1, 1.35, 97, 8, 20.5, 0, .07], [6.5, 1.85, 87, 6, 20, 0, 0]], orbit = [1, 2, 3, 4, 5, 6].map(k => curve(ORBIT.map(q => q[0]), ORBIT.map(q => q[k]), true)), calmly = t => mul([-.12, -.08, -.04, 0, .04, .08, .12].map(e => bird(t + e)).reduce((a, b) => a.map((v, i) => v + b[i])), 1 / 7);
+for (let i = 0; i <= 31; i++) { const t = 3.3 + i * .1, [d, h, e, lens, x, y] = orbit.map(f => f(t)), B = calmly(t), n = Math.round(i); at(t, add(B, mul(dir(h, e), d)), add(B, [0, -y, 0]), { lens: +lens.toFixed(2), ...(n === 0 ? { f: 4, hour: 6.0 } : n === 6 ? { hour: 6.05 } : n === 18 ? { f: 5.6, hour: 6.1 } : n === 28 ? { f: 8, hour: 6.14 } : {}) }); }
+{ const C = add(calmly(6.5), mul(dir(87, 6), 1.85)), d = calmly(6.5).map((v, i) => v - C[i]); aim(6.5, C, Math.atan2(d[0], -d[2]) / D, Math.asin(d[1] / hypot(...d)) / D, 12, { shutter: 150 }); }
 // 2 the race
 aim(6.9, [1212.5, 107, -91], -86, 1, 40, { lens: 20, speed: 3, f: 0, shutter: 120 });
 aim(7.3, [1194, 114.5, -92], -94, -6, 90, { speed: 5, shutter: 100 });
@@ -40,7 +40,7 @@ aim(7.7, [1158, 113, -85], -106, -13, 160, { lens: 20 });
 aim(8.1, [1102, 93, -54], -117, -16, 190);
 aim(8.5, [1034, 66, -6], -116, -11, 170);
 aim(8.9, [962, 48.5, 42], -99, -2, 150);
-aim(9.3, [899, 46.5, 66], -70, 4, 130, { hour: 6.4, speed: 3 });
+aim(9.3, [899, 46.5, 66], -70, 4, 130, { hour: 6.45, speed: 3 });
 aim(9.7, [855, 54.5, 44], -44, 6, 120, { speed: 2 });
 aim(10.1, [829, 61.5, 10], -32, 3, 130, { speed: 2 });
 aim(10.35, [816.5, 65, -12], -35, -1, 150);
@@ -167,6 +167,8 @@ P.sort((a, b) => a.t - b.t);
 // Where the minute goes: seconds as written above -> seconds of the film
 const TIME = [[0, 0], [6.5, 6.5], [13.2, 12.8], [20.4, 20.1], [29.7, 29.22], [30.6, 30.45], [36.6, 36.0], [41, 40.0], [44.7, 43.5], [48.2, 46.85], [49.3, 47.95], [50.95, 50.6], [53.4, 53.1], [60, 60]], clock = t => { let i = 0; while (i < TIME.length - 2 && t > TIME[i + 1][0]) i++; const [a, A] = TIME[i], [b, B] = TIME[i + 1]; return +(A + (t - a) / (b - a) * (B - A)).toFixed(3); };
 for (const [i, q] of P.entries()) { const A = aims.get(q.t); if (!A) continue; const near = [P[i - 1], P[i + 1]].filter(n => n?.at && !n.on).map(n => hypot(...n.at.map((c, k) => c - q.at[k]))); q.look = add(q.at, mul(dir(A[0], A[1]), Math.max(A[2], ...near.map(d => 3 * d)))); }
+// Nearer than a metre the lens goes along with the flower, which nods in the wind
+const CLOSE = P.filter(q => q.t > 15.2 && q.t < 17.2), CLEAR = P.filter(q => q.t > 14.5 && q.t < 17.7).map(q => q.at); for (const q of CLOSE) if (q.at) Object.assign(q, { on: 'flower', at: add(q.at, mul(F, -1)), look: add(q.look, mul(F, -1)) });
 for (const q of P) q.t = clock(q.t);
 // the parrot: it leads the race and vanishes in the crown of a tree beside the crooked block, comes out of it after us, up the hill and through the cable car, leads over the roofs to the kitchen window and lands beside it. Points before the lens: metres to its right, above it, ahead of it
 const lead = L => L.map(([t, x, y, z]) => ({ t: clock(t), on: 'camera', at: [x, y, -z] })), spots = L => L.map(([t, ...p]) => ({ t: clock(t), at: p })), aboard = L => L.map(([t, ...p]) => ({ t: clock(t), on: 'cab', at: p }));
@@ -175,10 +177,14 @@ const homing = [[0, 0, 80, 0, 0], [.1, .12, 79, 0, -.03], [.22, .35, 78, 0, -.08
 const birds = {
   hero: { kind: 'parrot', seed: 3, pace: PACE, to: clock(14.42), calm: [[0, 1], [1.8, 1], [2.6, 0]], pose: { lid: [[0, 1], [.15, 1], [.6, 0]], pupil: [[0, .95], [.45, .95], [1.1, .4], [2, .5]] }, leave: LEAVE, // a lid opens, the pupil tightens
    
-    path: [...OFF.filter(p => p.t < 6.4), ...lead([[6.5, 0, 0, 2.7], [6.7, .02, .12, 2.75]]), ...lead([[6.9, .05, .30, 2.9], [7.3, -.15, .22, 3.1], [7.8, -.42, .10, 3.3], [8.3, -.40, .02, 3.4], [8.8, .15, .08, 3.3], [9.2, .55, .16, 3.2], [9.7, .60, .20, 3.3], [10.2, .30, .22, 3.6], [10.7, -.25, .14, 3.5], [11.3, -.45, .05, 3.6], [11.9, -.20, .06, 3.9], [12.5, .10, .16, 4.2], [12.9, .2, .3, 4.7], [13.2, .3, .45, 5.6], [13.4, .5, .6, 7], [13.6, .8, .8, 9.5]]), ...spots([[13.8, 132, 59.6, -80.8], [13.99, 110, 64.2, -83.2], [14.17, 103.2, 67.6, -86.4], [14.35, 101, 68.9, -88.2], [14.42, 100.6, 69.2, -88.7]])] },
+    path: [...OFF.filter(p => p.t < 6.4), ...lead([[6.5, 0, 0, 1.85], [6.7, .02, .07, 1.9]]), ...lead([[6.9, .03, .16, 1.98], [7.3, -.12, .15, 2.1], [7.8, -.32, .07, 2.2], [8.3, -.30, .02, 2.25], [8.8, .10, .06, 2.2], [9.2, .38, .11, 2.2], [9.7, .42, .14, 2.3], [10.2, .22, .16, 2.5], [10.7, -.18, .10, 2.5], [11.3, -.32, .04, 2.6], [11.9, -.15, .05, 2.9], [12.5, .08, .14, 3.5], [12.9, .2, .3, 4.7], [13.2, .3, .45, 5.6], [13.4, .5, .6, 7], [13.6, .8, .8, 9.5]]), ...spots([[13.8, 132, 59.6, -80.8], [13.99, 110, 64.2, -83.2], [14.17, 103.2, 67.6, -86.4], [14.35, 101, 68.9, -88.2], [14.42, 100.6, 69.2, -88.7]])] },
   chase: { kind: 'parrot', seed: 3, pace: 1, from: clock(20.2), to: 36, land: { t: TOUCH, at: ROD, ahead: [-.987, 0, .163], along: WALL, perch: .011 },
     path: [...spots([[20.2, 101.2, 69.0, -88.2], [20.5, 103.9, 68.1, -84.2], [20.8, 103.6, 66.4, -80.2]]), ...lead([[21.1, -2.3, .7, 4.9], [21.35, -1.4, .38, 4.5], [21.65, -.6, .16, 4.2], [22.0, .05, .1, 3.9], [22.35, .35, .14, 3.7], [22.6, .42, .17, 3.6]]), ...aboard([[23.06, 5.75, 2.3, -1.72], [23.45, 4.3, 2.2, -1.78], [23.9, 2.85, 2.08, -1.88], [24.42, 1.2, 2.04, -2.2], [24.8, -.05, 2.08, -2.5], [25.05, -.86, 2.22, -2.66], [25.3, -1.85, 2.46, -2.72], [25.6, -3.5, 2.8, -2.6]]), ...spots([[26.2, -16.5, 91.4, -59.5], [26.7, -24, 95.4, -56.5], [27.15, -30.5, 98.8, -52.5]]), ...lead([[27.6, -.75, .3, 3.6], [27.9, -.2, .12, 4.0]]), ...homing] },
 };
+// a dozen of the flock come by when it leaps: they hang in the first sun behind it while time stands still, fly with us down the hill and turn off over the roofs before the church. WAKE metres to the north of our bird they pass, that is on the other side of it than the lens
+const WAKE = 3.6, past = t => { const u = own(t) - own(LEAP); return add([1228.249, 101.147, -87.733], mul(dir(257), 11 * u - 5), mul(dir(347), WAKE), [0, .55 + dip(Math.max(0, u)) * .6, 0]); };
+birds.wake = { kind: 'parrot', n: 13, seed: 21, pace: PACE, room: [2.5, .95, 6.5], groups: 3, from: 0, to: clock(9.6),
+  path: [...Array.from({ length: 30 }, (_, i) => i * .2).map(t => ({ t: clock(t), at: past(t) })), ...lead([[6.7, 3.0, .7, 5.5], [7.1, 3.2, .9, 6.5], [7.6, 3.6, .9, 7.5], [8.1, 4.6, 1.2, 8.5], [8.6, 7.5, 2.2, 11], [9.1, 14, 4.5, 16], [9.6, 26, 9, 22]])] };
 // the flock comes home: a stream of 90 birds, 400 m long, at 14 metres a second of the city along our own way, a little above it and to its left. We overtake it from the tail to the head; the first ones reach the trees when we do. STREAM: places of that way; far: metres along it
 const STREAM = [[1440, 143, 716], [1475, 143, 710], [1537, 136, 704], [1593, 121, 701], [1662, 100, 697], [1732, 76, 691], [1795, 55, 683], [1815, 49, 679], [1850, 41, 676], [1880, 34, 667], [1914, 29, 656], [1945, 27, 641], [1965, 27.5, 632], [1984, 29, 625], [2003, 30, 617], [2024, 29.5, 610], [2050, 29, 606]], legs = STREAM.slice(1).map((p, i) => hypot(...p.map((v, k) => v - STREAM[i][k]))), far = m => { let i = 0; while (i < legs.length - 1 && m > legs[i]) m -= legs[i++]; return mix3(STREAM[i], STREAM[i + 1], m / legs[i]); };
 const THERE = clock(57.3), city = t => whole.world(t), dusk = Array.from({ length: 27 }, (_, i) => 53.4 + i * .25).map(t => ({ t: +t.toFixed(3), at: far(430 + 14 * (city(t) - city(THERE))) }));
@@ -188,8 +194,8 @@ birds.convoy = { kind: 'parrot', n: 16, seed: 11, pace: .6, room: [2.8, 1.1, 3.4
   path: [...lead([[52, 9, 6, -4], [52.5, 6.4, 4.2, 1.5], [53, 4, 2.5, 6], [53.6, 2, 1.3, 8.5], [54.4, .6, .7, 9.5], [55.2, -.9, .6, 10], [55.9, -2, .9, 11], [56.4, -2.6, 1.6, 14]]), ...spots([[56.9, 2017, 27.5, 610], [57.4, 2036, 30, 601], [58.1, 2058, 32, 604], [58.9, 2068, 32, 618], [60, 2062, 30, 640]])] };
 // the bee: works on its petal, then in at the window, past the driver's nose, a turn in front of the child, out on the other side
 const BEE = [[17.72, -2.0, 1.33, .3], [17.9, -1.5, 1.26, .16], [18.08, -1.06, 1.22, 0], [18.24, -.78, 1.21, -.17], [18.4, -.5, 1.225, -.37], [18.56, -.2, 1.235, -.46], [18.74, .06, 1.235, -.36], [18.92, .17, 1.225, -.19], [19.1, .24, 1.2, -.07], [19.28, .4, 1.185, -.03], [19.46, .68, 1.18, -.08], [19.64, 1.04, 1.19, -.1], [19.84, 1.55, 1.23, -.02], [20.04, 2.1, 1.33, .05]]; // second, then place in the frame of the car
-const bee = { kind: 'bee', seed: 2, load: 1, to: clock(21.6), sit: { at: S, normal: [.05, .57, -.82], ahead: [.126, .812, .569], t: clock(16.9) },
-  path: [...spots([[16.9, ...S], [17.05, ...add(S, [.02, .11, .03])], [17.25, 94.02, 62.88, -78.46], [17.5, 94.72, 62.32, -78.0]]), ...BEE.map(([t, ...p]) => ({ t: clock(t), on: 'car', at: p })), ...spots([[20.5, 100.6, 62.3, -75.9], [21.0, 103.4, 61.8, -74.4], [21.6, 107.5, 60.9, -72.6]])] };
+const flower = { kind: 'flower', at: F, clear: CLEAR.filter(Boolean) }, bee = { kind: 'bee', seed: 7, load: 1, to: clock(21.6), sit: { at: S, normal: [.05, .57, -.82], ahead: [.126, .812, .569], t: clock(16.9) },
+  path: [...spots([[16.9, ...add(S, [0, .0017, -.0025])], [17.05, ...add(S, [.02, .11, .03])], [17.25, 94.02, 62.88, -78.46], [17.5, 94.72, 62.32, -78.0]]), ...BEE.map(([t, ...p]) => ({ t: clock(t), on: 'car', at: p })), ...spots([[20.5, 100.6, 62.3, -75.9], [21.0, 103.4, 61.8, -74.4], [21.6, 107.5, 60.9, -72.6]])] };
 // it comes home: round the tree by the south and east, towards the lens and on to the twig; then it turns its head and looks at us with the same eye as in the morning
 const LANDS = clock(57.9), before = s => +alone.back(alone(LANDS) - s).toFixed(4);
 birds.home = { kind: 'parrot', seed: 3, pace: 1, from: clock(56.2), calm: [[clock(58.5), .3], [clock(58.95), 1]], pose: { lid: [[clock(59.35), 0], [clock(59.8), 1]], pupil: [[clock(58.4), .5], [clock(59.2), .75]], gaze: [[clock(58.05), 0], [clock(58.6), 1]] }, land: { t: LANDS, at: ROOST, ahead: dir(TURNED), along: dir(5), perch: .009 }, as: { look: add(E1, dir(SEEN, 4)), eye: 'left' },
@@ -198,18 +204,20 @@ birds.home = { kind: 'parrot', seed: 3, pace: 1, from: clock(56.2), calm: [[cloc
 birds.sleeper = { kind: 'parrot', seed: 12, pace: .6, to: clock(9), sit: { branch: 'perch', s: 1.8, ahead: dir(266) }, as: { move: 'sleep' } };
 birds.mate = { kind: 'parrot', seed: 15, pace: .8, from: clock(54), sit: { at: add(ROOST, mul(dir(5), .27)), ahead: dir(TURNED - 14), along: dir(5), perch: .009 } };
 const cast = {
-  car: { kind: 'ev', tint: 'pale teal', windows: 'front', path: 'crooked', t: clock(18.3), from: 59.05, seed: 4, crew: { riders: 1, empty: ['front', 'backL', 'backM'] } },
+  car: { kind: 'ev', tint: 'pale teal', windows: 'front', path: 'crooked', t: clock(18.3), from: 59.05, seed: 4, crew: { riders: 1, empty: ['front', 'backL', 'backM'] }, gaze: { driver: 'bee', backR: 'bee' } },
   cab: { kind: 'powell', path: 'hyde', t: clock(25), from: 27.44, through: 'west', number: 23, seed: 3 },
-  ...birds,
+  flower, bee, ...birds,
   flat: { kind: 'home', house: 77, from: clock(30.4), to: clock(36.9), open: [{ no: 18, t: clock(30.5) }, { no: 0, t: clock(36.5) }] },
 };
 const shots = [
   { name: 'The eye', length: clock(10.1), day: 179, hour: 5.87, through: true, fade: { in: .25 } },
   { name: 'Lombard Street', length: +(clock(41.7) - clock(10.1)).toFixed(3), day: 179, hour: 8.27, through: true },
   { name: 'A day', length: +(clock(47.1) - clock(41.7)).toFixed(3), day: 179, hour: 20.8, through: true },
-  { name: 'Lanterns', length: +(60 - clock(47.1)).toFixed(3), day: 179, hour: 20.97, fade: { out: .3 }, events: [{ t: +(57.3 - clock(47.1)).toFixed(3), say: '© OpenStreetMap contributors, City and County of San Francisco, USGS', place: 'corner', for: 2.5, size: .55 }] },
+  { name: 'Lanterns', length: +(60 - clock(47.1)).toFixed(3), day: 190, hour: 20.97, /* a Saturday: half as many people again on Grant Avenue as on the Tuesday */ fade: { out: .3 }, events: [{ t: +(57.3 - clock(47.1)).toFixed(3), say: '© OpenStreetMap contributors, City and County of San Francisco, USGS', place: 'corner', for: 2.5, size: .55 }] },
 ];
-if (process.env.WITH) for (const n of process.env.WITH.split(',')) { if (n === 'bee') { cast.bee = bee; cast.car.gaze = { driver: 'bee', backR: 'bee' }; } } // whoever is built already
+// Where those stand who carry the lens, at second w of the city since the film began (F: the film as filmOf makes it): good enough to judge the way without the city (look.mjs)
+const drives = (p, h, down, v, t) => (w, F) => { const s = v * (w - F.world(t)), a = [sin(h * D) * cos(down * D), -sin(down * D), -cos(h * D) * cos(down * D)]; return frameOf({ at: p.map((c, i) => c + a[i] * s), ahead: a }); };
+export const stands = { flower: () => frameOf({ at: F, ahead: [0, 0, -1] }), hero: () => frameOf({ at: E0, ahead: dir(194, 3) }), home: () => frameOf({ at: E1, ahead: dir(SEEN, 4) }), car: drives([96.94, 60.25, -77.1], 22, 9.8, 2.35, cast.car.t), cab: drives([-5.72, 85.9, -55.4], -9.8, 0, 4.25, cast.cab.t) };
 export const film = { name: 'As the Parrot Flies', size: [3840, 2160], fps: 60, samples: 32, shutter: 180, camera: P, cast, shots };
 const text = '{\n' + Object.entries(film).map(([k, v]) => `  ${JSON.stringify(k)}: ` + (k === 'camera' || k === 'shots' ? '[\n' + v.map(p => '    ' + JSON.stringify(p)).join(',\n') + '\n  ]' : k === 'cast' ? '{\n' + Object.entries(v).map(([n, o]) => `    ${JSON.stringify(n)}: ${JSON.stringify(o)}`).join(',\n') + '\n  }' : JSON.stringify(v))).join(',\n') + '\n}\n', me = fileURLToPath(import.meta.url);
 if (process.argv[1] && path.resolve(process.argv[1]) === me) { fs.writeFileSync(process.argv[2] ?? path.resolve(me, '../../../films/showcase.json'), text); console.log(P.length, 'points,', shots.reduce((s, q) => s + q.length, 0).toFixed(2), 's'); }

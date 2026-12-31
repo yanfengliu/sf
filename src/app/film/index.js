@@ -127,8 +127,8 @@ export class Film {
   end() { if (!this.e.shutter) return; this.e.shutter.dispose(); this.e.shutter = null; this.spots = null; const c = this.e.camera; if (c.view?.enabled) c.clearViewOffset(); }
   // Records the film or some of its shots. size: [width, height], samples: moments per picture, say(done, all, seconds left), stop: { now: true } ends it early and keeps what is there. each(canvas, k): for whoever wants the pictures themselves
   async record({ size = this.F.size, fps = this.F.fps, samples = this.F.samples, shots = null, from = 0, to = Infinity, runup = this.F.take ? 1 : 0, rate, say, stop = {}, each = null, light = !each } = {}) {
-    if (light && !this.metering && !shots) await this.prelight({ from, to, say, stop });
-    const keep = { fps: this.F.fps, samples: this.F.samples, size: this.F.size }; this.playing = false; Object.assign(this.F, { fps, samples, size }); let R = null, done = 0; const list = this.F.shots.map((q, i) => i).filter(i => !shots || shots.includes(i)), count = i => { const q = this.F.shots[i], a = max(0, Math.ceil((from - q.start) * fps - 1e-6)), b = min(round(q.length * fps), Math.ceil((to - q.start) * fps - 1e-6)); return [a, max(a, b)]; }, all = list.reduce((n, i) => { const [a, b] = count(i); return n + b - a; }, 0), t0 = performance.now(); this.recording = true; this.onChange?.();
+    if (this.recording) throw new Error('a film is being recorded in this page already'); if (light && !this.metering && !shots) await this.prelight({ from, to, say, stop });
+    const mine = this.F, keep = { fps: this.F.fps, samples: this.F.samples, size: this.F.size }; this.playing = false; Object.assign(this.F, { fps, samples, size }); let R = null, done = 0; const list = this.F.shots.map((q, i) => i).filter(i => !shots || shots.includes(i)), count = i => { const q = this.F.shots[i], a = max(0, Math.ceil((from - q.start) * fps - 1e-6)), b = min(round(q.length * fps), Math.ceil((to - q.start) * fps - 1e-6)); return [a, max(a, b)]; }, all = list.reduce((n, i) => { const [a, b] = count(i); return n + b - a; }, 0), t0 = performance.now(); this.recording = true; this.onChange?.();
     try {
       R = each ? null : await Recorder.open({ width: size[0], height: size[1], fps, rate }); const sheet = new OffscreenCanvas(size[0], size[1]), g = sheet.getContext('2d', { alpha: false });
       let ended = -1; for (const i of list) {
@@ -140,6 +140,6 @@ export class Film {
           await this.shoot(q, k, samples); const c = this.e.r.domElement, s = k / fps; this.t = q.start + s; g.drawImage(c, 0, 0); paint(g, size[0], size[1], this.F, q, s, this.stage.words); if (each) await each(sheet, done, this); else { R.add(sheet); await R.room(); } done++; if (done % 4 === 0) { const w = performance.now() - t0; say?.(done, all, w / done * (all - done) / 1000); await nap(0); }
         }
       } if (each) return done; if (!done) { R.cancel(); return null; } return await R.close();
-    } catch (err) { R?.cancel(); throw err; } finally { this.recording = false; Object.assign(this.F, keep); this.end(); if (this.on) this.fit(); this.onChange?.(); }
+    } catch (err) { R?.cancel(); throw err; } finally { this.recording = false; Object.assign(mine, keep); this.end(); if (this.on) this.fit(); this.onChange?.(); }
   }
 }
