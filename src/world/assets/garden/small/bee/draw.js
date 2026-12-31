@@ -1,7 +1,8 @@
 // Draws bees. Those near the lens with shell, fur and wings (./look.js), every one posed by its bones (./rig.js) for the second it is asked for (./act.js).
 //   const B = await openBees(engine, blooms)
-//   const b = B.add({ kind, seed, load, path, sit })     one more bee, see ./act.js
+//   const b = B.add({ kind, seed, load, path, sit })     one more bee, see ./act.js; or an act that is ready
 //   b.set(clock)                                         the second of the city's clock at which it is drawn from now on; without it the clock of the picture
+//   b.known, b.last = { t, q }                           for whoever has asked b.act for its posture q at second t already, of this picture and of the last
 //   b.at(clock)                                          where it is then: { at, ahead, up }
 //   b.remove()
 // Its corners are metres from a point inside the bee, worked out in full precision, so nothing steps however near the lens comes.
@@ -25,7 +26,7 @@ const MOST = 6, COPIES = 48, WIDE = COPIES * 16, ROWS = 3; // bees drawn like th
 
 export class Bees {
   constructor(engine, blooms) { this.engine = engine; this.blooms = blooms; this.all = new Set(); this.shown = []; this.on = false; this.moves = true; }
-  add(o) { const act = new Act(this.blooms, o), it = { act, clock: null, big: o.kind === 'bumble', set: t => { it.clock = t; }, at: t => { const q = act.at(t); return q && { at: q.C, ahead: [-q.A[6], -q.A[7], -q.A[8]], up: [q.A[3], q.A[4], q.A[5]] }; }, remove: () => { act.leave(); this.all.delete(it); } }; this.all.add(it); return it; }
+  add(o) { const act = o instanceof Act ? o : new Act(this.blooms, o), it = { act, clock: null, big: o.kind === 'bumble', set: t => { it.clock = t; }, at: t => { const q = act.at(t); return q && { at: q.C, ahead: [-q.A[6], -q.A[7], -q.A[8]], up: [q.A[3], q.A[4], q.A[5]] }; }, remove: () => { act.leave(); this.all.delete(it); } }; this.all.add(it); return it; }
 
   async open(got) {
     const e = this.engine, T = trickle(e), wait = [], ball = new THREE.Sphere(new THREE.Vector3(), 1), mesh = (parts, I) => { const g = new THREE.BufferGeometry(); for (const [name, array, size, normalized] of parts) { const [b, p] = T.buffer(array, { size, normalized }); g.setAttribute(name, b); wait.push(p); } const [ix, p] = T.buffer(I, { index: true }); wait.push(p); g.setIndex(ix); g.setDrawRange(0, I.length); g.boundingSphere = ball; g.triangles = I.length / 3; return g; };
@@ -59,10 +60,10 @@ export class Bees {
   // At the start of every picture: who is near enough, and in which posture now and one picture ago
   flush() {
     if (!this.on) return; const e = this.engine, cam = e.camera, c = cam.position, k = Math.tan(cam.fov * PI / 360) / Math.tan(25 * PI / 180), T = frame.uTime.value, gap = T - frame.uPrevTime.value, L = [], raw = e.shutter?.raw;
-    for (const b of this.all) { const t = b.clock ?? T, q = b.act.at(t); if (!q) continue; const d = Math.hypot(q.C[0] - c.x, q.C[1] - c.y, q.C[2] - c.z) * k; if (d < TILL[2]) L.push({ b, t, q, d }); }
+    for (const b of this.all) { const t = b.clock ?? T, q = b.known?.t === t ? b.known.q : b.act.at(t); if (!q) continue; const d = Math.hypot(q.C[0] - c.x, q.C[1] - c.y, q.C[2] - c.z) * k; if (d < TILL[2]) L.push({ b, t, q, d }); }
     L.sort((x, y) => x.d - y.d); this.shown = L.slice(0, MOST); this.slots.forEach((s, i) => {
-      const x = this.shown[i]; for (const o of [...s.see, s.vein, s.air]) o.visible = !!x; if (!x) return; const old = gap > 0 && gap < 1 ? x.b.act.at(x.t - gap) : null, was = old && Math.hypot(old.C[0] - x.q.C[0], old.C[1] - x.q.C[1], old.C[2] - x.q.C[2]) < 1 ? old : x.q, turn = abs(gap) * BEAT * 360 * x.q.wings.k; x.O = x.q.C; x.row = i; x.level = TILL.findIndex(r => x.d < r); x.n = raw || gap <= 0 || gap > 1 ? 1 : max(1, min(COPIES, ceil(turn / 10)));
-      this.put(i * ROWS, x.q, x.O); this.put(i * ROWS + 1, was, x.O); this.wings(i * ROWS + 2, x.b, x.q, x.O, x.t - gap, x.t, x.n); const kind = x.b.act.kind, g = this.geo[kind][x.level]; s.see[0].geometry = g.body; s.see[1].geometry = g.hair; s.air.geometry = s.vein.geometry = this.wing[kind]; s.vein.visible = x.n === 1; x.slot = s; for (const o of [...s.see, s.vein, s.air]) o.now = x;
+      const x = this.shown[i]; for (const o of [...s.see, s.vein, s.air]) o.visible = !!x; if (!x) return; const b = x.b, old = gap > 0 && gap < 1 ? b.last && abs(b.last.t - x.t + gap) < 1e-7 ? b.last.q : b.act.at(x.t - gap) : null, was = old && Math.hypot(old.C[0] - x.q.C[0], old.C[1] - x.q.C[1], old.C[2] - x.q.C[2]) < 1 ? old : x.q, turn = abs(gap) * BEAT * 360 * x.q.wings.k; x.O = x.q.C; x.row = i; x.level = TILL.findIndex(r => x.d < r); x.n = raw || gap <= 0 || gap > 1 ? 1 : max(1, min(COPIES, ceil(turn / 10)));
+      b.last = x; /* the next picture asks for this second again */ this.put(i * ROWS, x.q, x.O); this.put(i * ROWS + 1, was, x.O); this.wings(i * ROWS + 2, x.b, x.q, x.O, x.t - gap, x.t, x.n); const kind = x.b.act.kind, g = this.geo[kind][x.level]; s.see[0].geometry = g.body; s.see[1].geometry = g.hair; s.air.geometry = s.vein.geometry = this.wing[kind]; s.vein.visible = x.n === 1; x.slot = s; for (const o of [...s.see, s.vein, s.air]) o.now = x;
     }); if (this.shown.length) this.table.needsUpdate = true;
   }
   main() {}

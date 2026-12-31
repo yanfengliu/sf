@@ -6,7 +6,8 @@ const { sin, cos, min, max, abs, floor, hypot, round, PI } = Math, TAU = 2 * PI,
 export const SORTS = 4, FOOT = 0.085, HALF = 0.29, THICK = 0.0022, STALK = 0.0125; // four leaves; where the blade begins; half its width; how thick it is; radius of the stalk
 export const PIC = { w: 512, h: 1024, wide: 0.72, near: 0.014, far: 0.060, thick: 0.006, rim: 0.030 }; // the picture of the veins covers wide x 1, see picture()
 const FORM = profile([[0, 0.02], [0.05, 0.16], [0.12, 0.43], [0.22, 0.77], [0.34, 0.97], [0.42, 1], [0.54, 0.955], [0.66, 0.80], [0.78, 0.545], [0.87, 0.30], [0.93, 0.145], [0.97, 0.058], [1, 0]]);
-const WIDE = [1.0, 1.05, 0.96, 0.90], LEAN = [0.012, -0.016, 0.020, -0.008];
+const WIDE = [1.0, 1.05, 0.96, 0.90], LEAN = [0.012, -0.016, 0.020, -0.008]; // LEAN: how far the tip lies to one side
+export { LEAN };
 const alongOf = s => FOOT + (1 - FOOT) * s, lean = (c, s) => LEAN[c] * s * s * (1.6 - 0.6 * s) + 0.004 * sin(s * 7 + c * 2);
 export const middle = (c, s) => [lean(c, s), alongOf(s)];
 // The outline without its teeth. side 1 right, -1 left
@@ -37,7 +38,7 @@ export function mesh(c, level) {
   };
   sheet(1); if (thick) sheet(-1);
   // Stalk and midrib in one: a round stalk that slides under the blade and goes on there as a ridge
-  const [n, m] = rib, first = A.length / 4; for (let j = 0; j <= n; j++) { const t = j / n, v = t < 0.3 ? t / 0.3 * FOOT : FOOT + (0.94 - FOOT) * ((t - 0.3) / 0.7) ** 1.25, s = max(0, (v - FOOT) / (1 - FOOT)), rad = v < FOOT ? STALK * (1.18 - 0.18 * sat(v / 0.03)) : STALK * (0.94 * (1 - s) ** 1.15 + 0.10), down = -rad * sat((v - FOOT * 0.8) / 0.10), x = v < FOOT ? lean(c, 0) : lean(c, s); for (let i = 0; i <= m; i++) { const a = TAU * i / m, ca = cos(a), sa = sin(a), dent = v < 0.2 && sa > 0.8 ? 0.72 : 1; A.push(x + ca * rad, v, down + sa * rad * dent, 1); B.push(round(ca * 127), round(sa * 127), 127, sa >= 0 ? 127 : -127); } }
+  const [n, m] = rib, first = A.length / 4; for (let j = 0; j <= n; j++) { const t = j / n, v = t < 0.3 ? t / 0.3 * FOOT : FOOT + (0.94 - FOOT) * ((t - 0.3) / 0.7) ** 1.25, s = max(0, (v - FOOT) / (1 - FOOT)), rad = v < FOOT ? STALK * (1 + 0.95 * (1 - sat(v / 0.06)) ** 2) /* it takes hold of the stem with a broad foot */ : STALK * (0.94 * (1 - s) ** 1.15 + 0.10), down = -rad * sat((v - FOOT * 0.8) / 0.10), x = v < FOOT ? lean(c, 0) : lean(c, s); for (let i = 0; i <= m; i++) { const a = TAU * i / m, ca = cos(a), sa = sin(a), dent = v < 0.2 && sa > 0.8 ? 0.72 : 1; A.push(x + ca * rad, v, down + sa * rad * dent, 1); B.push(round(ca * 127), round(sa * 127), 127, sa >= 0 ? 127 : -127); } }
   for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) { const a = first + j * (m + 1) + i, b = a + 1, d = a + m + 1, e = d + 1; I.push(a, e, b, a, d, e); }
   return { A: Float32Array.from(A), B: Int8Array.from(B), I: Uint16Array.from(I) };
 }

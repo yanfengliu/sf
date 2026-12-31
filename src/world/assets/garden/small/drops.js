@@ -1,8 +1,9 @@
-// Dew on a mophead: where every drop sits, how large it is, and what a drop makes of the sun's light. Pure numbers, no three.js.
+// Dew on a mophead and on the leaves below it: where every drop sits, how large it is, and what a drop makes of the sun's light. Pure numbers, no three.js.
 // Water draws itself up into the shape with the smallest skin, so a drop is a ball, flattened by its own weight and cut off where it stands on the petal. Large ones have swallowed what lay round them and stand in a bare ring; small ones line up along the veins and the rim.
 // Lengths of a drop are its own radius a; z stands on the petal, z = 0 is the petal.
 import { FOOT, HALF, LONG, flowers, outline, spot } from './petal.js';
 import { SPAN, X0, Y0, picture } from './veins.js';
+import { FOOT as BLADE, PIC, middle, outline as edge, picture as net, teeth } from './leaf.js';
 import { dot, norm, rng } from '../math.js';
 
 const { sin, cos, sqrt, min, max, abs, floor, round, hypot, exp, PI } = Math, sat = x => max(0, min(1, x)), smooth = (a, b, x) => { const t = sat((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -50,4 +51,18 @@ export function beads(c, share = 1) {
     for (const o of own) { const v = (o.y - FOOT) / LONG, u = o.x / max(0.02, HALF * outline(v, p.c)), q = spot(p, max(-1, min(1, u)), v), light = max(f.low * (0.66 + 0.34 * smooth(0, 0.4, v)), 0.25) * (0.55 + 0.45 * open(q.p)); out.push([...q.p, o.a / 1000, ...q.n, light, ...long, o.hang, o.x, o.y, max(0, o.k), r(), p.k, f.i, f.h, layer, ...f.pivot, f.s]); }
   }
   out.sort((a, b) => b[3] - a[3]); const D = new Float32Array(out.length * NUMBERS); out.forEach((o, i) => D.set(o, i * NUMBERS)); return D;
+}
+
+// ---- Where the drops sit on leaf c (./leaf.js). From nearly every tooth hangs one that the leaf has pressed out in the night; on its upper side water gathers in the furrows of the big veins, and small ones stand everywhere between. Largest first. LEAFY numbers a drop:
+//   place across and along in lengths of the leaf, radius in metres, chance number; the way its tooth points, across and along; what it is: ON the blade, on the blade in the LANE of the one that slides, at a TOOTH, at the TIP, or the SLIDER, which gathers on the midrib at GATHER (./leafdew.js)
+export const LEAFY = 7, LEAF = 150, GATHER = 0.42, ON = 0, LANE = 1, TOOTH = 2, TIP = 3, SLIDER = 4; // LEAF: millimetres in one length of a leaf
+export function leafBeads(c, pic = net(c)) {
+  const { w: W, h: H, wide, far, rim } = PIC, r = rng(c * 57 + 11), out = [], at = (x, v, k) => pic[(min(H - 1, max(0, floor(v * H))) * W + min(W - 1, max(0, floor((x / wide + 0.5) * W)))) * 4 + k] / 255;
+  for (const side of [1, -1]) for (const t of teeth(c)[side]) { if (r() < 0.12) continue; const p = edge(c, side, t.a + (t.b - t.a) * 0.9), d = norm([t.tip[0] - p[0], t.tip[1] - p[1], 0]), a = min(1.3, max(0.28, (0.34 + 0.38 * r()) * (t.h * LEAF) ** 0.7)), k = 0.35 * a / LEAF; out.push([t.tip[0] - d[0] * k, t.tip[1] - d[1] * k, a, r(), d[0], d[1], TOOTH]); }
+  { const [x, v] = middle(c, 1); out.push([x, v - 0.5 / LEAF, 1.65, r(), 0, 1, TIP]); const [z, w] = middle(c, (GATHER - BLADE) / (1 - BLADE)); out.push([z, w, 1.6, r(), 0, 1, SLIDER]); } // as large as they ever become
+  const inside = (x, v, a) => { const s = (v - BLADE) / (1 - BLADE); if (s < 0.01 || s > 0.985) return false; const m = middle(c, s), o = edge(c, x > m[0] ? 1 : -1, s); return abs(x - m[0]) < abs(o[0] - m[0]) && at(x, v, 3) * rim * LEAF > min(a * 0.95, rim * LEAF * 0.99); };
+  const put = (x, v, a, gap) => { if (!inside(x, v, a)) return false; for (const o of out) if (hypot(o[0] - x, o[1] - v) * LEAF < (o[2] + a) * 1.04 + (o[2] > 0.35 ? gap * o[2] : 0)) return false; out.push([x, v, a, r(), 0, 1, v > GATHER + 0.01 && abs(x - middle(c, (v - BLADE) / (1 - BLADE))[0]) * LEAF < a + 1.3 ? LANE : ON]); return true; };
+  const place = (n, size, gap, tries, like) => { for (let i = 0; i < n; i++) { let best = null; const a = size(); for (let k = 0; k < tries; k++) { const v = BLADE + (1 - BLADE) * r(), x = (r() * 2 - 1) * 0.31, s = inside(x, v, a) ? like(at(x, v, 2) * far * LEAF, v) + 0.5 * r() : -1; if (!best || s > best[2]) best = [x, v, s]; } if (best[2] >= 0) put(best[0], best[1], a, gap); } };
+  place(9, () => 0.70 + 0.95 * r() ** 1.5, 0.5, 9, d => exp(-d * d / 1.4)); place(64, () => 0.28 + 0.40 * r() ** 2, 0.5, 6, d => 0.7 * exp(-d * d / 2.5)); place(420, () => 0.10 + 0.16 * r() ** 2, 0.6, 3, () => 0);
+  out.sort((a, b) => b[2] - a[2]); const D = new Float32Array(out.length * LEAFY); out.forEach((o, i) => { o[2] /= 1000; D.set(o, i * LEAFY); }); return D;
 }

@@ -6,7 +6,7 @@ Trees (src/world/assets/trees), gardens (src/world/assets/garden) and what lives
 
 `src/world/assets/garden/small.js` holds the smallest things of the city: `const small = await open(sf)` once the page stands, then `small.update(dt, clock)` once a picture. Everything is worked out from the city's clock and a chance number.
 
-Only what is named is fetched: `open(sf, 'garden')` brings flowers, leaves, dew and bees, `'perch'` and `'roost'` the two trees of the parrots, `open(sf)` everything. When a film is over, `await close()` takes all of it out of the city and off the graphics card again (heads, leaves, dew, bees, branch and poplar top, well over 100 MB); who opens later gets new ones. A part that could not be fetched is forgotten and asked for again by the next. `garden/small/part.js` has what the parts share: every part has `open(got)` and `leave()`.
+Only what is named is fetched: `open(sf, 'garden')` brings flowers, leaves, dew on both, and bees, `'perch'` the parrots' branch by Coit Tower with its spider's thread, `'roost'` their poplar, `open(sf)` everything. When a film is over, `await close()` takes all of it out of the city and off the graphics card again (heads, leaves, dew, bees, branch and poplar top, well over 100 MB); who opens later gets new ones. `borrow(sf)` and `giveBack()` are the same for somebody who walks up to a flower, see below. A part that could not be fetched is forgotten and asked for again by the next. `garden/small/part.js` has what the parts share: every part has `open(got)` and `leave()`.
 
 ### The branch the parrots sleep on
 
@@ -23,6 +23,8 @@ Bark, lichen, buds and leaves are worked out in the pixel shader in millimetres.
 The limb sways in `trees/shaders.js`; `garden/small/air.js` works out the same wind in JavaScript, line for line. Whoever changes one has to change the other.
 
 Three levels: under 3 m about 300,000 triangles, to 45 m 14,000, to 280 m 4,000.
+
+From the broken twig `rise` to the main stem hangs a spider's thread, 25 cm long, with two drops of dew (`trees/perch/thread.js`). Its ends ride on the bark (`perch.carried()`), between them it hangs 13 mm deep and swings a little by itself. The thread is eleven thousandths of a millimetre thick, far less than a pixel: it is drawn three pixels wide with the share of them it covers, and lights up only where it stands across the way from the sun to the eye, as a real one does.
 
 ### The poplar top where the flock sleeps
 
@@ -64,6 +66,10 @@ In the shadow pass a petal lies a seventh of a millimetre further in than in the
 
 `garden/small/foliage.js` draws the leaves of the hydrangeas from about a metre on (a long lens earlier, never beyond 2.2 m), the same leaves in the same places as the garden's plain ones: `leaves()`, `pairs()` and `stemPaths()` in `garden/hydrangea.js` hand them out for both. Shape and veins in `small/leaf.js`: four sorts, each with teeth of unequal size and a picture that keeps the distance to the middle of the nearest vein, not the vein itself, so that a vein has a clean edge at any size.
 
+A stem is one mesh for all of them (`ROD_V`, `ROD_F`): green at its end and wood further down, how far down is each shoot's own. It is thickened where a pair of leaves sits, with a fine ridge that joins the two stalks; on the older wood, where the leaves have gone, stand their scars with the ends of three vessels and a small bud above each. It ends in a bud of two folded leaves or goes on into the flower head. No shoot is quite straight: `bowed()` in `garden/hydrangea.js` lets it bow by up to a centimetre and change its direction at every pair; the garden's own leaves and stems and those near the lens take it from there. Stems are written as foliage: as a plain surface they would get only the little daylight that the shade of the picture leaves between so many things, and stand there black.
+
+In the wind a leaf stays on its stem (`SWUNG`): its foot goes exactly where the stem goes, and only from there on it flutters by itself. The garden's plain leaves know nothing of their stems and part from them by up to a centimetre, which nobody sees from a metre away; there the near ones move as they do, and slide into their place on the last half metre.
+
 The hand-over is one number for both sides: `nearer` in `garden/veg.js`. Up to there the garden leaves a pixel out, from there on `foliage.js` does, by the same noise, so the two share the pixels without a gap.
 
 What is taken out of the garden's meshes (`away`) is decided in each pixel. Moving only some corners of a leaf out of the picture stretches it into a beam right across it.
@@ -76,13 +82,19 @@ With the sun behind a leaf the light that comes through is written as with the p
 
 `garden/small/drops.js` says where the drops sit on a flower head: about 18,000 a head, from 0.07 to 2.8 mm across, more on petals that look at the sky, beside the veins and along the edges, one at the tip of some petals that hang down. `garden/small/dew.js` draws them on up to five heads within 90 cm.
 
+What a drop looks like and what one sees in it stands in `garden/small/water.js`, for whatever it lies on or hangs from. Whoever wants drops says where they are (`drop()`), what colour is under them (`ground()`), where that ends (`covers()`), how much daylight falls there (`daylight()`) and how much comes through from the other side (`passed()`); petals, leaves and the spider's thread do.
+
+`garden/small/leafdew.js` puts dew on the leaves: a drop at most teeth of the edge, as a hydrangea presses them out of itself at night, others in the furrows along the veins and small ones all over the upper side, 470 to 500 places a leaf (`leafBeads()`). Every leaf takes its own share of them: more where it lies flat and sees the sky. The drops use the very rows of numbers the leaves are drawn from, so they go wherever their leaf goes.
+
+On three leaves out of four that hang down steeply enough one drop slides now and then, every 70 to 160 seconds: it gathers on the midrib, creeps down in three starts, takes up the drops in its way, joins the one at the tip, both hang there trembling for most of a second, and fall. Where it is follows from the second alone (`dropAt()`), so its trace is right in a blurred picture as well.
+
 Nothing of a drop is painted. A pixel follows its ray to the skin of the water, by what the angle asks partly back into the street and partly into the drop, and there to the petal, which it sees larger than it is, or out again at the other side. The street is the height map of the city (`engine.afar`) with walls, windows and crowns, the neighbouring heads are balls, the rest is the sky. So the street stands upside down in a drop and the sun is a point in it.
 
 The sunlight that a drop gathers on the petal is worked out once for sixteen heights of the sun by following 90,000 rays each (`glow()`), and laid under every drop as a small picture. Nothing about it is chosen by eye: no more light comes out than goes in, `tools/smalltest.mjs` counts it.
 
 The colour of the petal under the water comes from `lamina()` in `blooms.js`, the same that draws the petal.
 
-At half past seven in the morning all of it is there. From eight on the area of every drop shrinks by the same amount, so the small ones go first; at ten the last is gone. Between ten in the evening and five it grows again. No drop lies where a bee is to walk.
+At half past seven in the morning all of it is there. From eight on the area of every drop shrinks by the same amount, so the small ones go first; at ten the last is gone. Between ten in the evening and five it grows again. No drop lies where a bee is to walk; they are gone half a second after it has landed and grow again when it has been away for some seconds.
 
 ### Bees
 
@@ -105,5 +117,9 @@ Every foot presses the flower and the petal it stands on with the share of the w
 Who flies where follows from the place and the clock alone (`small/swarm.js`). The plants in bloom are shared out among lanes; each lane has a visitor now and then, a honey bee or a bumblebee, which comes down from 12 m or more above, goes from flower to flower and leaves upwards. No more than twelve are shown at once and none comes into being nearer than six metres. The sun must stand higher than eight degrees; wind, winter and shade send them home. `small/seats.js` finds the good places on a flower head, `garden/plants.js` tells which flowers of the other plants are open.
 
 These bees are plain ones of 856 triangles (`small/bee/speck.js`), drawn by `small/flock.js` in one call for each kind, with wings as the light swept by the beat.
+
+Whoever stops before a hydrangea, or strolls past it nearer than 2.6 m for a second or two, gets the flower heads, leaves, dew and bees of the film (`small/near.js`): they are fetched then, grow in within a second and a half, and go again when nobody has been near for two minutes. Up to three bees nearer than about 1.15 m are then drawn with shell, fur and wings and stand with six feet on their petals. It is the same bee on the same way: for each flower of its trip there is one act (`bee/act.js`) that takes its flight from `swarm.js`. Looking for footholds costs 20 to 50 ms a flower; that is done beforehand, half a millisecond in every picture. In the air both kinds hold themselves alike; on a flower the plain one glides within half a second to where the full one stands, and only then do they change places.
+
+Now and then a petal comes loose from a hydrangea within 7 m, rocks down through the air for a second or two and lies on the ground for some minutes (`small/fall.js`, drawn by `small/fallen.js` in the colour of its head). A petal is a small sheet: it glides to one side until it stands almost upright, stalls, and glides back.
 
 A butterfly, an anise swallowtail, comes over beds with at least eight plants in bloom when the sun stands higher than about 14 degrees and the air is quiet (`small/butterfly/flight.js`): some beats, a glide, a tumble to the side, then it sits for five to fifteen seconds and opens and closes its wings. A picture of the wings says how many scales of each colour lie in a place; close by every scale is drawn by itself (`look.js`).

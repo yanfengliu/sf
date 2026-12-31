@@ -203,5 +203,7 @@ export function branch(fine = 2) {
   }
   return { wood, green, leaves, twigs: { fork, f1, f2, stub, low, rise, tail, t1 }, hooks };
 }
+// A spider has spun from the upright twig behind the birds to the outer part of the branch (./thread.js). The two spots of bark where its thread is fixed, with the sway of the wood there
+export function thread({ rise }) { const on = [[rise, 0.27], [{ c: main, r: thick, sway: s => [bend(s), 0, 0, LIMB_WEIGHT()] }, 2.27]].map(([o, s]) => ({ p: o.c.at(s).p, T: o.c.at(s).T, r: o.r(s), W: o.sway(s) })); return on.map(({ p, T, r, W }, i) => { const d = sub(on[1 - i].p, p), side = norm(add(d, T, -dot(d, T))); return { p: add(p, side, r), W }; }); }
 // A place where a bird sits, by the distance along the branch: the top of the bark in the middle between its feet.
 export function seat(s) { const f = main.at(s), r = thick(s); return { at: add(f.p, f.A, r), along: f.T, up: f.A, radius: r, axis: f.p, bend: bend(s) }; }

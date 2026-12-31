@@ -1,6 +1,7 @@
 // What a bee does at any second of the city's clock: lands, works on a flower, walks, cleans itself, takes off, flies along a way. Everything follows from the second alone, in any order; what costs time to find (where a foot stands) is remembered.
 //   const a = new Act(blooms, { kind, seed, load, path, sit: { at, normal, ahead, from, until }, from, to })     from, to: the seconds between which it is there at all
-//   path: [x, y, z] of its chest at a second in the air; or sky: { C, A, nose, lean, push } for whoever knows how it holds itself there too. sit.from, sit.until: when it lands and when it leaves; without from it has always sat there
+//   later: nothing of the flower is looked for yet; for (const _ of a.ready()) does it in small steps, and only then may it be shown
+//   path: [x, y, z] of its chest at a second in the air; or sky: { C, A, nose, lean, push } for whoever knows how it holds itself there too. sit.from, sit.until: when it lands and when it leaves; without from it has always sat there. sit.wide: it sits on something that is no head of a hydrangea, as sky says, its feet so wide apart (1: as on flat ground)
 //   a.at(t) -> { C, A, M, wings, load }     C: the middle of its chest in the city, A: its axes (x right, y up, z behind), M: its bones (./rig.js), all in full precision; null while it is not there
 // On a flower the feet are spots of petals (../blooms.js, live), so they stay where they are put whatever the petal does under them.
 import { add, cross, norm } from '../../math.js';
@@ -18,16 +19,19 @@ const TOUCH = [0.030, 0.012, 0], ORDER = [0, 3, 4, 1, 2, 5]; // seconds after th
 export const PACE = 17, SINK = 0.0020; // millimetres a second it walks; metres a flower gives way under it
 
 export class Act {
-  constructor(blooms, { kind = 'honey', seed = 1, load = 1, path = null, sky = null, sit = null, from = -Infinity, to = Infinity } = {}) { Object.assign(this, { blooms, kind, seed, load, path, sky, from, to }); this.k = SIZE[kind]; this.high = HIGH[kind]; this.landed = -Infinity; if (sit) this.settle(sit); }
+  constructor(blooms, { kind = 'honey', seed = 1, load = 1, path = null, sky = null, sit = null, from = -Infinity, to = Infinity, later = false } = {}) { Object.assign(this, { blooms, kind, seed, load, path, sky, from, to }); this.k = SIZE[kind]; this.high = HIGH[kind]; this.landed = -Infinity; if (sit) this.settle(sit); if (!later) this.push(); }
+  // From now on its flower feels it
+  push() { if (this.seat && !this.rests) this.blooms.press(this, this.seat, t => this.how(t)); }
+  *ready() { for (const w of this.rests ? [] : [this.down, this.up]) if (w) yield* w.ready(); this.push(); }
   // ---- On the flower. The way it walks there: from its seat down to the middle of the flower, where it drinks, and up the petal again to the seat, everything for the flower at rest.
-  settle({ at, normal = null, ahead = [0, 1, 0], from = -Infinity, until = Infinity }) {
+  settle({ at, normal = null, ahead = [0, 1, 0], from = -Infinity, until = Infinity, wide = 0 }) {
+    if (wide) { this.seat = { p: at, n: normal }; this.until = until; this.landed = from; this.down = { began: from + 0.5, walked: from + 0.5 }; this.up = { began: until - 0.9, walked: until - 0.9 }; this.rests = [0, 1, 2, 3, 4, 5].map(k => { const h = HANG.stand[k >> 1]; return [h[0] * (k & 1 ? 1 : -1) * wide * this.k * MM, -this.high * MM, h[2] * this.k * MM]; }); return; }
     const b = this.blooms, seat = this.seat = b.seat(at, normal); if (!seat) return; const h = seat.head; this.until = until;
     const deep = SINK * this.k ** 2, whole = b.yields(seat, deep); this.gives = f => { const y = b.yields({ head: h, petal: f.petal, u: f.u, v: f.v }, deep); return [f.p.map((x, i) => x + y[i] - whole[i]), sub(f.p, whole)]; };
     // from where it drank, turned about, and up: spots between, every one put on the petal
     const up = flat(ahead, seat.n), low = seat.v - 0.40 > 0.24 ? seat.v - 0.40 : 0.24, start = h.spot(seat.petal, seat.u * 0.4, low), n0 = start.n.map(x => x * seat.side), back = up.map((x, i) => -x + 0.35 * (this.seed % 2 ? 1 : -1) * cross(seat.n, up)[i]);
     const mid = mix3(start.p, seat.p, 0.5), between = norm(add(n0, seat.n)), pace = PACE * this.k ** 0.5; this.up = new Walk(this, seat, [{ p: start.p, n: n0, d: flat(back, n0) }, { p: start.p, n: n0, d: flat(cross(n0, back), n0) }, { p: start.p, n: n0, d: flat(sub(seat.p, start.p), n0) }, { p: mid, n: between, d: flat(sub(seat.p, start.p), seat.n) }, { p: seat.p, n: seat.n, d: up }]); this.up.go(until - 0.70 - this.up.end / PACE / this.k ** 0.5, until - 0.70);
     if (from > -Infinity) { this.landed = from; const inwards = sub(start.p, seat.p); this.down = new Walk(this, seat, [{ p: seat.p, n: seat.n, d: flat(inwards, seat.n) }, { p: mid, n: between, d: flat(inwards, between) }, { p: start.p, n: n0, d: flat(back, n0) }]); this.down.go(from + 0.40, from + 0.40 + this.down.end / pace); const free = this.up.began - this.down.walked; this.turn = this.down.walked + free / 2; this.half = max(0.03, min(0.33, free / 2 - 0.03)); }
-    b.press(this, seat, t => this.how(t));
   }
   // How many metres it presses the petals down at that second, and how they swing back when it has gone
   weight(t) {
@@ -43,6 +47,7 @@ export class Act {
   }
   // Where the body and the six feet are while it is on the flower. The feet stand on their spots, and the body goes with what they stand on: moved by the mean way of those that carry, turned as they turn
   standing(t) {
+    if (this.rests) { const { C, A } = this.sky(max(this.landed, min(t, this.until))); return { C, A, feet: this.rests.map(f => ({ p: add(C, out(A, f)), n: [A[3], A[4], A[5]], up: 0 })) }; }
     const b = this.blooms, W = this.down && t < this.turn ? this.down : this.up, q = W.body(W.along(t)), L = [0, 1, 2, 3, 4, 5].map(k => this.leg(k, t)), live = new Map(), now = s => { let p = live.get(s); if (!p) live.set(s, p = b.live(s, t)); return p; }, F = L.filter(l => l.w > 0 && !l.a.free); const home = sub(now(this.seat).p, this.seat.p), HOLD = 0.25; /* the petal of its seat holds it a little too, so that nothing jumps when hardly a foot stands */ let all = HOLD, mid = this.seat.p.map(x => x * HOLD), way = home.map(x => x * HOLD); for (const { a, w } of F) { all += w; mid = add(mid, a.p, w); way = add(way, sub(now(a).p, a.p), w); }
     mid = mid.map(x => x / all); way = way.map(x => x / all); const K = [0, 0, 0, 0, 0, 0], M = [0, 0, 0]; for (const { a, w } of F) { const r = sub(a.p, mid), d = sub(sub(now(a).p, a.p), way), x = cross(r, d), rr = r[0] * r[0] + r[1] * r[1] + r[2] * r[2]; K[0] += w * (rr - r[0] * r[0]); K[1] += w * (rr - r[1] * r[1]); K[2] += w * (rr - r[2] * r[2]); K[3] -= w * r[0] * r[1]; K[4] -= w * r[0] * r[2]; K[5] -= w * r[1] * r[2]; for (let i = 0; i < 3; i++) M[i] += w * x[i]; }
     const o = solve(K, M, (0.002 * this.k) ** 2 * all), turn = v => add(v, cross(o, v)), A = frameOn(turn([q.A[3], q.A[4], q.A[5]]), turn([-q.A[6], -q.A[7], -q.A[8]])), spot = s => s.free ? { p: add(C, out(A, s.free)), n: [A[3], A[4], A[5]] } : now(s); let C = add(add(mid, way), turn(sub(q.C, mid)));
@@ -82,5 +87,5 @@ export class Act {
     const pose = { ...CALM, head, belly, breath: pant, feelers, jaw: 0.15 * thirst, tongue: [ramp(0, 0.6, drink), drink * (0.55 + 0.45 * thirst)], legs, wings: this.wings(t, fl ? 0.4 * fl.push : 0) };
     return { C, A, M: bones(this.kind, pose), wings: pose.wings, load: this.load, on: st, air: go };
   }
-  leave() { if (this.seat) this.blooms.press(this, null); }
+  leave() { if (this.seat && !this.rests) this.blooms.press(this, null); }
 }

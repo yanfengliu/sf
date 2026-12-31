@@ -16,7 +16,7 @@ import { add, cross, dot, len, norm } from '../math.js';
 import { REACH, SIZE, SPAN, X0, Y0 } from './veins.js';
 import { Head, spot } from './petal.js';
 import { gust, windAt } from './air.js';
-import { drop, stand } from './part.js';
+import { drop, grown, stand } from './part.js';
 
 const { abs, max, min, sin, cos, sqrt, floor, PI } = Math, TAU = 2 * PI, sat = x => max(0, min(1, x));
 const FAR = 0.85, NEAR = 0.20, FINE = 3, HEADS_AT_ONCE = 12, GIVES = 8; // FAR, NEAR: metres from the lens to the head at a normal lens where the two levels begin
@@ -155,7 +155,7 @@ export class Blooms {
   // At the start of every picture: which heads are near enough, and where they are now and were one picture ago.
   flush() {
     if (!this.on) return; const cam = this.engine.camera, c = [cam.position.x, cam.position.y, cam.position.z], k = min(1.6, Math.tan(cam.fov * PI / 360) / Math.tan(25 * PI / 180)), T = [frame.uTime.value, frame.uPrevTime.value], reach = FAR / k; const L = reach < 6 ? this.round(c, reach + 0.2) : [], S = this.shown = [];
-    const D = L.map(([d, h]) => max(0, d - h.r) * k), limit = min(FAR, D[HEADS_AT_ONCE] ?? 1e9); L.slice(0, HEADS_AT_ONCE).forEach(([, h], i) => { const f = sat((limit - D[i]) / (0.22 * limit)); if (f <= 0) return; S.push({ h, f, fine: i < FINE ? sat((NEAR - D[i]) / (0.25 * NEAR)) : 0, sway: T.map(t => this.sway(h, t)), g: T.map(t => this.breeze(h, t)), H: T.map(t => this.phases(t)), gives: T.map(t => this.gives(h, t)) }); });
+    const D = L.map(([d, h]) => max(0, d - h.r) * k), limit = min(FAR, D[HEADS_AT_ONCE] ?? 1e9); L.slice(0, HEADS_AT_ONCE).forEach(([, h], i) => { const f = sat((limit - D[i]) / (0.22 * limit)) * grown(this, T[0]); if (f <= 0) return; S.push({ h, f, fine: i < FINE ? sat((NEAR - D[i]) / (0.25 * NEAR)) : 0, sway: T.map(t => this.sway(h, t)), g: T.map(t => this.breeze(h, t)), H: T.map(t => this.phases(t)), gives: T.map(t => this.gives(h, t)) }); });
     away.begin(); for (const { h, f } of S) away.put(h.at, h.r * 1.5, h.phase, f, 0); for (const g of this.gone) if (Math.hypot(g.at[0] - c[0], g.at[1] - c[1], g.at[2] - c[2]) < 14) away.put(g.at, g.r, g.phase, 1, 1); away.end();
     let i = 0; for (const o of this.views) o.visible = false; const show = (q, level, fade) => { const o = this.views[i++]; if (!o) return; o.visible = true; o.now = q; o.fade = fade; o.geometry = this.geo[level][q.h.c]; }; for (const q of S) { if (q.fine > 0) show(q, 0, q.fine * q.f); if (q.fine < 1) show(q, 1, q.f); }
   }

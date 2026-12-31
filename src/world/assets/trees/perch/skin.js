@@ -79,7 +79,8 @@ void main() {
 export const WOOD_F = DITHER + SLOPE + RELIEF + /* glsl */`
 in vec4 vS; in vec4 vK; in vec2 vL; flat in float vSort; uniform sampler2DArray tBarkA, tBarkB; uniform vec2 uLimb; // layer of the limb's bark, how thick the limb is
 void main() {
-  float n = dn(uFrameNo), limb = vK.z; if (faded(n) || fract(n * 7.31 + 0.17) < smoothstep(0.86, 0.995, limb)) discard;
+  // the second chance number takes the same even steps from one moment of a picture to the next as the first (TURN in engine/shutter.js, seven times), in another order, or the end of the limb is peppered
+  float n = dn(uFrameNo), limb = vK.z, q = fract(52.9829189 * fract(dot(gl_FragCoord.yx, vec2(0.06711056, 0.00583715))) + uFrameNo * 151.23784); if (faded(n) || q < smoothstep(0.86, 0.995, limb)) discard;
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N; vec3 m = vS.xyz * 1000.0, qx = dFdx(m), qy = dFdy(m), c; float px = max(length(qx), length(qy)), k = max(1.0, 0.012 / max(length(qx), 1e-6)), rough = 0.85, ao = vK.y; vec3 at = vWorld * 1000.0; int sort = int(vSort + 0.5);
   if (sort == 0) {
     Bark b = bark(m, vK.w, N.y, px); float hx = bark(m + qx * k, vK.w, N.y, px).h - b.h, hy = bark(m + qy * k, vK.w, N.y, px).h - b.h, keep = 1.0 - smoothstep(0.1, 0.7, limb); vec3 R = slope(N, at, hx * keep, hy * keep, k);
