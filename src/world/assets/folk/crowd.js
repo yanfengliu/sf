@@ -9,7 +9,7 @@
 //
 // variant is an id or a number (crowd.variants lists them). heading is a rotation about y: 0 faces -z, positive turns left. Heights are the ground under the feet;
 // for clips that sit they are the seat, with `drop` metres down to the feet.
-import { frame } from '../../../engine/materials.js';
+import { keep, carry, HERE } from './act/between.js'; import { frame } from '../../../engine/materials.js';
 import { loadCast } from './cast.js';
 import { loadClips, add, settle, pelvis } from './motion.js';
 import { FolkDraw } from './draw.js';
@@ -94,10 +94,11 @@ export class Crowd extends Streets {
   // Out of sight and not close by: no work. margin: metres to spare around them.
   idle(p, margin) { if (p.far === undefined || p.far < 24 || p.born || this.awake || this.draw.seen(p, margin)) { if (p.asleep) { p.asleep = false; p.born = true; p.k = p.end = null; } return false; } if (!p.asleep) { p.asleep = true; this.draw.hold(p.row); if (p.matrix) this.follow(p); } else if (p.matrix) this.follow(p); return true; }
   // Whoever does something of their own has to be planned for, which takes some milliseconds a person (act/index.js). In every frame a part of that is done (plan: so many milliseconds), for whoever is nearest and in sight.
+  // While pictures of a film are taken (engine.shutter) each waits for everybody in it: the city hardly moves there, and whoever began by standing about would do so for seconds.
   plans(time, cam) {
-    const a = this.acts, L = this.next ??= []; if (!a) return; L.length = 0; for (const l of [this.stands, this.riders]) for (const p of l) if (waits(p) || p.body?.cold && p.far < 42) L.push(p); if (!L.length) return;
+    const a = this.acts, L = this.next ??= [], film = p => !!this.engine.shutter && !(p.far > 95) && this.draw.seen(p, 3); if (!a) return; L.length = 0; for (const l of [this.stands, this.riders]) for (const p of l) if (waits(p) || p.body?.cold && p.far < 42) L.push(p); if (!L.length) return;
     if (L.length > 1) { for (const p of L) p.rank = (p.far ?? Math.hypot(p.x - cam.x, p.y - cam.y, p.z - cam.z)) * (this.draw.seen(p, 3) ? 1 : 2); L.sort((p, q) => p.rank - q.rank); }
-    for (let i = 0, t = performance.now(), end = t + (this.plan ?? 1.2); i < L.length && t < end; i++, t = performance.now()) { const p = L[i]; if (!a.prepare(p, time, end)) return; p.done = p.clip; if (p.asleep) p.was = null; }
+    for (let i = 0, t = performance.now(), end = t + (this.plan ?? 1.2); i < L.length && (t < end || film(L[i])); i++, t = performance.now()) { const p = L[i]; if (!a.prepare(p, time, film(p) ? Infinity : end)) return; p.done = p.clip; if (p.asleep) p.was = null; }
   }
   follow(p) { const M = typeof p.matrix === 'function' ? p.matrix() : p.matrix, e = M?.elements; if (!e) return; const { lx, ly, lz } = p; p.x = e[0] * lx + e[4] * ly + e[8] * lz + e[12]; p.y = e[1] * lx + e[5] * ly + e[9] * lz + e[13]; p.z = e[2] * lx + e[6] * ly + e[10] * lz + e[14]; }
   async settle(first) { await this.draw.settle(this.engine.camera, first); if (!first && this.coming) { await this.coming; for (const l of [this.stands, this.riders]) for (const p of l) { if (waits(p)) { this.acts.ready(p); p.done = p.clip; } p.was = null; } /* for a still picture everybody is at it */ await this.draw.settle(this.engine.camera); } }
@@ -109,10 +110,11 @@ export class Crowd extends Streets {
     const M = typeof p.matrix === 'function' ? p.matrix() : p.matrix, near = p.slot >= 0, S = this.tmp ??= new Float64Array(ROW), out = near ? p.exact ??= new Float64Array(ROW) : table, o = near ? 0 : p.row * ROW, done = () => { if (near) table.set(out, p.row * ROW); }, e = M?.elements; p.x = p.lx; p.y = p.ly; p.z = p.lz; if (e) { const dx = e[12] - cam.x, dz = e[14] - cam.z; if (Math.min(p.far ?? 1e9, Math.hypot(dx, dz)) < 20 /* or a long lens brings them near */ || p.was || waits(p)) { p.k = null; if (!show(this, p, time, S, 0)) { this.follow(p); out.fill(0, o, o + ROW); done(); return; } } else this.keyed(p, time, 10, S, 0); } else if (!show(this, p, time, S, 0)) { out.fill(0, o, o + ROW); done(); return; }
     if (!e) out.set(S, o); else { for (let k = 0; k < ROW; k += 12) for (let r = 0; r < 3; r++) { const a = e[r], b = e[r + 4], c = e[r + 8], q = o + k + r * 4; for (let j = 0; j < 3; j++) out[q + j] = a * S[k + j] + b * S[k + 4 + j] + c * S[k + 8 + j]; out[q + 3] = a * S[k + 3] + b * S[k + 7] + c * S[k + 11] + e[r + 12]; } const { lx, ly, lz } = p; p.x = e[0] * lx + e[4] * ly + e[8] * lz + e[12]; p.y = e[1] * lx + e[5] * ly + e[9] * lz + e[13]; p.z = e[2] * lx + e[6] * ly + e[10] * lz + e[14]; } done(); this.birth(p);
   }
-  // People some way off: posed a few times a second and blended in between.
-  keyed(p, time, hz, out, o) { const x = time * hz + p.row * .618, k = Math.floor(x), f = x - k, S = p.K, t = q => (q - p.row * .618) / hz; if (p.k !== k || p.hz !== hz) { if (p.hz === hz && p.k === k - 1) { S.reverse(); this.still(p, t(k + 1), S[1], 0); } else { this.still(p, t(k), S[0], 0); this.still(p, t(k + 1), S[1], 0); } p.k = k; p.hz = hz; } const [A, B2] = S, g = 1 - f; for (let i = 0; i < ROW; i++) out[o + i] = A[i] * g + B2[i] * f; }
+  // People some way off: posed a few times a second and blended in between, and with them what they hold.
+  keyed(p, time, hz, out, o) { const x = time * hz + p.row * .618, k = Math.floor(x), f = x - k, S = p.K, H = p.KH ??= [[], []], t = q => (q - p.row * .618) / hz; if (p.k !== k || p.hz !== hz) { if (p.hz === hz && p.k === k - 1) { S.reverse(); H.reverse(); this.still(p, t(k + 1), S[1], 0); keep(H[1], p); } else { this.still(p, t(k), S[0], 0); keep(H[0], p); this.still(p, t(k + 1), S[1], 0); keep(H[1], p); } p.k = k; p.hz = hz; } this.holds(p, f); const [A, B2] = S, g = 1 - f; for (let i = 0; i < ROW; i++) out[o + i] = A[i] * g + B2[i] * f; }
+  holds(p, f) { const [A, B2] = p.KH, L = p.shown ??= []; p.count = A.length || B2.length ? carry(L, A, B2, f) : 0; p.items = p.count ? L : null; if (p.count) p.place = HERE; }
   stride(p, a, out, o) { const part = this.part; try { this.steps(p, a, out, o); } finally { this.part = part; } }
-  steps(p, a, out, o) { const S = p.KW ??= [new Float32Array(ROW), new Float32Array(ROW)]; if (p.end !== this.simT) { if (p.end !== null && Math.abs(p.end - (this.simT - TICK)) < 1e-6) S.reverse(); else { this.part = 1e-6; this.walk(p, p.w.view(1e-6), this.simT - TICK, S[0], 0); } this.part = TICK; this.walk(p, p.w.view(TICK), this.simT, S[1], 0); p.end = this.simT; } const [A, B2] = S, f = a / TICK, g = 1 - f; for (let i = 0; i < ROW; i++) out[o + i] = A[i] * g + B2[i] * f; }
+  steps(p, a, out, o) { const S = p.KW ??= [new Float32Array(ROW), new Float32Array(ROW)], H = p.KH ??= [[], []]; if (p.end !== this.simT) { if (p.end !== null && Math.abs(p.end - (this.simT - TICK)) < 1e-6) { S.reverse(); H.reverse(); } else { this.part = 1e-6; this.walk(p, p.w.view(1e-6), this.simT - TICK, S[0], 0); keep(H[0], p); } this.part = TICK; this.walk(p, p.w.view(TICK), this.simT, S[1], 0); keep(H[1], p); p.end = this.simT; } this.holds(p, a / TICK); const [A, B2] = S, f = a / TICK, g = 1 - f; for (let i = 0; i < ROW; i++) out[o + i] = A[i] * g + B2[i] * f; }
 
   // Standing or sitting at p.x, p.y, p.z.
   still(p, time, out, o) {
