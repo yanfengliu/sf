@@ -48,7 +48,7 @@ The seconds are those of the film. The points and dials stand in `films/showcase
 ### 3. The crooked block, 12.8 to 22 s, 7:24
 
 - 12.8 to 16.5 s. Brakes at the foot of the hill, low over the beds, past the bonnet of a pale car that waits in the bend. Then round a lilac head of hydrangea by the north, ever closer (4 m, 1 m, 40 cm, 18 cm) and ever slower, until the camera looks back down the hill and the sun shines through the petals: 5 cm wide, speed 0.07. Veins, dew with the street upside down in every drop, a bee cleaning the pollen off its legs. Behind it, melted into circles, brick, the sunlit houses, the car rolling by.
-- 16.5 to 19.9 s. The bee takes off and we go after it: over the flower, down to the driver's open window (speed 0.25), and slower inside: past the driver's face at 25 cm, over hands and wheel, a look at the child in the back who follows the bee with the eyes, out at the other window.
+- 16.5 to 19.9 s. The bee takes off and we go after it: over the flower, down to the driver's open window (speed 0.25), and slower inside: past the driver's face at 22 cm, whose eyes go along with the bee; the bee turns in the air between the seats, beside it the child in the back who lifts a hand to it; out at the other window, where we overtake the bee.
 - 19.9 to 22 s. Up in a loop and backwards over the roof of the car, up the whole block: bed after bed comes into the picture, then the hill with Coit Tower where we came from, the bay, the towers of downtown. Speed back to 1. The parrot comes after us from between the trees.
 
 ### 4. The cable car, 22 to 26.2 s, 7:32
@@ -61,15 +61,15 @@ The seconds are those of the film. The points and dials stand in `films/showcase
 - 26.2 to 29.2 s. After the bird over the roofs, time up to six times as fast. Then down into a back yard, past a tree and over washing on two lines; a kitchen window stands open, the net curtain lifts.
 - 29.2 to 30.2 s. Speed 0.3. The bird is there first: it lands on a perch beside the window, its face to the wall and the sun on its back, wings and tail spread as a brake, its shadow on the boards.
 - 30.2 to 33 s. Speed 0.05, about 8:40 by the sun, because only then it reaches the kitchen. In below the lifted net. Coffee runs from a long spout into a filter: a rope of brown glass that breaks into beads, steam in the morning sun. We go round it at 35 to 45 cm on its north side, by a third of a circle, until the light comes towards us.
-- 33 to 35.4 s. Past whoever pours and past the breakfast table to the hall, dark for a moment. French doors. Somebody reads. A tower of toy bricks is falling and every brick is in the air. A cat on the blue chair opens one eye. The living room has no direct sun in the morning, so the beam with its dust belongs to the kitchen.
+- 33 to 35.4 s. Past whoever pours and past the breakfast table to the hall, dark for a moment. French doors. Somebody reads. A tower of toy bricks is falling and every brick is in the air. Then slowly down to the cat that lies along the back of the blue chair, a hand's breadth and a half before its face: it opens one eye. Over it and to the window. The living room has no direct sun in the morning, so the beam with its dust belongs to the kitchen.
 - 35.4 to 36 s. Out at the front window, already turning towards the bridge.
 
 ### 6. A day in four seconds, 36 to 45.8 s, 7:50 to 20:48
 
 - Straight up. At 150 m the sun lets go: noon at 41 s, sunset at 43.5 s. The lens gets longer all the while, and the Golden Gate Bridge comes up over the roofs, larger and larger, though we fly away from it (from 22 to 1,600 mm).
-- 40 to 43.5 s. The top of the south tower fills the picture above the running fog, white morning, noon, red in the last sun, black against orange; time falls back for a moment as seven pelicans pass in front of it in a line.
+- 40 to 44.2 s. The top of the south tower fills the picture above the running fog: two people walk down the main cable in the white morning, then a whole day runs through in a second and a half, its shadows wandering over the steel. It runs slower the lower the sun stands, for the sun goes down exactly behind the tower, as it does on 22 April and 20 August: half a degree wide, three quarters as high as the picture at 1600 mm, with seven pelicans in a line in front of it. The sun has its own day here (`sun` 112), the people below keep theirs.
 - The evening's people and cars take over here (second hidden change, at 40.7 s).
-- 43.5 to 46.5 s. The lens lets go and we fly backwards, 1.8 km across the whole city, the bridge and the glow still in the middle of the picture, while the lamps come on below.
+- 44.2 to 46.5 s. The sun is in the fog. The lens lets go and we fly backwards, 1.8 km across the whole city, the bridge and the glow still in the middle of the picture, while the lamps come on below.
 
 ### 7. Lanterns, 46.5 to 52.8 s, 20:58
 

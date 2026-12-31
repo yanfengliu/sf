@@ -42,6 +42,10 @@ export class Film {
   async measure(q) {
     if (q.own) return; const c = this.e.camera, was = c.position.clone(), F = this.F, ways = Object.values(F.film.cast ?? {}).flatMap(o => [...Array.isArray(o.path) ? o.path : [], ...o.at ? [o] : []]); let moved = false; for (const p of [...F.take ? F.film.camera : q.shot.camera, ...F.take ? ways : []]) for (const k of ['at', 'look']) { const v = p[k], on = typeof p.on === 'object' ? p.on?.[k] : p.on; if (!v || on || typeof v[1] !== 'string' || this.tall.has(`${v[0]},${v[2]}`)) continue; moved = true; c.position.set(v[0], this.sf.groundAt(v[0], v[2]) + 5, v[2]); await this.sf.sheets.settle(c.position, 1); this.tall.set(`${v[0]},${v[2]}`, this.sf.groundAt(v[0], v[2])); } if (moved) c.position.copy(was);
   }
+  // What the eyes mirror that the lens comes close to (mirror: the second of the film at which they are seen best): the city round them, taken once before the film from their own place, in its own light.
+  async mirrors(from, to) {
+    for (const [name, o] of Object.entries(this.F.film.cast ?? {})) for (const t of [o.mirror ?? []].flat()) { const key = `${name} ${t} ${mark(this.plan)}`; if (o.off || t < from - 2 || t > to + 2 || this.mirrored?.has(key)) continue; if (!await this.go(t, { exact: true })) return; const q = this.q, h = q.dial.hour(t - q.start) ?? q.hour; await this.cast.by.get(name)?.mirror?.({ hour: (h % 24 + 24) % 24, day: q.dial.sun(t - q.start) ?? q.day }); (this.mirrored ??= new Set()).add(key); }
+  }
   // The same hour again is a hair later each time, or the people would not notice that it begins anew.
   anew(hour) { return hour + 1e-7 * (this.begun = ((this.begun ?? 0) + 1) % 1000); }
   // Lets the city run on until something is about to pass by itself, so that it is there at the second the plan asks for. past: seconds of the city between the beginning of the shot and where it is entered. -> seconds it took
@@ -130,7 +134,7 @@ export class Film {
     if (this.recording) throw new Error('a film is being recorded in this page already'); if (light && !this.metering && !shots) await this.prelight({ from, to, say, stop });
     const mine = this.F, keep = { fps: this.F.fps, samples: this.F.samples, size: this.F.size }; this.playing = false; Object.assign(this.F, { fps, samples, size }); let R = null, done = 0; const list = this.F.shots.map((q, i) => i).filter(i => !shots || shots.includes(i)), count = i => { const q = this.F.shots[i], a = max(0, Math.ceil((from - q.start) * fps - 1e-6)), b = min(round(q.length * fps), Math.ceil((to - q.start) * fps - 1e-6)); return [a, max(a, b)]; }, all = list.reduce((n, i) => { const [a, b] = count(i); return n + b - a; }, 0), t0 = performance.now(); this.recording = true; this.onChange?.();
     try {
-      R = each ? null : await Recorder.open({ width: size[0], height: size[1], fps, rate }); const sheet = new OffscreenCanvas(size[0], size[1]), g = sheet.getContext('2d', { alpha: false });
+      await this.mirrors(from, to); R = each ? null : await Recorder.open({ width: size[0], height: size[1], fps, rate }); const sheet = new OffscreenCanvas(size[0], size[1]), g = sheet.getContext('2d', { alpha: false });
       let ended = -1; for (const i of list) {
         const [a, b] = count(i); if (b <= a || stop.now) continue; const on = !!this.F.take && ended === i - 1 && a === 0, z = on ? a : a - min(a, round(runup * fps)); // on: one take goes on. Otherwise it begins a little earlier than its first picture
         if (!await this.go(this.F.shots[i].start + z / fps, { exact: true, on })) break; const q = this.q; if (!on) { this.fit(size); this.e.reset(); } await gather(this.sf); this.gone = q.world(z / fps); ended = b === round(q.length * fps) ? i : -1;

@@ -51,7 +51,8 @@ async function bird(sf, F, o, ground, frames) {
   const seat = async s => { if (!s) return undefined; const time = s.t === undefined ? 1e7 : clock(s.t), { branch, s: along, ...rest } = s; if (!branch) return { ...rest, time, at: spot(s.at, ground) }; const p = (await small(sf))[branch], q = p.seat(along, CLOCK + (s.t === undefined ? 0 : F.world(s.t))); return { along: q.along, perch: q.radius, ...rest, time, at: u => p.seat(along, CLOCK + (u > 9e6 ? 0 : city(u))).at }; };
   const leave = await seat(o.leave ?? o.sit), land = await seat(o.land), here = leave ?? land, stay = typeof here?.at === 'function' ? here.at(0) : here?.at, way = o.path?.length > 1 ? course(o.path, clock, city, ground, frames) : () => stay, a = B.actor(o), fly = pilot(way, { seed: o.seed, kind: o.kind, leave, land }); let now = null;
   const state = w => { const t = when(F, w), q = fly(clock(t)); return t < from || t > to ? { ...q, at: [q.at[0], -900, q.at[2]] } : { ...q, calm: calm(t), ...o.as, ...pose(t) }; }, put = w => a.set(state(w));
-  return { it: a, frame: (w, part = 'back') => { put(w); const f = frameOf(a.place(part)); if (now !== null && now !== w) put(now); return f; }, set: w => put(now = w), leave: () => a.remove() };
+  if (o.mirror !== undefined) await B.fine?.(); // the lens comes within a hand of its eye: the shaders for that are built now and not in the middle of the film
+  return { it: a, frame: (w, part = 'back') => { put(w); const f = frameOf(a.place(part)); if (now !== null && now !== w) put(now); return f; }, set: w => put(now = w), leave: () => a.remove(), mirror: when => B.mirror?.({ bird: a, part: `eye-${o.as?.eye ?? 'left'}`, ...when }) };
 }
 // frame(w, part): their own frame at that second; set(w, dt): puts them there; gaze(w): where they look, once all are in their places; leave(): takes them out of the city
 // frames(w): the frames of everybody who stands before them in the cast
