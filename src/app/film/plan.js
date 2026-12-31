@@ -24,6 +24,7 @@ export const DIALS = {
   ev: [0, false, -8, 8], // brighter or darker, in stops
   hold: [0, false, 0, 1], // brings down what is much brighter than the middle of the picture, like the street behind the window of a room: 0.6 by day, 0.45 for lit windows at dusk
   lift: [0, false, 0, 1], // brings up what is much darker: 0.25 in a room, 0.15 at dusk
+  crisp: [0, false, 0, 1], // how much of the finest maps of the sun's shade a wide picture gets for what passes within a few metres of the lens: washing, leaves, a hand. Two more maps are drawn with every picture meanwhile
   speed: [1, true, 1e-3, 600], // of time: 0.05 is slow motion, 60 lets a minute pass in a second
   hour: [null, false, -24, 48], // where the sun stands. Left out, it goes along with the city's own time
   sun: [null, false, 1, 366], // the day of the year whose sun stands in the sky, where it is not the film's own day: on day 112 it goes down behind the southern tower of the Golden Gate Bridge. People, timetables and the moon keep their day
@@ -112,16 +113,16 @@ export function pacer(F, most, free) {
   const own = t => { const u = t / h; if (u <= 0) return t * v(0); if (u >= N) return W[N] + (t - F.length) * v(F.length); const i = Math.floor(u); return W[i] + (W[i + 1] - W[i]) * (u - i); };
   own.back = w => { if (w <= 0) return w / Math.max(1e-3, v(0)); if (w >= W[N]) return F.length + (w - W[N]) / Math.max(1e-3, v(F.length)); let a = 0, b = N; while (b - a > 1) { const m = a + b >> 1; if (W[m] <= w) a = m; else b = m; } return (a + (w - W[a]) / (W[b] - W[a] || 1)) * h; }; return own; // back: the second of the film at which that clock shows w
 }
-// Where a picture needs a finer shade of the sun, and of corners, than the maps of the city hold (engine/macro.js): when it is less than two metres wide, or when a long lens looks at something far away. → { x, y, z, r, k }: round what is sharp, r metres far; k: it comes in gradually on the way there. Or null
+// Where a picture needs a finer shade of the sun, and of corners, than the maps of the city hold (engine/macro.js): when it is less than two metres wide, when a long lens looks at something far away, or where the plan asks for it (crisp). → { x, y, z, r, k }: round what is sharp, r metres far; k: it comes in gradually on the way there. Or null
 export function fine(v) {
-  const W = 36 / v.lens * v.focus, near = 2.2 - W, far = Math.min((v.focus - 400) / 200, (330 - W) / 60), k = clamp(max(near, far), 0, 1); if (!k) return null; const d = v.look.map((c, i) => c - v.at[i]), l = hypot(...d) || 1, [x, y, z] = v.at.map((c, i) => c + d[i] / l * v.focus);
+  const W = 36 / v.lens * v.focus, near = 2.2 - W, far = Math.min((v.focus - 400) / 200, (330 - W) / 60), k = clamp(max(near, far), 0, 1), crisp = v.crisp ?? 0, wide = crisp > k; if (!k && !crisp) return null; const d = v.look.map((c, i) => c - v.at[i]), l = hypot(...d) || 1, ahead = wide ? Math.min(2.5, 0.6 * v.focus) : v.focus, [x, y, z] = v.at.map((c, i) => c + d[i] / l * ahead); if (wide) return { x, y, z, r: 4, k: crisp };
   return { x, y, z, r: clamp(0.75 * W, 0.02, near > 0 ? 2 : 250), k };
 }
 // Everything the camera needs to know at second t of a shot. frames: where the cast stands at this moment, see moving()
 export function view(F, q, t, frames = null) {
   const D = q.dial, at = q.at(t, frames), look = q.look(t, frames, q.take ? at : null), far = hypot(look[0] - at[0], look[1] - at[1], look[2] - at[2]), focus = D.focus(t), f = D.f(t), part = D.filled(t), [, , short, long] = DIALS.lens, lens = part > 0 ? exp(log(clamp(SENSOR * max(far, 1e-3) / D.fill(t), short, long)) * part + log(D.lens(t)) * (1 - part)) : D.lens(t);
   let roll = D.roll(t); const lean = D.lean(t); if (lean) { const e = 0.2, p = q.at(t - e, frames), r = q.at(t + e, frames), a = [at[0] - p[0], at[2] - p[2]], b = [r[0] - at[0], r[2] - at[2]], m = hypot(...a) * hypot(...b); if (m > 1e-9) roll += lean * 35 * Math.tanh(atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]) / e / 1.6) * clamp(Math.sqrt(m) / e - 1, 0, 1); } // seen from above with south down, a bend to the right has a positive cross product
-  return { at, look, lens, fov: fovOf(lens, F.aspect), roll, ev: D.ev(t), hold: D.hold(t), lift: D.lift(t), speed: D.speed(t), hour: D.hour(t), shutter: D.shutter(t) ?? F.shutter, focus: typeof focus === 'number' ? focus : max(0.01, far), wide: q.shot.lensWide ?? (f > 0 ? lens / f / 1000 : 0) }; // wide: how wide the lens is open, in metres
+  return { at, look, lens, fov: fovOf(lens, F.aspect), roll, ev: D.ev(t), hold: D.hold(t), lift: D.lift(t), crisp: D.crisp(t), speed: D.speed(t), hour: D.hour(t), shutter: D.shutter(t) ?? F.shutter, focus: typeof focus === 'number' ? focus : max(0.01, far), wide: q.shot.lensWide ?? (f > 0 ? lens / f / 1000 : 0) }; // wide: how wide the lens is open, in metres
 }
 // The moments and places within the lens that make up one picture: evenly spread over both, and in an order that never pairs early moments with one side of the lens.
 export function spread(n) { const g = PI * (3 - Math.sqrt(5)); return Array.from({ length: n }, (_, i) => { const j = (i * 7 + 3) % n, k = gcd(7, n) === 1 ? j : (i * 5 + 2) % n, r = Math.sqrt((k + 0.5) / n); return { t: (i + 0.5) / n, x: r * Math.cos(k * g), y: r * Math.sin(k * g) }; }); }
