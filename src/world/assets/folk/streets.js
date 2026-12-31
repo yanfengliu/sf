@@ -52,5 +52,7 @@ export class Streets { // expects this.walkers and this.stands
   // Someone on the move has stopped: they become a stander on the same two footprints until they set off again.
   rest(p, t) { const w = p.w, A = w.F[2], C = w.F[3], F = A.side ? [C, A] : [A, C], n = w.count, s = p.seed, r = rnd(s + 3, n); if (p.act) p.old = { act: p.act, ta: p.ta, tr: p.tr ?? t }; p.ta = t; p.tr = null; p.act = { b: p.b, seed: s + n, F, yaw: C.w, clip: p.brief || (p.carry !== 'text' && p.carry !== 'camera') ? 'look' : p.carry === 'camera' ? (r > .3 ? 'camera' : 'look') : w.want === 'end' || w.next === 'turn' ? (r > .6 ? 'photo' : 'look') : r > .45 ? 'photo' : r > .25 ? 'phone' : 'look', look: null, x: p.x, z: p.z }; p.act.t0 = /photo|camera/.test(p.act.clip) ? 1 : 0; }
   // Everybody back to where they start, then a short run-up in which they sort themselves out. The same moment always gives the same scene.
-  rewind(T) { const t0 = Math.max(0, T - this.lead); for (const p of this.walkers) this.enter(p); this.simT = t0; this.tick(t0); this.simT += TICK; }
+  rewind(T) { const t0 = Math.max(0, T - this.lead); for (const p of this.walkers) this.enter(p); this.simT = t0; this.tick(t0); this.simT += TICK; this.anew = true; }
+  // Whoever has to be startAt metres along the way at the moment of the jump itself (exact, for films) and not ten seconds before goes back there for the last step of the run-up.
+  sharpStart(T) { if (!this.anew || this.simT + TICK <= T) return; this.anew = false; for (const p of this.walkers) if (p.prompt) this.enter(p); }
 }
