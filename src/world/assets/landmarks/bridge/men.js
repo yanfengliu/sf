@@ -8,16 +8,15 @@ import { BANDS, CAGE, GG, HAND, HANGERS, NODES, RC, TL, bandOf, cable, slope } f
 import { Rods } from './rods.js';
 import { CRADLES, handRope } from './work.js';
 
-// Who works on the Golden Gate Bridge: two ironworkers who walk on a main cable beside the south tower, a hand on each of its ropes and a safety line hooked to each, a painter with a roller on each of the platforms that hang from the tower, and somebody at the lamp on top of the near leg. They are people of the city's crowd (../../folk) with what dress.js makes over their clothes.
+// Who works on the Golden Gate Bridge: two ironworkers who walk on a main cable beside the south tower, a hand on each of its ropes and a safety line hooked to each, a painter with a roller on each of the platforms that hang from the tower, one hand on the rail behind them, and somebody at the lamp on top of the near leg. They are people of the city's crowd (../../folk) with what dress.js makes over their clothes.
 //   by rule        on working days from seven to three, for whoever looks closely (index.js); which cable it is changes from day to day, where they are on it follows from the clock
 //   in a film      crew(sf, o, clock): who is where at which second, whatever the hour. They go and paint at the pace of whoever watches, also while the city's clock races
 const WALK = [[-1, 1], [1, 1], [-1, -1], [1, -1]], [FROM, TO] = [8.2, 69], GAP = 5.2, PACE = 0.5, AHEAD = PACE / 1.15, STEP = 1 / 30, COLS = 6; // WALK: the four cables beside the tower: 1 to the main span, 1 east; between how many metres from its middle they walk, and how many from one to the other; metres a second along the cable, and on the map; seconds between two looks at where their feet go; colours of what one of them wears
-const WHO = ['Delivery_Male_01', 'Female_Adult_13'];
-// Who stands. s, t, y: where, in the frame of the tower; all of them look north, along s. hand(time): where their right hand is, metres ahead of them, to their right and over their floor. roll: they paint the wall there with a roller. line: what their safety line hangs from, [s, t, metres over their floor].
-const smooth = x => x * x * (3 - 2 * x), wave = (t, T, by = 0) => { const x = (t / T + by) % 1; return x < 0.5 ? smooth(x * 2) : 1 - smooth(x * 2 - 1); }, painter = (c, by) => time => [c.wall - 0.36 - c.s, 0.12 + 0.34 * (wave(time, 13, by) - 0.5), 1.12 + 0.5 * wave(time, 2.3 + 0.2 * by, by)];
+const WHO = ['Delivery_Male_01', 'Female_Adult_01'];
+// Who stands. s, t, y: where, in the frame of the tower; all of them look north, along s. on: a painter, for the crowd's pose of that name (../../folk/act/painter.js): how high the middle of the strokes is, how far the wall, and the rail behind them their left hand rests on; they stand so that the roller goes over the edge of a folded rib. hand(time): where the right hand of somebody else is, metres ahead of them, to their right and over their floor. line: what their safety line hangs from, [s, t, metres over their floor].
+const smooth = x => x * x * (3 - 2 * x), wave = (t, T, by = 0) => { const x = (t / T + by) % 1; return x < 0.5 ? smooth(x * 2) : 1 - smooth(x * 2 - 1); }, REACH = 0.53, painter = (c, along, o) => ({ s: c.wall - REACH, t: c.t[0] + along, y: c.floor, on: { wall: 1.5, reach: REACH, rail: [1.07, c.wall - REACH - c.s + c.wide / 2, 0.021], thing: 'roller' }, roll: c.wall - 0.0245, line: [c.s - c.wide / 2 - 0.1, c.t[0] + 1.2, 2.1], ...o });
 const POSTS = [
-  { who: 'Male_Adult_14', s: CRADLES[0].s, t: CRADLES[0].t[0] + 1.95, y: CRADLES[0].floor, hand: painter(CRADLES[0], 0.3), roll: CRADLES[0].wall - 0.032, seed: 77, line: [CRADLES[0].s - 0.48, CRADLES[0].t[0] + 1.2, 2.1] },
-  { who: 'Wood_Male_01', s: CRADLES[1].s, t: CRADLES[1].t[0] + 0.62, y: CRADLES[1].floor, hand: painter(CRADLES[1], 0.8), roll: CRADLES[1].wall - 0.032, seed: 78, line: [CRADLES[1].s - 0.45, CRADLES[1].t[0] + 1.2, 2.1] },
+  painter(CRADLES[0], 1.69, { who: 'Male_Adult_14', seed: 77 }), painter(CRADLES[1], 0.62, { who: 'Wood_Male_01', seed: 78 }),
   { who: 'Male_Adult_12', s: -0.53, t: TL - 0.06, y: CAGE[2], hand: time => [0.34, 0.1 + 0.05 * (wave(time, 1.3) - 0.5), 1.3 + 0.12 * wave(time, 3.1)], seed: 79, line: [-CAGE[0], TL - 0.3, 1.05] },
 ];
 const CREW = [...WHO, ...POSTS.map(q => q.who)], MAX = CREW.length, N = BONES.length;
@@ -66,11 +65,19 @@ export class Crew {
   rule() { const { sf } = this, h = sf.time, d = Math.floor(sf.day ?? 179); if (!(h >= 7 && h < 15) || dateOf(d).off) return null; return { key: `day ${d}`, walk: WALK[d % 4], at: (h - 7) * 3600 * AHEAD, posts: true }; }
   quit() { for (const p of this.men) this.crowd?.remove(p); this.men = []; this.key = null; this.g.setDrawRange(0, 0); this.main_.visible = this.cast.visible = false; this.ropes.show = 0; this.ropes.update(this.e.camera.position, 1); }
   make(o) {
-    this.dress(); this.key = o.key; this.on = o; const C = this.crowd, [side, east] = o.walk, sag = (x, z) => { const s = (x - GG.x) * GG.ux + (z - GG.z) * GG.uz; return RC * Math.hypot(1, (cable(s + 0.01) - cable(s)) / 0.01) + HAND.up - handRope(s); };
+    this.dress(); this.key = o.key; this.on = o; const C = this.crowd, [side, east] = o.walk;
     // By rule each has a stretch of their own, one ahead of the other: at its end both turn round, and whoever went ahead goes behind, so they never meet. A pause is needed there, nobody turns without one (../../folk/walk.js). In a film they walk the same stretch and never see its end.
-    const film = o.beat !== undefined, gap = o.gap ?? GAP, all = { ground: null, lane: 0 }, how = this.holds ? { half: 0.01, pause: 0.8, carry: 'ropes', on: { ropes: [HAND.up, HAND.side], r: HAND.r, speed: PACE, step: 0.41, sag } } : { half: 0.03, pause: 0.5, speedScale: PACE };
-    this.men = WHO.map((variant, i) => { const p = C.addWalker({ ...all, ...how, variant, path: film ? way(side, east, FROM, TO, this.holds) : way(side, east, FROM + (1 - i) * GAP, TO - i * GAP, this.holds), seed: 41 + i * 6, startAt: film ? Math.max(0, o.at - i * gap) : o.at, exact: true }), w = p.w, { move, view, start } = w; if (!this.holds) w.st.speed = PACE; p.go = dt => move.call(w, dt, null); w.start = (...a) => { start.apply(w, a); p.trod = 0; if (this.on?.beat !== undefined) this.go([p]); }; w.move = (dt, crowd) => { if (this.on?.beat === undefined) move.call(w, dt, crowd); }; w.view = a => view.call(w, this.on?.beat === undefined ? a : p.rest); return p; });
-    if (o.posts) for (const q of POSTS) { const p = C.addStanding({ variant: q.who, clip: 'idle', x: GG.X(q.s, q.t), y: q.y, z: GG.Z(q.s, q.t), heading: Math.atan2(-GG.ux, -GG.uz), ground: null, seed: q.seed, hand: 1 }); p.post = q; p.pole = [0, 0, 0]; p.look = [0, 0, 0]; this.men.push(p); const { reel } = p, { at } = reel, c = p.phase + p.seed * 3.7; reel.at = (t, ...r) => { const f = this.on; return at.call(reel, f?.beat === undefined ? t : f.beat + c + (t - c - C.time) * f.slow, ...r); }; }
+    const film = o.beat !== undefined, gap = o.gap ?? GAP, all = { ground: null, lane: 0 }, how = this.holds ? { half: 0.01, pause: 0.8, carry: 'ropes' } : { half: 0.03, pause: 0.5, speedScale: PACE };
+    this.men = WHO.map((variant, i) => {
+      // How much lower the ropes hang than HAND.up over the path. The path steps up onto every band, the ropes do not.
+      let way0 = null; const at = {}, sag = (x, z) => { const s = (x - GG.x) * GG.ux + (z - GG.z) * GG.uz; way0 ??= p.w.routes[0]; return way0.at(Math.abs(s) - (film ? FROM : FROM + (1 - i) * GAP), at).y + HAND.up - cable(s) - handRope(s); };
+      const p = C.addWalker({ ...all, ...how, on: this.holds ? { ropes: [HAND.up, HAND.side], r: HAND.r, speed: PACE, step: 0.41, sag } : null, variant, path: film ? way(side, east, FROM, TO, this.holds) : way(side, east, FROM + (1 - i) * GAP, TO - i * GAP, this.holds), seed: 41 + i * 6, startAt: film ? Math.max(0, o.at - i * gap) : o.at, exact: true }), w = p.w, { move, view, start } = w; if (!this.holds) w.st.speed = PACE; p.go = dt => move.call(w, dt, null); w.start = (...a) => { start.apply(w, a); p.trod = 0; if (this.on?.beat !== undefined) this.go([p]); }; w.move = (...a) => { if (this.on?.beat === undefined) move.apply(w, a); }; w.view = a => view.call(w, this.on?.beat === undefined ? a : p.rest); return p; });
+    // In a film they paint and look at its own pace: whatever second of the city's clock the crowd asks for, it gets the one that is being filmed.
+    const now = t => this.on?.beat ?? t; if (o.posts) for (const q of POSTS) {
+      const p = C.addStanding({ variant: q.who, clip: q.on ? 'paint' : 'idle', on: q.on, x: GG.X(q.s, q.t), y: q.y, z: GG.Z(q.s, q.t), heading: Math.atan2(-GG.ux, -GG.uz), ground: null, seed: q.seed, hand: q.on ? undefined : 1 }); p.post = q; this.men.push(p);
+      if (q.on) { let body = null; Object.defineProperty(p, 'body', { get: () => body, set: b => { body = b; if (b) { const { pose } = b; b.pose = (t, ...r) => pose.call(b, b.trying ? t : now(t), ...r); } } }); if (film && C.acts) { const { position: c, projectionMatrix: { elements: k } } = this.e.camera; p.far = Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) * 2.1445 / k[5]; C.acts.ready(p); p.done = p.clip; p.was = null; } } // nobody in a film waits for the plan of what they do, and the crowd knows from the first picture on from how far away it is seen: how finely it works out an arm depends on that
+      else { p.pole = [0, 0, 0]; p.look = [0, 0, 0]; const { reel } = p, { at } = reel, c = p.phase + p.seed * 3.7; reel.at = (t, ...r) => at.call(reel, now(t - c) + c, ...r); }
+    }
     this.g.setDrawRange(0, this.men.length * this.D.each); this.jump = true; if (o.beat !== undefined) this.go(); else this.reach(C.time);
   }
   // In a film every step follows from its own seconds: whoever begins in the middle of it finds them with the same foot in front.
@@ -79,8 +86,8 @@ export class Crew {
     const { beat, from, at, gap } = this.on, n = Math.floor((beat - from) / STEP + 1e-6) + 1;
     for (const p of men) { if (p.post) { p.k = null; continue; } p.startAt = at - (p.seed > 41 ? gap : 0); if (!(p.trod <= n)) this.crowd.enter(p); while (p.trod < n) { p.go(STEP); p.trod++; } p.rest = Math.max(1e-6, beat - from - (n - 1) * STEP); p.end = null; }
   }
-  // Where the hands of those who stand are at this second, and that they look there. The pole is half a metre over or under the hand that holds it.
-  reach(beat) { for (const p of this.men) if (p.post) { const { post: q, pole, look } = p, [a, r, h] = q.hand(beat), s = q.s + a, t = q.t + r, y = q.y + h; pole[0] = GG.X(s, t); pole[1] = y + (h > 1.45 ? 0.5 : -0.5); pole[2] = GG.Z(s, t); look[0] = GG.X(q.roll ?? s, t); look[1] = y + (q.roll ? 0.25 : 0); look[2] = GG.Z(q.roll ?? s, t); } }
+  // Where the hand of whoever is at the lamp is at this second, and that they look there. The pole is half a metre under the hand that holds it.
+  reach(beat) { for (const p of this.men) if (p.post?.hand) { const { post: q, pole, look } = p, [a, r, h] = q.hand(beat), s = q.s + a, t = q.t + r, y = q.y + h; pole[0] = look[0] = GG.X(s, t); pole[1] = y - 0.5; look[1] = y; pole[2] = look[2] = GG.Z(s, t); } }
   // Before the shadows of a picture are drawn: everybody's bones are where the crowd has just put them.
   flush(near) {
     const C = this.crowd, o = C?.A && near ? this.film ?? this.rule() : null; if (!o) { if (this.men.length) this.quit(); return; } if (this.key !== o.key) { if (this.men.length) this.quit(); this.make(o); return; } // they are drawn from the next picture on, once the crowd has moved them
@@ -89,9 +96,10 @@ export class Crew {
     this.men.forEach((p, i) => { const { M, o: q } = C.draw.pose(p); BONES.forEach((n, j) => { const k = q + B[n] * 12, r = slot(i, j) * 3; for (let c = 0; c < 3; c++) { const l = k + c * 4; put(r + c, M[l], M[l + 1], M[l + 2], M[l + 3]); } }); if (p.post?.roll) this.roller(p, M, q + B.handR * 12, slot(i, N) * 3, put); });
     this.main_.visible = this.cast.visible = true; this.jump = false; this.lines();
   }
-  // Where a painter's roller and its handle are: the handle starts in the hand, the roller lies on the wall 30 cm higher.
+  // Where a painter's roller and its handle are. As long as the crowd knows what they hold it draws that itself (../../folk/act/kit.js), and mine are gone. From farther away it only moves the people: then the handle starts in the hand and the roller lies on the wall a little higher.
   roller(p, M, m, r, put) {
-    const bind = p.v.it.bind, b = B.handR * 3, h = [0, 1, 2].map(k => { const l = m + k * 4; return M[l] * (bind[b] - 0.075) + M[l + 1] * bind[b + 1] + M[l + 2] * (bind[b + 2] + 0.02) + M[l + 3]; }), t = (h[0] - GG.x) * -GG.uz + (h[2] - GG.z) * GG.ux, y = h[1] + 0.3, s = p.post.roll, O = [GG.X(s, t), y, GG.Z(s, t)], T = [-GG.uz, 0, GG.ux], S = [GG.ux, 0, GG.uz], E = O.map((v, k) => v - S[k] * 0.05), Y = E.map((v, k) => v - h[k]), l = Math.hypot(...Y), Z = [T[1] * Y[2] - T[2] * Y[1], T[2] * Y[0] - T[0] * Y[2], T[0] * Y[1] - T[1] * Y[0]].map(v => v / l);
+    if (p.items || !M[m] && !M[m + 1] && !M[m + 2]) { for (let c = 0; c < 6; c++) put(r + c, 0, 0, 0, 0); return; }
+    const bind = p.v.it.bind, b = B.handR * 3, h = [0, 1, 2].map(k => { const l = m + k * 4; return M[l] * (bind[b] - 0.075) + M[l + 1] * bind[b + 1] + M[l + 2] * (bind[b + 2] + 0.02) + M[l + 3]; }), t = (h[0] - GG.x) * -GG.uz + (h[2] - GG.z) * GG.ux, s = p.post.roll, O = [GG.X(s, t), h[1] + 0.16, GG.Z(s, t)], T = [-GG.uz, 0, GG.ux], S = [GG.ux, 0, GG.uz], E = O.map((v, k) => v - S[k] * 0.05), Y = E.map((v, k) => v - h[k]), l = Math.hypot(...Y), Z = [T[1] * Y[2] - T[2] * Y[1], T[2] * Y[0] - T[0] * Y[2], T[0] * Y[1] - T[1] * Y[0]].map(v => v / l);
     for (let c = 0; c < 3; c++) { put(r + c, T[c], Y[c], Z[c], E[c]); put(r + 3 + c, T[c], c === 1 ? 1 : 0, S[c], O[c]); }
   }
   // The safety lines, from the belt to the hand ropes, hooked in a little behind, or from the back to the rope that hangs beside a platform.
@@ -99,6 +107,7 @@ export class Crew {
     const { geos: [g], box } = this.ropes, { iA: a, iB: b, iC: c } = g.attributes, A = a.array, Z = b.array, K = c.array, now = this.u.uNow.value, [, east] = this.on.walk, { rings, back } = this.D, spot = (i, j, [x, y, z]) => [0, 1, 2].map(k => { const v = now[slot(i, j) * 3 + k]; return v.x * x + v.y * y + v.z * z + v.w; }), at = (s, t, y) => [GG.X(s, t), y, GG.Z(s, t)];
     let n = 0; const seg = (p, q, r = 0.0075) => { A.set(p, n * 4); A[n * 4 + 3] = r; Z.set(q, n * 4); K.set(ROPE, n * 4); n++; }, sag = (p, q, d) => { let was = p; for (let i = 1; i <= 6; i++) { const u = i / 6, to = p.map((v, k) => v + (q[k] - v) * u); to[1] -= 4 * d * u * (1 - u); seg(was, to); was = to; } };
     this.men.forEach((p, i) => {
+      const { x, y, z } = now[slot(i, 1) * 3]; if (!x && !y && !z) return; // not posed yet
       if (p.post) { const [s, t, y] = p.post.line; sag(spot(i, 1, back[i]), at(s, t, p.post.y + y), 0.06); return; }
       const q = spot(i, 3, [0, 0.9, 0]), s = (q[0] - GG.x) * GG.ux + (q[2] - GG.z) * GG.uz, off = Math.sign(s) * -0.5; for (const f of [1, -1]) { const h = s + off * (f > 0 ? 1 : 1.5), hook = at(h, east * TL + f * HAND.side, cable(h) + handRope(h)), L = spot(i, 3, rings[i][0]), R = spot(i, 3, rings[i][1]), d = v => Math.hypot(v[0] - hook[0], v[2] - hook[2]), from = (d(L) < d(R)) === (f > 0) ? L : R; sag(from, hook, 0.2); }
     });
@@ -107,11 +116,11 @@ export class Crew {
   main(p, k) { this.ropes.show = this.main_.visible ? 1 : 0; this.ropes.update(p, k); }
 }
 
-// For a film (src/app/film/cast.js). o: { from, to: between which of its seconds they are there; t: a second, down: how many metres from the tower's middle the first of the two is then; walk: which cable, [1 to the main span or -1, 1 east or -1 west], gap: metres to the second }. clock: { world(t), when(w) } turns seconds of the film into those of the city and back
+// For a film (src/app/film/cast.js). o: { from, to: between which of its seconds they are there; t: a second, down: how many metres from the tower's middle the first of the two is then; walk: which cable, [1 to the main span or -1, 1 east or -1 west], gap: metres to the second }. clock: when(w) turns seconds of the city into those of the film
 // Where they are and what a painter's hand does follows from the second of the film: while the city's clock runs fourteen times as fast, they go on as people do.
-export async function crew(sf, o, { world, when }) {
+export async function crew(sf, o, { when }) {
   const b = (await import('./index.js')).open(sf); await b.ready(); const c = await b.crew(); if (!c) return { it: null, frame: () => null, set() {}, leave() {} }; // the film goes on without them
   const { from = 0, to = 1e9, t = from, down = 20, walk = [-1, 1], gap = GAP } = o, at = Math.max(gap, down - FROM - AHEAD * (t - from));
   return { it: c, frame: () => null, leave() { c.film = null; c.flush(false); }, set(w) {
-    const s = when(w); if (s < from || s > to) { c.film = null; return; } c.film = { key: 'film', walk, gap, at, from, beat: s, slow: 0.02 / Math.max(1e-3, world(s + 0.01) - world(s - 0.01)), posts: true }; if (c.key === 'film') { c.on = c.film; c.go(); } } };
+    const s = when(w); if (s < from || s > to) { c.film = null; return; } c.film = { key: 'film', walk, gap, at, from, beat: s, posts: true }; if (c.key === 'film') { c.on = c.film; c.go(); } } };
 }

@@ -59,6 +59,12 @@ export const HANGERS = [...Array.from({ length: SIDES }, (_, i) => -FIRST - SIDE
 export const NODES = [END, ...HANGERS.slice(0, SIDES), 0, ...HANGERS.slice(SIDES, SIDES + BAYS + 1), LG, ...HANGERS.slice(SIDES + BAYS + 1), LG - END].map(s => [s, curve(s)]);
 // Height of the cable's middle at s. It is straight from hanger to hanger.
 export const cable = s => { let i = 1; while (i < NODES.length - 1 && NODES[i][0] < s) i++; const [a, p] = NODES[i - 1], [b, q] = NODES[i]; return p + (q - p) * (s - a) / (b - a); };
+// The truss under the deck has a panel point below every hanger and one half way. SPANS: [from, to, panels, does a tower stand before it, behind it?]. A lamp post stands at every sixth panel point, from the third on.
+const G0 = FIRST - BAY / 2, Q0 = G0 + 43 * 7.62;
+export const SPANS = [[-448, -346, 14, [0, 0]], [-Q0, -G0, 43, [0, 1]], [G0, LG - G0, 166, [1, 1]], [LG + G0, LG + Q0, 43, [1, 0]], [LG + 349, LG + 439, 12, [0, 0]]], BESIDE = 2.36; // BESIDE: beside a tower the sidewalk is open to the walkway round its leg
+export const LAMP = { t: 13.31, high: 7.34, out: 1.45, lens: 6.52 }; // lamp posts: how far from the middle of the road, their height above it, how far the lamp reaches out over the sidewalk, and the lower edge of its glass
+// WALKWAY: the way round the outside of a leg, on the level of the sidewalk: half its length and how far out its railing stands.
+export const WALKWAY = { s: 10.955, t: 21.315, floor: 74.75 };
 // The four ropes of a hanger: half their distance along the bridge and across it, and how far below the cable's middle the clamp sits that brings them together.
 export const ROPE = { s: 0.15, t: 0.225, r: 0.0341, clamp: 1.95, side: 0.53 };
 // The two ropes the men hold on to when they walk on a cable: how high over its top, and how far to each side.
