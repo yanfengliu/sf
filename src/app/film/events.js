@@ -52,7 +52,7 @@ export class Stage {
   }
   // Somebody of ours: stands there and does something (`does`: idle, talk, photo, wave ..., as in assets/folk/reel.js), or walks along `walk`, [[x, z], ...], from second t on.
   enter({ t, person: p }) {
-    const C = this.sf.dress.people, y = (x, z) => this.ground(x, z), who = p.who ?? undefined; if (p.walk) { const path = p.walk.map(([x, z]) => [x, y(x, z), z]), q = { t, make: () => C.addWalker({ variant: who, path, speedScale: p.pace ?? 1, pause: 1e6, gait: p.gait, carry: p.carry, seed: p.seed, startAt: p.from ?? 0 }) }; this.people.push(q); if (!(t > 0)) q.it = q.make(); return; }
+    const C = this.sf.dress.people, y = (x, z) => this.ground(x, z), who = p.who ?? undefined; if (p.walk) { const path = p.walk.map(([x, z]) => [x, y(x, z), z]), q = { t, make: () => C.addWalker({ variant: who, path, speedScale: p.pace ?? 1, pause: 1e6, gait: p.gait, carry: p.carry, seed: p.seed, startAt: p.from ?? 0, exact: true }) }; this.people.push(q); if (!(t > 0)) q.it = q.make(); return; }
     const [x, z] = p.at; this.people.push({ t, it: C.addStanding({ variant: who, clip: p.does ?? 'idle', x, y: y(x, z), z, heading: (p.faces ?? 0) * -PI / 180, seed: p.seed, look: p.look }) });
   }
   // s: seconds into the shot, dt: seconds of film since the last time

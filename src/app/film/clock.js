@@ -23,8 +23,11 @@ export async function furnished(sf, { most = 20000, here = () => true } = {}) {
 
 // Loads for the camera's place without letting time pass. False when something did not come in time.
 // Doors, rooms and lamps move on by one picture in all of it, however often it has to look.
+// So do the lamps of dusk that a film has asked for on its way into the night (e.baking), once for each.
+const baked = new WeakMap();
 export async function gather(sf, most = 6000) {
-  const t0 = performance.now(); let last = -1; for (;;) { sf.stream(); sf.engine.dt = 1e-9; const n = all(sf); if (!missing(sf) && n === last) return true; last = n; if (performance.now() - t0 > (rooms(sf) ? max(most, 45000) : most)) return false; await nap(missing(sf) ? 3 : 0); }
+  const B = sf.engine.baking; if (B && B.length !== (baked.get(B) ?? 0)) { const n = B.length; await soon(sf, Promise.all(B), 20000); baked.set(B, n); }
+  const t0 = performance.now(); let last = -1; for (;;) { trickle(sf.engine).flush(); /* nobody draws meanwhile, see until() */ sf.stream(); sf.engine.dt = 1e-9; const n = all(sf); if (!missing(sf) && n === last) return true; last = n; if (performance.now() - t0 > (rooms(sf) ? max(most, 45000) : most)) return false; await nap(missing(sf) ? 3 : 0); }
 }
 // Arrives somewhere: everything around is there, wholly, the light has settled and nothing is left of the last picture.
 // The rooms behind the panes come as they do in the page, nearest first: all of them, down to the last flat across the bay, would take minutes.

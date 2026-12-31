@@ -114,10 +114,10 @@ at(33.42, add(W0, mul(U, 2.15)), add(EATER, [-.12, -.03, 0]), { lens: 28, speed:
 aim(33.6, add(W0, mul(U, 2.65)), 183, -3, 1.4, { lens: 27 });
 aim(33.8, add(W0, mul(U, 3.55)), 203, -3, 3, { lens: 24, f: 8 });
 aim(34.0, add(W0, mul(U, 4.9)), 228, -2, 4.5);
-at(34.2, add(W0, mul(U, 6.3)), add(W0, mul(U, 12.5)), { speed: .08, shutter: 180, f: 8 });
+at(34.2, add(W0, mul(U, 6.3)), add(add(W0, mul(U, 12.5)), [0, -.95, 0]), { speed: .08, shutter: 180, f: 8 });
 // down to the cat on the back of the blue chair, chin on its paw (CAT: between its eyes), until 40 cm before its face, over it and out by the window
 const CAT = [-290.611, 46.775, -64.704], low = (u, y) => { const p = add(W0, mul(U, u)); return [p[0], y, p[2]]; };
-at(34.55, low(8.1, 47.2), add(CAT, [-.6, .25, .42]), { speed: .08, lens: 25 });
+at(34.55, low(8.1, 47.2), add(CAT, [-.6, -.37, .42]), { speed: .08, lens: 25 });
 at(34.9, low(9.5, 47.0), add(CAT, [-.01, .015, -.045]), { speed: .1, lens: 29, f: 4 });
 at(35.22, [-290.02, 46.90, -64.865], CAT, { speed: .28, lens: 37 });
 at(35.5, [-290.215, 46.87, -64.80], add(CAT, [-.01, -.003, 0]), { speed: .32, lens: 37, f: 5.6 }); // it slides out of the picture below while we go over it
@@ -196,7 +196,7 @@ round(58.7, E1, .74, SEEN, 4, { fill: .45, speed: .25 }, add(E1, [0, -.03, 0]));
 // the last second the lens is tied to the eye itself
 [[59.1, .31, .16, 9], [59.5, .125, .042, 18], [60, .058, .0115, 36]].forEach(([t, d, fill, f]) => key(t, { at: [0, 0, -d], look: [0, 0, 0], on: 'home.eye-left', fill, f, ...(t === 59.5 ? { speed: .25 } : {}), ...(t === 60 ? { hour: 21.26 } : {}) }));
 for (const [t, hold, lift] of [[0, 0, 0], [16.9, 0, 0], [17.8, .5, .25], [20.0, .5, .25], [20.6, .1, .1], [22.9, .1, .1], [23.3, .45, .3], [25.4, .45, .3], [26.0, .1, .1], [29.95, .1, .1], [30.7, .5, .15], [33.7, .5, .15], [34.1, .4, .05], [36.1, .4, .05], [37.0, .15, .1], [47.8, .1, .1], [48.9, .45, .15], [51.6, .45, .15], [53.4, .2, .2], [56.9, .2, .2], [57.5, .25, .35], [59.5, .25, .35], [59.9, 0, 0]]) key(t, { hold, lift }); // the street behind the windows of a room, lit rooms behind windows at dusk
-for (const [t, ev] of [[0, 0], [6.9, 0], [7.7, -.2], [10.6, -.2], [11.5, -.3], [13.7, -.3], [14.8, -.5], [17, -.5], [17.8, 0], [19.9, 0], [20.7, -.15], [23.5, -.15], [24.3, 0], [27.4, 0], [28.2, -.6], [29.5, -.7], [29.95, 0], [33.9, 0], [34.4, .2], [36.0, .2], [36.5, -.35], [36.7, -.5], [37.3, -.5], [37.8, -.2], [38.8, -.2], [39.4, 0], [43.1, 0], [43.7, -.8], [45.4, -.8], [46.3, 0]]) key(t, { ev }); // sunlit fronts, a pale flower and white roofs at noon fill the picture: darker, or they turn to milk and show nothing. Later the sun stands in the picture: darker, or its sky burns out to plain yellow
+for (const [t, ev] of [[0, 0], [6.9, 0], [7.7, -.2], [10.6, -.2], [11.5, -.3], [13.7, -.3], [14.8, -.5], [17, -.5], [17.8, 0], [19.9, 0], [20.7, -.15], [23.5, -.15], [24.3, 0], [27.4, 0], [28.2, -.6], [29.5, -.7], [29.95, 0], [33.9, 0], [34.4, .2], [35.4, .2], [35.95, .55], [36.1, .55], [36.5, -.35], [36.7, -.5], [37.3, -.5], [37.8, -.2], [38.8, -.2], [39.4, 0], [43.1, 0], [43.7, -.8], [45.4, -.8], [46.3, 0]]) key(t, { ev }); // sunlit fronts, a pale flower and white roofs at noon fill the picture: darker, or they turn to milk and show nothing. Later the sun stands in the picture: darker, or its sky burns out to plain yellow
 for (const [t, crisp] of [[29.25, 0], [29.476, 1], [30.51, 1], [30.7, 0]]) key(t, { crisp }); // between the sheets on the line: the shade of single leaves and pegs
 key(6.5, { lean: 0 }); key(7.3, { lean: 1 }); key(20.3, { lean: 0 });  key(26.65, { lean: 0 }); key(27.75, { lean: .8 }); key(29.25, { lean: .8 }); key(29.95, { lean: .35 }); key(30.4, { lean: 0 }); key(51.25, { lean: 0 }); key(52.3, { lean: .8 }); key(56.8, { lean: 0 });
 P.sort((a, b) => a.t - b.t);
@@ -261,6 +261,7 @@ const cast = {
   cab: { kind: 'powell', mirror: 24.6, path: 'hyde', t: clock(25), from: 27.44, through: 'west', number: 23, seed: 3, crew: { who: { boardL2: 'Female_Adult_04', boardL7: 'Male_Adult_05' } } }, // the two on the running board where the lens goes in
   flower, bee, ...birds,
   ironworkers: { kind: 'ironworkers', from: 38, to: 45.8, t: 42.6, down: 22.5 }, // two of them walk down the near cable, free against the evening sky between two hangers; the painters below and whoever sees to the lamp come with them
+  terrace: { kind: 'person', who: 'Business_Male_07', does: 'coffee', at: [-265.842, 55.22, -84.92], faces: 178.9, drop: .51, on: { table: .74, reach: .5, back: .17 }, from: 27, to: 30, turns: [[28.42, 29.3, 'chase']], seed: 92 }, // has coffee under the umbrella on the roof and looks after the bird (terraceOf(records()[796]).places[0] in src/world/assets/roofs/places.js)
   stairs: { kind: 'person', who: 'Sports_Male_04', at: [-278.67, 49.74, -79.83], faces: 80.6, does: 'drink', gaze: 'chase', from: clock(28.2), to: clock(30.8), seed: 91 }, // on the back stairs beside the washing (world/assets/yards), with his coffee: looks after the parrot
   flat: { kind: 'home', house: 77, from: clock(30.4), to: clock(36.9), open: [{ no: 18, t: clock(30.5) }, { no: 0, t: clock(36.5) }], pour: clock(31.95), bricks: +clock(34.37).toFixed(3), homes: [{ people: [ // at least 39 cm lie between the lens and the nearest hand
     { age: 67, sex: 2, look: 'Female_Adult_14', does: 'brew', near: [-281.88, 47, -69.5], turns: [[clock(32.72), clock(33.3), 'guest']], laughs: [32.8, 33.4] },          // a parrot comes in by the window right before her
@@ -268,7 +269,7 @@ const cast = {
     { age: 71, sex: 1, look: 'Male_Adult_03', does: 'read', at: 'tvsofa', near: [-292.56, 47, -65.28], clip: 'paper', turns: [[clock(34.32), clock(35.05), 'guest']] },
     { age: 7, sex: 1, look: 'Male_Child_02', tall: 150, does: 'toys', at: [-289.783, 45.95, -64.352], faces: [-289.41, 45.95, -64.685], clip: 'bricks', on: { reach: .5, aside: -.06, falls: 1042.5 /* the film puts in the exact second */ }, turns: [[33.5, 34.35, 'guest']], sees: [34.35, 34.9] }] }] }, // its tower has just been knocked over: for the three quarters of a second we need to cross the room, the bricks hang in the air
   // asleep along the back of the blue chair, chin on its paw. First the ear on our side turns, then the eye opens while the lens comes from 1.3 to 0.6 m: the third lid slides back, the look jumps up into the lens and follows it, the pupil narrows; once we are over it, it goes on sleeping
-  cat: { kind: 'cat', hair: 'short', coat: 'orange', seed: 3, pose: 'drape', at: [-290.728, 46.713, -64.882], dir: .164, from: clock(33.3), to: clock(36.3), keys: [ // the parrot comes over it: both ears prick towards the wings, the left eye opens a slit and looks up, the right ear turns after the bird; then it dozes off again until the lens is there
+  cat: { kind: 'cat', hair: 'short', coat: 'orange', seed: 3, pose: 'drape', at: [-290.728, 46.713, -64.882], dir: .164, from: clock(33.3), to: clock(36.3), behind: { at: [-281.57, 47.42, -70.74], along: [.163, .987], wide: 1.65, high: 1.45 }, /* the two windows of the kitchen, through two open doors: they stand as a point of light in its open eye */ keys: [ // the parrot comes over it: both ears prick towards the wings, the left eye opens a slit and looks up, the right ear turns after the bird; then it dozes off again until the lens is there
     { t: clock(34.04), open: [.06, .04], ear: [[-4, 0, 0], [24, 6, 4]], tail: [0, 0], head: [0, 0, 0], third: [.8, .5], pupil: 3.2, gaze: [0, 3] },
     { t: clock(34.46), ear: [[-4, 0, 0], [24, 6, 4]], open: [.06, .04], third: [.8, .5], gaze: [0, 3] },
     { t: clock(34.58), ear: [[-14, 0, 0], [-4, 0, 0]] },
