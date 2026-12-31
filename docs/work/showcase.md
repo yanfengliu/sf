@@ -22,8 +22,8 @@ From east to west along one line, 1.5 km long, then one great zoom, then backwar
 | 3 | The crooked block of Lombard: a flower, and a car in the bend beside it | 93.7, 62.6, -78.6 and 96.9, 60.3, -77.1 | 7:24 |
 | 4 | Cable car on the crest of Hyde Street | -5.7, 85.9, -55.5 | 7:32 |
 | 5 | A flat west of Hyde: kitchen, hall, living room (house 77) | -281.4, 47.2, -70.5 to -293.1, 47.3, -62.9 | about 8:40 by the sun, 8:16 by what people do |
-| 6 | Straight up from Lombard, and the long lens to the Golden Gate | -300, 48 to 196, -60 | 7:50 to 20:45 |
-| 7 | Grant Avenue in Chinatown: three storeys of windows of one brick house, then the street | 1176, 40 to 28, 851 | 20:51 |
+| 6 | Straight up from Lombard, and the long lens to the Golden Gate | -300, 48 to 196, -60 | 7:50 to 21:06 |
+| 7 | Grant Avenue in Chinatown: three storeys of windows of one brick house, then the street | 1176, 40 to 28, 851 | 21:08 |
 | 8 | Up from Chinatown past the windows of the Transamerica Pyramid, down between the towers of Clay Street to the park where the parrots sleep, with the Ferry Building and the Bay Bridge behind the trees | 1181, 32, 792 over 1484, 135, 718 to 2005, 22, 611 | 21:00 to 21:12 |
 
 ## Second by second
@@ -66,19 +66,19 @@ On both stairs stand and climb about 120 visitors, taking pictures of each other
 - 33 to 35.9 s. Wings behind us: the parrot comes in at the window too, over the lens, which whips round after it over the wall, and there it hangs before the person at breakfast, who looks up. It flies ahead of us through the hall, dark for a moment, past French doors and somebody who reads, over the cat and out at the other window. The cat lies along the back of the blue chair, chin on its paw. An ear turns after the bird, then, while the lens comes down to 40 cm before its face, it opens one eye. Over it and to the window. The living room has no direct sun in the morning, so the beam with its dust belongs to the kitchen.
 - 35.9 to 36.6 s. Out at the front window, where the parrot flies already, turning towards the bridge.
 
-### 6. A day in four seconds, 36 to 45.8 s, 7:50 to 20:48
+### 6. A day in four seconds, 36 to 45.8 s, 7:50 to 21:06
 
 - Straight up, past the bird. At 150 m the sun lets go: noon at 39.3 s, late afternoon at 40.5 s, sunset at 43.5 s. The lens gets longer all the while, and the Golden Gate Bridge comes up over the roofs, larger and larger, though we fly away from it (from 22 to 1,600 mm).
 - 39.5 to 44.2 s. The top of the south tower fills the picture above the running fog. The day runs while the lens reaches for it: shadows sweep over the Marina, the light goes from the face of the tower round to its side and behind it, two people walk down the main cable. It runs slower the lower the sun stands, for the sun goes down exactly behind the tower, as it does on 22 April and 20 August: half a degree wide, three quarters as high as the picture at 1600 mm, with seven pelicans in a line in front of it. The sun has its own day here (`sun` 112), the people below keep theirs.
 - The evening's people and cars take over here (second hidden change, at 40.7 s).
 - 44.2 to 46.5 s. The sun is in the fog. The lens lets go and we fly backwards, 1.8 km across the whole city, the bridge and the glow still in the middle of the picture, while the lamps come on below. From 45 s the parrot and five of its own follow us, their faces to the lens, against the last light.
 
-### 7. Lanterns, 46.5 to 52.8 s, 20:58
+### 7. Lanterns, 46.5 to 52.8 s, 21:08
 
 - Backwards over a roof edge and down the front of an old brick house on Grant Avenue (house 11669). Three storeys, three evenings, each in a light of its own: the parrot flutters down from window to window beside us, the lens stops for half a second a metre before each pane, so that the room fills the picture, and drops past the bricks in between; speed 0.22 to 0.3. From top to bottom: a child at homework with a grown-up leaning over, somebody cooks behind them; four at cards with tea; the light of a television on somebody asleep, and an old person who folds laundry at the window.
 - Past a string of lanterns, along the street 3 m above the people, right round the corner into Clay Street.
 
-### 8. The roost, 52.8 to 60 s, 21:00 to 21:12
+### 8. The roost, 52.8 to 60 s, 21:10 to 21:16
 
 - 52.8 to 56.5 s. Up like a thrown ball, with the spire of the Transamerica Pyramid ahead; slowest at the top, 135 m up and 10 m from its lit offices, with the whole bay and the lights of the Bay Bridge behind them; down between the crossed steel of the Alcoa building and the towers of the Embarcadero Center. Sixteen parrots come over a roof of Grant Avenue into the picture and fly with us; the other ninety we overtake on the way.
 - 56.5 to 57.8 s. Between two poplars over the lawn: the lit tower of the Ferry Building, the chains of light on the bridge. The flock swings round the trees once and comes down. Ours comes in from the right, brakes and lands beside its own, a few steps before the lens, in slow motion (speed 0.25).

@@ -56,7 +56,7 @@ if (STILL) bar.remove(); else { const get = () => fetch('/stamp.txt', { cache: '
 
 // Compile the dissolves, lakes, surf and ground sheets after the first picture. The daytime Hyde view
 // also gets its freeways, yards, street-name plates and dogs then, before their first use.
-const NIGHT = /^(lamps|lamp-points|stars|beams|beam-lamps|shore-lights|ropes|columns)$/, later = n => /-turn|^grown|^pond|^reeds|^surf$|^jets$|^falls$|^fog bank|^washing|^steam|^yard/.test(n) || day && NIGHT.test(n) || FIRST && /^(freeway|fence|turf|things-plate|dogs|leash|moving stairs)/.test(n);
+const NIGHT = /^(lamps|lamp-points|far-traffic|stars|beams|beam-lamps|shore-lights|ropes|columns)$/, later = n => /-turn|^grown|^pond|^reeds|^surf$|^jets$|^falls$|^fog bank|^washing|^steam|^yard/.test(n) || day && NIGHT.test(n) || FIRST && /^(freeway|fence|turf|things-plate|dogs|leash|moving stairs)/.test(n);
 // The largest shaders open in a light version (engine/drafts.js) if this browser has not built the whole ones before. A still picture always has the whole ones; the tool that lists the shaders needs both.
 const built = l => { try { return localStorage.getItem('shaders') === l; } catch { return false; } }, note = l => { try { localStorage.setItem('shaders', l); } catch {} };
 async function start() {

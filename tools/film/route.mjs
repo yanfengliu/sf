@@ -258,10 +258,26 @@ const cast = {
     { age: 29, sex: 2, look: 'Female_Party_02', does: 'eat', at: 'chair', near: [-283.12, 47, -67.79], clip: 'eat', sees: [clock(33.18), clock(35)] },
     { age: 71, sex: 1, look: 'Male_Adult_03', does: 'read', at: 'tvsofa', near: [-292.56, 47, -65.28], clip: 'paper' }] }] },
   // asleep along the back of the blue chair, chin on its paw. First the ear on our side turns, then the eye opens while the lens comes from 1.3 to 0.6 m: the third lid slides back, the look jumps up into the lens and follows it, the pupil narrows; once we are over it, it goes on sleeping
-  cat: { kind: 'cat', hair: 'short', coat: 'orange', seed: 3, pose: 'drape', at: [-290.728, 46.713, -64.882], dir: .164, from: clock(33.3), to: clock(36.3), keys: [
-    { t: clock(34.03), open: [.06, .04], ear: [[-4, 0, 0], [24, 6, 4]], tail: [0, 0], head: [0, 0, 0], third: [.8, .5], pupil: 3.2, gaze: [0, 3] }, { t: clock(34.45), ear: [[-4, 0, 0], [24, 6, 4]] }, { t: clock(34.94), tail: [8, 18] }, { t: clock(34.98), open: [.06, .04], third: [.8, .5], gaze: [0, 3] },
-    { t: clock(35.03), ear: [[-13, 0, 0], [1, 0, 0]] }, { t: clock(35.14), open: [.3, .05], third: [.6, .5], gaze: [0, 7] }, { t: clock(35.28), pupil: 3.2 }, { t: clock(35.31), gaze: [-3, 25], head: [0, 0, 0] }, { t: clock(35.35), open: [.88, .08], third: [.14, .45] }, { t: clock(35.49), gaze: [-6, 28], pupil: 1.8 },
-    { t: clock(35.54), head: [0, -5, 0], open: [.86, .08], third: [.1, .45] }, { t: clock(35.58), gaze: [-16, 31] }, { t: clock(35.91), open: [.3, .05], third: [.4, .5] }].map(k => ({ ...k, t: +k.t.toFixed(3) })) },
+  cat: { kind: 'cat', hair: 'short', coat: 'orange', seed: 3, pose: 'drape', at: [-290.728, 46.713, -64.882], dir: .164, from: clock(33.3), to: clock(36.3), keys: [ // the parrot comes over it: both ears prick towards the wings, the left eye opens a slit and looks up, the right ear turns after the bird; then it dozes off again until the lens is there
+    { t: clock(34.04), open: [.06, .04], ear: [[-4, 0, 0], [24, 6, 4]], tail: [0, 0], head: [0, 0, 0], third: [.8, .5], pupil: 3.2, gaze: [0, 3] },
+    { t: clock(34.46), ear: [[-4, 0, 0], [24, 6, 4]], open: [.06, .04], third: [.8, .5], gaze: [0, 3] },
+    { t: clock(34.58), ear: [[-14, 0, 0], [-4, 0, 0]] },
+    { t: clock(34.61), open: [.36, .05], third: [.5, .5], gaze: [14, 30] },
+    { t: clock(34.66), ear: [[-14, 0, 0], [6, 0, 0]] },
+    { t: clock(34.73), gaze: [-8, 32] },
+    { t: clock(34.83), ear: [[-6, 0, 0], [52, 8, 0]], gaze: [-24, 12], open: [.3, .05], third: [.6, .5] },
+    { t: clock(34.94), tail: [8, 18] },
+    { t: clock(34.96), ear: [[-6, 0, 0], [52, 8, 0]] },
+    { t: clock(35), open: [.08, .04], third: [.8, .5], gaze: [0, 3] },
+    { t: clock(35.08), ear: [[-13, 0, 0], [1, 0, 0]] },
+    { t: clock(35.14), open: [.3, .05], third: [.6, .5], gaze: [0, 7] },
+    { t: clock(35.28), pupil: 3.2 },
+    { t: clock(35.31), gaze: [-3, 25], head: [0, 0, 0] },
+    { t: clock(35.35), open: [.88, .08], third: [.14, .45] },
+    { t: clock(35.49), gaze: [-6, 28], pupil: 1.8 },
+    { t: clock(35.54), head: [0, -5, 0], open: [.86, .08], third: [.1, .45] },
+    { t: clock(35.58), gaze: [-16, 31] },
+    { t: clock(35.91), open: [.3, .05], third: [.4, .5] }].map(k => ({ ...k, t: +k.t.toFixed(3) })) },
   evening: { kind: 'home', house: 11669, from: clock(48.4), to: clock(51.7), way: [[1171.8, 38.6, 851.7], [1171.8, 34.8, 851.7], [1171.8, 31.1, 851.7]], homes: [ // the lens only looks in: these are places in the three rooms
     { home: 6, people: [ // above: homework, somebody leans over it, somebody cooks behind them
       { age: 10, sex: 1, look: 'Male_Child_01', tall: 142, does: 'homework', at: 'chair', near: [1170.91, 38, 850.5], sees: [clock(49.58), clock(50.1)] },                  // looks up as we come to the pane, whoever helps a moment later
