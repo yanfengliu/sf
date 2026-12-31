@@ -1,6 +1,6 @@
 // The player of films (src/app/film/index.js) without a browser, in a city that is only made up: node tools/playertest.mjs
 // Whoever changes a film while it stands still or is on its way somewhere, closes it halfway or breaks off a measurement gets what they asked for and nothing left over from before. The pictures of a film of one take follow one another evenly across its chapters.
-import * as THREE from 'three'; import { Film } from '../src/app/film/index.js'; import { CLOCK, filmOf, mark, pictures } from '../src/app/film/plan.js'; import { Streets, TICK } from '../src/world/assets/folk/streets.js'; import { dropLeaving } from '../src/world/life/residents.js'; import { PARTS } from '../src/world/later.js';
+import * as THREE from 'three'; import { Film } from '../src/app/film/index.js'; import { CLOCK, filmOf, mark, pictures } from '../src/app/film/plan.js'; import { host } from '../src/app/film/cast.js'; import { Streets, TICK } from '../src/world/assets/folk/streets.js'; import { dropLeaving } from '../src/world/life/residents.js'; import { PARTS } from '../src/world/later.js';
 let bad = 0, asked = 0; const ok = (what, yes, more = '') => { asked++; if (!yes) { bad++; console.log(`WRONG  ${what} `, more); } }, near = (a, b, e = 1e-9) => Math.abs(a - b) <= e, nap = ms => new Promise(ok => setTimeout(ok, ms));
 
 // ---- a page and a city that note what is done to them
@@ -33,6 +33,9 @@ const plan = (house, more = {}) => ({ size: [1600, 900], fps: 24, samples: 2, sh
 // ---- somebody who looks after somebody
 { const { sf } = city(), P = [], people = { addStanding: o => { const p = { ...o }; P.push(p); return p; }, remove: p => { P.splice(P.indexOf(p), 1); } }; sf.dress = { people }; const f = new Film(sf); f.load(plan(1, { cast: { flies: { kind: 'ghost', path: [{ t: 0, at: [0, 30, 0] }, { t: 6, at: [60, 30, 0] }] }, looks: { kind: 'person', at: [30, 7, 9], faces: 90, does: 'drink', gaze: 'flies', from: 1, to: 4 }, stares: { kind: 'person', at: [30, 7, 12], gaze: [1, 2, 3], from: 1, to: 4 } } }));
   await f.go(3); const [a, b] = P; ok('they stand where the film says, on no ground of their own', P.length === 2 && a.x === 30 && a.y === 7 && a.z === 9 && a.gaze === undefined, P); ok('eyes follow whoever flies past, a little late', near(a.look.head[0], 30 - 1.4, 0.3) && a.look.head[1] === 30, a.look); ok('or stay on a place', b.look.head.join() === '1,2,3', b.look); await f.go(5); ok('before and after they are not there', P.length === 0, P.length); await f.go(2); ok('and back they come', P.length === 2 && near(P[0].look.head[0], 20 - 1.4, 0.3), P[0]?.look); f.close(); ok('until the film is closed', P.length === 0, P.length); }
+
+// ---- whoever sits on a branch
+{ let on = null; const branch = { birds: l => { on = l; } }, old = host(branch, ['a']), young = host(branch, ['b', 'c']); old(); ok('a cast that was overtaken leaves the guests of the newer one on their branch', on.join() === 'b,c', on); young(); ok('and the last one clears it', on.length === 0, on); }
 
 // ---- hidden changes while it plays
 { const { sf, told } = city(), f = new Film(sf); f.load(plan(1)); await f.go(2.4); f.play(); const clocks = () => told.filter(q => q[0] === 'picture').map(q => q[1]), n = clocks().length; let stops = 0; for (let i = 0; i < 160; i++) { f.frame(1 / 60); if (f.busy) stops++; }
