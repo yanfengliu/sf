@@ -1,4 +1,4 @@
-// The stream from the spout into the filter, the drops that splash, and the thread that runs from the cone into the jug. Nothing here is painted: every pixel follows its ray to the exact shape of the water, into it, through it and out again, and looks at what stands there (near.js). The shape comes from the numbers of coffee.js.
+// The stream of clear water from the spout into the filter, the drops of coffee that splash, and the thread that runs from the cone into the jug. Nothing here is painted: every pixel follows its ray to the exact shape of the water, into it, through it and out again, and looks at what stands there (near.js). The shape comes from the numbers of coffee.js.
 import { G as FALL, MOST, SWAY, WANDER } from './coffee.js';
 import { GIVE, NEAR, PROBED, num } from './near.js';
 
@@ -28,7 +28,7 @@ void main() {
 // Clear water throws hardly any shade, only a thin dark line with a bright one in it.
 export const SHADE = /* glsl */`uniform float uFade; void main() { if (hash12(gl_FragCoord.xy) < 1.0 - 0.45 * uFade) discard; }`;
 export const FRAG = NEAR + /* glsl */`
-flat in int vDrop; in vec3 vP; uniform mat4 uClip, uNow, uWas; uniform vec4 uDrop[${MOST}], uDropWas[${MOST}], uBead[${BEADS}]; uniform vec2 uBeadK[${BEADS}]; uniform vec3 uTint, uDrift; uniform int uBeads; uniform float uStep, uFresh, uFrom, uFade;
+flat in int vDrop; in vec3 vP; uniform mat4 uClip, uNow, uWas; uniform vec4 uDrop[${MOST}], uDropWas[${MOST}], uBead[${BEADS}]; uniform vec2 uBeadK[${BEADS}]; uniform vec3 uTint, uSpray, uDrift; uniform int uBeads; uniform float uStep, uFresh, uFrom, uFade;
 ${LINE}
 ${PROBED}
 ${GIVE}
@@ -55,8 +55,8 @@ void main() {
   float c1 = sat(-dot(d, N)), F = fresnel(c1, 1.0, 1.333), way = 0.0, keep = 1.0 - F; vec3 L = seenSun(p + N * 2e-5, reflect(d, N), S, 0.030) * F, r = refract(d, N, 1.0 / 1.333), x = p, tint = vec3(1.0);
   for (int b = 0; b < 3; b++) {
     vec3 n; if (drop) { vec3 m = x - D.xyz; float l = max(-2.0 * dot(m, r), 0.0); x += r * l; way += l; n = (x - D.xyz) / D.w; } else { x += r * 3e-5; float l = 3e-5; for (int i = 0; i < 28; i++) { float e = -water(x, a); if (e < 6e-6) break; e = max(e * 0.9, 6e-6); x += r * e; l += e; if (l > 0.02) break; } way += l; n = slopeAt(x, a); }
-    float ci = sat(dot(r, n)), f2 = fresnel(ci, 1.333, 1.0); vec3 out1 = refract(r, -n, 1.333); tint = exp(-uTint * min(way, 0.0065)); /* what runs to and fro in the mouth of the spout would turn red */ if (dot(out1, out1) > 0.5) L += seenSun(x + n * 2e-5, out1, S, 0.034) * tint * keep * (1.0 - f2); keep *= f2; if (keep < 0.03) break; r = reflect(r, n); }
-  L += tint * found(1).rgb * (0.02 + 0.36 * keep); // the little that hangs in the water itself, and what still runs to and fro in it
+    float ci = sat(dot(r, n)), f2 = fresnel(ci, 1.333, 1.0); vec3 out1 = refract(r, -n, 1.333); tint = exp(-(drop ? uSpray : uTint) * min(way, 0.0065)); /* what runs to and fro in the mouth of the spout would turn red */ if (dot(out1, out1) > 0.5) L += seenSun(x + n * 2e-5, out1, S, 0.034) * tint * keep * (1.0 - f2); keep *= f2; if (keep < 0.03) break; r = reflect(r, n); }
+  L += tint * found(1).rgb * (dot(tint, vec3(0.33)) < 0.96 ? 0.02 + 0.36 * keep : 0.36 * keep); // the little that hangs in coffee itself, and what still runs to and fro in the water
 #ifndef CAPTURE
 #define PAST(v) oG.z = packHalf2x16(v)
 #else
