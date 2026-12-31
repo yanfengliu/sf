@@ -56,6 +56,7 @@ function hydrangea(b, x, y, z) {
 const pile = (b, x, y, z, yaw, list) => { let q = y; for (const [t, h, c, mark] of list) { b.pen.at({ p: [x, q, z], yaw: yaw + 0.10 * sin(q * 900) }, () => b.pen.at({ p: [h / 2, 0, 0.07], roll: PI / 2 }, () => books(b, 0, 0, 0, [[t, h, c, 0, mark]]))); q += t + 0.0008; } return q; };
 
 export const PARLOUR = {
+  bricktower() { /* close/bricks.js draws it; the plan keeps its place free */ },
   // The low table: whoever sat here last has read. The lens comes from its right end (x > 0); somebody sits behind it (z < 0)
   table(b) {
     const { h } = b; bookDown(b, 0.240, h, 0.085, 0.42); glasses(b, 0.395, h, -0.075, 0.5); food.news(b, 0.080, h, -0.135, 1.32); pile(b, -0.330, h, 0.060, PI / 2 - 0.22, [[0.034, 0.262, '#7a3b2c'], [0.026, 0.238, '#d6c48f'], [0.019, 0.214, '#35564f', '#e9c9b4']]);

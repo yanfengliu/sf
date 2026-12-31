@@ -197,6 +197,8 @@ export class Interiors {
   through(r) { const to = new Set(r.slot < 0 ? [] : [r.up, r.down]); if (r.slot >= 0) for (const d of r.doors) { const w = r.ways.find(w => w.light === d.light); if (!w || this.hinges.open(r.i, w.door) > 0.03) to.add(d.to); } return [...to].map(id => r.h.rooms.get(id)).filter(o => o && o !== r); }
   // Coffee by hand in house i (close/index.js): since which second of the city's clock the water runs, and where whoever pours stands.
   pour(i, U) { return this.close.pour(i, U); }
+  // The tower of toy bricks in the living room of house i is knocked over at this second of the city's clock (close/bricks.js).
+  bricks(i, U) { return this.close.bricks(i, U); }
   // Every frame. zoom: longer lenses bring houses closer (buildings/near.js).
   update(eye, zoom = 1) { if (!this.open) return; const dt = this.engine.dt || 0.016, clock = frame.uTime.value, city = this.engine.shutter ? Math.max(0, clock - (this.clock ?? clock)) : dt; this.clock = clock; /* doors turn by the clock of the city, which a film slows down */ if (this.tick % 24 === 0 && (this.here || this.aim || this.expect || this.guests?.size)) this.light.peek(); this.time += this.engine.first ? 1 : Math.min(0.1, dt); this.zoom = zoom; if (this.tick % 10 === 0) this.guest(eye); if (this.tick % 30 === 0) { this.dusk(); this.close.look(eye); } this.take(eye, SEND); this.ripen(); if (++this.tick % 6 === 0) this.plan(eye); else if (this.tick % 6 === 3) this.spare(); this.hinges.update(this.engine.first ? 1e9 : city); this.light.update(null, dt); }
   // The room a point is in, or null; the same for house h alone.
