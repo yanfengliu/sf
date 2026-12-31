@@ -1,0 +1,215 @@
+// The way of the showcase film (docs/work/showcase.md): one camera, its cast and its chapters. Whoever wants another way changes it here, not in the file it writes.
+// node tools/film/route.mjs [out.json]     writes films/showcase.json, or out.json. Its light has to be measured again then: node tools/film.mjs showcase --meter
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { filmOf, pacer, curve } from '../../src/app/film/plan.js'; import { trueBird } from './truebird.mjs'; import { through } from '../../src/world/assets/cars/fine.js';
+const { sin, cos, exp, log, PI, hypot } = Math, D = PI / 180, add = (a, ...b) => a.map((v, i) => +(v + b.reduce((s, q) => s + q[i], 0)).toFixed(4)), mul = (a, k) => a.map(v => v * k), mix = (a, b, k) => a + (b - a) * k, soft = k => k * k * (3 - 2 * k);
+const dir = (h, p = 0) => [sin(h * D) * cos(p * D), sin(p * D), -cos(h * D) * cos(p * D)]; // h: degrees from north to the east, p: upwards
+const E0 = [1228.2361, 101.1647, -87.7071];               // the parrot's left eye while it sits on its branch by Coit Tower; it looks to 194 degrees, 3 up (measured in the page)
+const F = [93.680, 62.587, -78.626], S = [93.692, 62.683, -78.687]; // middle of the lilac flower head and the petal the bee sits on
+const W0 = [-281.41, 47.20, -70.45], W1 = [-293.13, 47.29, -62.91], U = [-0.8433, 0.0065, 0.5425]; // kitchen and living room window of house 77, and along that line
+const T = [-5144.5, 214, -1358.2];                        // top of the south tower
+const ROD = [-281.188, 47.06, -69.756], WALL = [.163, 0, .987]; // top of the perch on the wall beside the open kitchen window, and along that wall (to the south); the perch is parallel to it
+const K = [-281.93, 47.08, -69.92];                       // the stream of coffee
+const ROOST = [2021.3, 24.5, 621.9], TURNED = 292, SEEN = 263, E1 = [2021.254, 24.625, 621.88]; // the bark under its feet on the dead top of a poplar in Sue Bierman Park, which way the bird faces there, which way its left eye looks once it has turned its head to us, and where that eye is (good to a few centimetres until the tree stands)
+const CAR = [[1.6, 1.215, -0.011], [-0.136, 1.190, -0.352], [-1.6, 1.139, -0.048]], RACE = [[-1.6, 1.20, .12], [-.74, 1.188, -.255], [-.38, 1.222, -.462], [.02, 1.224, -.481], [.40, 1.203, -.411], [.76, 1.175, -.305], [1.6, 1.12, -.015]], CAB = [[2.2, 2.02, -1.99], [0, 1.93, -2.54], [-2.2, 1.97, -3.09]]; // THROUGH in src/world/assets/cars/staged.js
+const line = through(RACE), race = u => { const e = u < 0 ? 0 : 1, p = line(u < 0 || u > 1 ? e : u), q = u < 0 || u > 1 ? line(Math.abs(e - .01)) : p; return p.map((v, k) => +(v + (v - q[k]) * Math.abs(u - e) * 100 * (u < 0 || u > 1)).toFixed(4)); };
+const bow = ([a, b, c], u) => a.map((v, k) => { const m = 2 * b[k] - (v + c[k]) / 2; return +((1 - u) ** 2 * v + 2 * u * (1 - u) * m + u * u * c[k]).toFixed(4); });
+const P = [], key = (t, o) => { const q = P.find(p => Math.abs(p.t - t) < 1e-6); if (q) Object.assign(q, o); else P.push({ t: +t.toFixed(3), ...o }); };
+const at = (t, at, look, o = {}) => key(t, { at, look, ...o });                                  // a place and what is in the middle of the picture
+const aims = new Map(), aim = (t, at, h, p, far, o = {}) => { key(t, { at, look: [0, 0, 0], ...o }); aims.set(+t.toFixed(3), [h, p, far]); }; // a place and a direction. What it looks at lies further away than the camera travels meanwhile, or it would fly past it and turn round
+const mix3 = (a, b, k) => a.map((v, i) => +(v + (b[i] - v) * k).toFixed(4)), round = (t, c, d, h, e, o = {}, look = c) => key(t, { at: add(c, mul(dir(h, e), d)), look, ...o }); // d metres from c, seen from there towards h and e degrees up
+
+// 1 the eye: straight before it, then round to the front of the bird, the sunrise behind it. The first second and a half the lens is tied to the eye itself, for the twig sways and the bird breathes
+[[0, .055, .011, 5.6], [1.0, .061, .014], [1.4, .10, .03]].forEach(([t, d, fill, f], i) => key(t, { at: [0, 0, -d], look: [0, 0, 0], on: 'hero.eye-left', fill, ...(i ? {} : { f, speed: .4, hour: 5.87 }) }));
+round(1.75, E0, .19, 196, 4, { fill: .085 }, add(E0, [0, -.006, 0]));
+round(2.1, E0, .36, 199, 5, { fill: .24 }, add(E0, [.006, -.025, 0]));
+round(2.5, E0, .66, 205, 5, { fill: .55 }, add(E0, [.02, -.06, 0]));
+round(2.95, E0, .99, 214, -1, { fill: 1.0, f: 4 }, add(E0, [.03, -.09, 0]));
+// it lets go at LEAP. Time nearly stands still: the lens goes round the bird, which hangs in the air on open wings, from the sunrise over the bay by way of the islands to the city in its first light; then time runs again and it is off. hero(t): the way it is asked to fly, bird(t): where the middle of its body really is, after its own pilot
+const LEAP = 3.3, PACE = .6, SPEED = [[0, .4], [2.5, .4], [3.0, .3], [3.4, .17], [4.9, .17], [5.3, .3], [5.7, .6], [6.1, 1.2], [6.5, 2], [6.9, 3]];
+for (const [t, speed] of SPEED) key(t, { speed });
+const slow = filmOf({ camera: SPEED.map(([t, speed]) => ({ t, at: [t, 2, 0], look: [t, 2, -9], speed })), shots: [{ length: 7.4 }] }), own = pacer(slow, PACE), dip = curve([0, 1.4, 3, 4.6, 7, 10, 14, 20], [0, -.16, -.32, -.26, .2, 1.1, 2.6, 5.2], true), hero = t => { const u = Math.max(0, own(t) - own(LEAP)), d = u < 1.05 ? 2.6 * u + 4.5 * u * u : 7.69 + 12.05 * (u - 1.05); return add([1228.249, 101.147, -87.733], mul(dir(262), d), [0, dip(d), 0]); };
+const OFF = Array.from({ length: 24 }, (_, i) => LEAP + i * .15).map(t => ({ t: +t.toFixed(3), at: hero(t) })), LEAVE = { t: LEAP, branch: 'perch', s: 1.5, ahead: dir(257) }, bird = (f => t => f(t).at)(trueBird(slow, { kind: 'parrot', seed: 3, pace: PACE, leave: LEAVE, path: OFF }, null));
+// how the lens stands to the bird: metres from it, seen from there to which side and how high, focal length, and where the bird is in the picture (metres to the right of the middle and above it)
+const ORBIT = [[3.3, 1.02, 221, -1, 31, 0, 0], [3.7, .96, 213, -1, 28, 0, .03], [4.1, .88, 197, 1, 26, 0, .05], [4.5, .82, 175, 5, 25, 0, .06], [4.9, .82, 151, 8, 24, 0, .07], [5.3, .92, 128, 10, 23, 0, .09], [5.7, 1.25, 109, 10, 21.5, 0, .10], [6.1, 1.9, 96, 9, 20.5, 0, .08], [6.5, 2.7, 87, 6, 20, 0, 0]], orbit = [1, 2, 3, 4, 5, 6].map(k => curve(ORBIT.map(q => q[0]), ORBIT.map(q => q[k]), true)), calmly = t => mul([-.12, -.08, -.04, 0, .04, .08, .12].map(e => bird(t + e)).reduce((a, b) => a.map((v, i) => v + b[i])), 1 / 7);
+for (let i = 0; i <= 31; i++) { const t = 3.3 + i * .1, [d, h, e, lens, x, y] = orbit.map(f => f(t)), B = calmly(t), n = Math.round(i); at(t, add(B, mul(dir(h, e), d)), add(B, [0, -y, 0]), { lens: +lens.toFixed(2), ...(n === 0 ? { f: 4 } : n === 18 ? { f: 5.6 } : n === 28 ? { f: 8, hour: 5.9 } : {}) }); }
+{ const C = add(calmly(6.5), mul(dir(87, 6), 2.7)), d = calmly(6.5).map((v, i) => v - C[i]); aim(6.5, C, Math.atan2(d[0], -d[2]) / D, Math.asin(d[1] / hypot(...d)) / D, 12, { shutter: 150 }); }
+// 2 the race
+aim(6.9, [1212.5, 107, -91], -86, 1, 40, { lens: 20, speed: 3, f: 0, shutter: 120 });
+aim(7.3, [1194, 114.5, -92], -94, -6, 90, { speed: 5, shutter: 100 });
+aim(7.7, [1158, 113, -85], -106, -13, 160, { lens: 20 });
+aim(8.1, [1102, 93, -54], -117, -16, 190);
+aim(8.5, [1034, 66, -6], -116, -11, 170);
+aim(8.9, [962, 48.5, 42], -99, -2, 150);
+aim(9.3, [899, 46.5, 66], -70, 4, 130, { hour: 6.4, speed: 3 });
+aim(9.7, [855, 54.5, 44], -44, 6, 120, { speed: 2 });
+aim(10.1, [829, 61.5, 10], -32, 3, 130, { speed: 2 });
+aim(10.35, [816.5, 65, -12], -35, -1, 150);
+aim(10.75, [789, 67.5, -56], -52, -6, 190, { speed: 5 });
+aim(11.25, [716, 60, -122], -78, -7, 230);
+aim(11.75, [612, 48, -150], -94, -5, 260, { hour: 7.1 });
+aim(12.25, [490, 41, -141], -100, 0, 260);
+aim(12.75, [362, 41, -116.5], -100, 3, 200, { speed: 4 });
+at(13.2, [258, 45.5, -100], add(F, [-6, 1, 0]), { lens: 20, speed: 2, lean: 1 });
+// 3 the crooked block: low over the beds, past the bonnet of a car, round the flower until the sun shines through it and the car rolls by behind the bee
+at(13.5, [190, 52.3, -88.6], add(F, [-3, 1, 1]), { shutter: 80, speed: 2 });
+at(13.76, [150, 55.7, -80.5], add(F, [-1, .6, .5]), { hour: 7.35 });
+at(13.98, [125, 55.4, -76.4], add(F, [0, .2, 0]), { speed: 1, lean: .6, shutter: 60, f: 0 });
+at(14.2, [110.5, 59.4, -76.7], F, { lens: 21 });
+at(14.41, [102, 61.8, -77.7], F, { speed: .6, lens: 22, shutter: 90 });
+[[14.6, 3.9, 88, 6, 24, null, 4], [14.83, 2.2, 71, 12, null, 2.6, 4], [15.06, 1.35, 49, 17, null, 1.4, 4], [15.29, .9, 25, 19, null, .80, 4], [15.52, .6, 1, 19, null, .45, 4.5], [15.75, .4, -23, 18, null, .24, 5.6], [15.97, .28, -42, 17, null, .135, 7], [16.2, .215, -55, 16, null, .078, 9]].forEach(([t, d, h, e, lens, fill, f], i) => round(t, mix3(F, S, i / 8), d, h, e, { ...(lens ? { lens } : { fill }), f, ...[{ speed: .4, hour: 7.4, lean: 0 }, {}, { speed: .4 }, {}, { speed: .35 }, {}, { speed: .22 }, {}][i] }));
+round(16.5, S, .185, -61, 15.5, { fill: .055, f: 11, speed: .1 });
+round(16.85, S, .175, -61.5, 15, { fill: .048, f: 12, speed: .09 });
+// after the bee: over the flower, down to the driver's window, before the driver's face, past the child behind, out at the other side
+aim(17.12, [93.62, 62.86, -78.73], 121, -13, .8, { lens: 62, f: 6, speed: .26 });
+aim(17.37, [93.95, 62.82, -78.52], 121, -14, 2, { lens: 38, f: 4, speed: .36 });
+aim(17.62, [94.45, 62.16, -78.12], 121, -7, 2, { lens: 29, speed: .36 });
+const inside = curve([-.15, 0, .2, .45, .7, 1], [17.86, 18.05, 18.36, 19.0, 19.62, 20.02], false, true); // slower while it is among people
+[[-.15, 100, 24], [.05, 101, 23], [.15, 105, 22.5], [.24, 112, 22], [.32, 128, 21.5], [.40, 146, 21], [.48, 158, 21], [.58, 150, 21], [.68, 128, 21.5], [.80, 108, 22], [.98, 99, 22]].forEach(([u, h, mm], i) => { const a = race(u); at(+inside(u).toFixed(3), a, add(a, mul(dir(h, -2.6), [1.6, 1.2, .9, .6, .5, .9, 1.2, 1.2, 1.4, 2, 3][i])), { on: 'car', lens: mm, speed: i ? .25 : .3, ...(i ? {} : { f: 5.6, shutter: 150 }) }); }); // as measured with whoever sits there: THROUGH.race in src/world/assets/cars/staged.js
+at(20.3, [2.8, 1.5, .1], add([2.8, 1.5, .1], mul(dir(93, -5), 6)), { on: 'car', lens: 22, speed: .28, f: 8, shutter: 120 });
+// up like a loop and backwards over the roof of the car: the whole crooked block comes into the picture, then the hill with the tower, the bay
+aim(20.6, [99.9, 62.9, -76.4], 108, -12, 12, { speed: .35, f: 0 });
+aim(20.9, [98.4, 65.0, -75.9], 100, -20, 20, { speed: .6 });
+aim(21.2, [92.8, 67.4, -74.6], 93, -24, 30, { speed: 1 });
+aim(21.5, [81, 71.3, -72.3], 87, -21, 60);
+aim(21.8, [60, 78.1, -66.9], 84, -16, 160);
+aim(22.1, [35, 84.9, -61.7], 83, -11, 360);
+aim(22.4, [12, 88.1, -57.7], 83, -8, 520, { lens: 23, hour: 7.53 });
+aim(22.65, [.5, 88.5, -55.2], 85, -7, 560, { speed: .6 });
+// 4 the cable car, backwards, with the bird behind
+at(22.92, [3.1, 2.1, -1.83], [60, -5, 6], { on: 'cab', lens: 23, speed: .3, shutter: 180 });
+[[23.06, .10], [23.2, .22], [23.45, .36], [23.9, .50], [24.42, .64], [24.92, .78], [25.35, .92]].forEach(([t, u], i) => { const L = [[40, -2, 4], [14, .7, 1.4], [6, 1.45, -.2], [2.6, 1.75, -1.4], [1.1, 2.0, -1.72], [.3, 2.12, -1.7], [.05, 2.1, -1.75]][i]; at(t, bow(CAB, u), L, { on: 'cab', lens: 22, speed: [.27, .25, .25, .25, .25, .25, .28][i], ...(i ? {} : { f: 5.6 }) }); });
+at(25.75, [-3.4, 2.2, -3.5], [.1, 1.75, -1.6], { on: 'cab', lens: 21, speed: .4, f: 8, shutter: 150 });
+// round to the north: the car goes down towards Alcatraz, then up over the roofs, the Golden Gate comes by
+aim(26.0, [-11.2, 89.2, -57.6], 85, -9, 9, { lens: 20, speed: .6, f: 0 });
+aim(26.3, [-12, 90.3, -55.2], 63, -8, 16, { speed: .8 });
+aim(26.65, [-13.2, 92.6, -51], 38, -7, 40, { speed: 1, shutter: 120 });
+aim(27.05, [-15, 95.6, -47.5], 9, -5, 120, { speed: 1.5 });
+aim(27.4, [-21.5, 99.2, -46], -18, -4, 200, { lens: 21, speed: 3, hour: 7.6 });
+aim(27.75, [-40, 101.6, -47], -46, -4, 240, { speed: 5, lens: 20 });
+aim(28.05, [-72, 101.6, -50.5], -70, -6, 240, { speed: 6 });
+// 5 the flat
+at(28.35, [-116, 98, -56.5], W0, { lens: 22, speed: 6 });
+at(28.65, [-165, 92, -65], W0, { speed: 3.5 });
+at(28.95, [-208, 81, -75], W0, { lens: 24, speed: 1.4, shutter: 150 });
+at(29.25, [-240, 66, -83], W0, { speed: .6 });
+at(29.5, [-258.5, 58.4, -83], W0, { speed: .35, shutter: 180, f: 4 });
+at(29.78, add(W0, mul(U, -8.8), [0, 4.3, -.5]), [-281.3, 47.3, -70.0], { speed: .3, hour: 8.65 });
+at(30.1, add(W0, mul(U, -4), [0, .95, 0]), [-281.4, 47.22, -69.95], { speed: .25 });
+at(30.55, add(W0, mul(U, -.9), [0, .05, 0]), add(K, [0, .14, .1]), { lens: 24, speed: .1 });
+at(30.8, W0, add(K, [0, .08, .06]), { lens: 24, speed: .06 });
+// round the stream on its north side until the sun comes towards us
+[[31.2, [-281.80, 47.22, -70.30], .36], [31.6, [-282.05, 47.21, -70.30], .27], [32.0, [-282.25, 47.18, -70.17], .22], [32.4, [-282.33, 47.16, -70.05], .22], [32.75, [-282.38, 47.16, -69.97], .27]].forEach(([t, p, fill], i) => at(t, p, K, { fill, speed: .05, ...(i ? {} : { f: 5.6 }) }));
+// past whoever pours and past the table to the hall
+aim(33.1, add(W0, mul(U, 1.45)), 108, -2, .9, { lens: 26, speed: .06, f: 8 });
+aim(33.42, add(W0, mul(U, 2.1)), 146, -5, 1.8, { lens: 24, shutter: 120 });
+aim(33.75, add(W0, mul(U, 3.0)), 188, -5, 2.6);
+aim(34.05, add(W0, mul(U, 4.2)), 221, -2, 4);
+at(34.35, add(W0, mul(U, 5.6)), add(W0, mul(U, 12)), { speed: .08, shutter: 180 });
+at(34.9, add(W0, mul(U, 8.1)), add(W0, mul(U, 15)), { speed: .08 });
+aim(35.6, add(W0, mul(U, 11.1)), -119, 0, 7);
+aim(36.1, add(W0, mul(U, 13.0)), -105, 1, 12, { lens: 24, speed: .15 });   // out by the window, turning towards the bridge: to the left stands the neighbours' blank wall
+aim(36.6, [-294.2, 47.36, -62.62], -88, 5, 30, { speed: .5, f: 8 });
+// 6 a day on one tower
+aim(36.8, [-295.25, 48.25, -62.5], -83, 7, 45); // 80 cm beside the corner of the neighbours' house, which stands in the straight line
+aim(37.0, [-296.5, 50.3, -62.2], -80, 9, 60, { lens: 22, speed: 1, hour: 8.7 });
+aim(37.5, [-299, 66, -61.4], -77, 5, 200);
+aim(38.3, [-300.5, 108, -59.6], -75.5, 1, 900, { lens: 26 });
+at(39.4, [-302, 162, -60], [-5144.5, 135, -1358.2], { lens: 58, f: 0 });
+at(41.0, [-302, 191, -60], T, { fill: 120, speed: .5, hour: 9.1 });
+at(41.8, [-302, 194, -60], T, { fill: 112, speed: .5, hour: 9.4 });
+at(44.7, [-302, 196, -60], T, { fill: 112, speed: 1, hour: 20.42 });
+at(45.3, [-258, 195, -33], T, { fill: 170, hour: 20.62 });
+at(45.8, [-80, 188, 77], [-5144.5, 205, -1358.2], { lens: 220 });
+at(46.3, [215, 173, 262], [-5144.5, 185, -1358.2], { lens: 90 });
+at(46.8, [560, 146, 480], [-4600, 130, -1180], { lens: 42, hour: 20.76, speed: 1 });
+aim(47.3, [880, 111, 681], -72, -2, 2600, { lens: 27 });
+// 7 lanterns: backwards over a roof, down along the windows, out into the street
+aim(47.8, [1072, 76, 795], -76, -5, 700, { lens: 24, speed: .8, hour: 20.95, shutter: 150 });
+aim(48.2, [1139, 57.5, 836.5], -83, -7, 150, { speed: .5, f: 5.6 });
+aim(48.55, [1163.5, 48.2, 844.8], -90, -11, 60, { speed: .35, shutter: 180 });
+aim(48.85, [1173.2, 43.7, 847.4], -96, -17, 24, { lens: 24, speed: .3 });   // over the low part of the parapet (42.2), the stepped gable stands to the left
+aim(49.15, [1176.0, 41.7, 849.4], -103, -25, 8);
+aim(49.5, [1176.9, 39.7, 851.2], -98, -10, 10, { speed: .3, lens: 21 });
+aim(50.2, [1177.0, 36.1, 851.7], -100, -9, 10, { speed: .3 });
+aim(50.85, [1176.9, 32.6, 851.3], -96, -8, 10, { lens: 21, speed: .3 });
+aim(51.25, [1177.3, 30.5, 847.6], -73, -6, 20, { lens: 24, speed: .35 });
+aim(51.6, [1177.5, 29.3, 840.5], -46, -2, 30, { lens: 23, speed: .4 });
+aim(51.95, [1175.4, 28.9, 830], -20, 1, 40, { lens: 22, speed: .5, shutter: 90 });
+aim(52.3, [1173.0, 28.9, 817], 5, 2, 50, { f: 0 });
+aim(52.6, [1172.4, 29.3, 805], 29, 3, 70, { lens: 21, speed: 1, hour: 21.06 });
+aim(52.85, [1174, 30.2, 797], 50, 4, 90, { speed: 1.5 });
+aim(53.1, [1181, 32, 792.3], 66, 7, 120, { speed: 2, shutter: 120 });
+// 8 home: up like a thrown ball, slowest at the top beside the lit offices of the Pyramid with the whole bay behind them, and down between the towers of Clay Street to the poplars where the parrots sleep
+aim(53.4, [1207, 37.5, 787.5], 73, 13, 160, { lens: 20, speed: 3 });
+aim(53.7, [1265, 61, 775], 76, 12, 220, { shutter: 100 });
+aim(54.0, [1335, 93, 757], 77, 8, 260);
+aim(54.3, [1400, 119, 738], 78, 3, 280);
+aim(54.6, [1446, 132, 725], 79, -2, 300, { speed: 2 });
+aim(54.9, [1484, 135, 717.5], 80, -6, 320);
+aim(55.15, [1522, 131, 713.5], 81, -10, 320, { speed: 3 });
+aim(55.4, [1590, 113, 709], 82, -13, 320);
+aim(55.65, [1680, 84, 703], 81, -11, 320);
+aim(55.9, [1772, 52, 692], 80, -6, 300);
+aim(56.15, [1858, 28, 678.5], 80, -1, 280);
+aim(56.4, [1921, 18, 662], 82, 3, 280, { lens: 22, speed: 2, hour: 21.14, shutter: 120 });
+aim(56.65, [1956, 17.6, 642.5], 82, 4, 260, { speed: 1.2 });
+aim(56.95, [1986, 22.6, 624.5], 84, 3, 40, { lens: 26, speed: 1.1, f: 4, shutter: 180 });
+round(57.3, E1, 7.4, SEEN + 2, 5, { lens: 30, speed: 1 }, add(E1, [2, .2, .1]));
+round(57.6, E1, 4.4, SEEN + 2, 5, { fill: 3.5, speed: .6, hour: 21.2 }, add(E1, [.3, .1, .1]));
+round(57.9, E1, 2.9, SEEN + 1, 5, { fill: 2.1, speed: .25 }, add(E1, [.05, .02, .02]));
+round(58.3, E1, 1.6, SEEN + 1, 5, { fill: 1.1, speed: .22 }, add(E1, [.02, -.05, 0]));
+round(58.7, E1, .74, SEEN, 4, { fill: .45, speed: .25 }, add(E1, [0, -.03, 0]));
+// the last second the lens is tied to the eye itself
+[[59.1, .31, .16], [59.5, .125, .042, 5.6], [60, .058, .0115]].forEach(([t, d, fill, f]) => key(t, { at: [0, 0, -d], look: [0, 0, 0], on: 'home.eye-left', fill, ...(f ? { f, speed: .25 } : {}), ...(t === 60 ? { hour: 21.2 } : {}) }));
+for (const [t, hold, lift] of [[0, 0, 0], [16.9, 0, 0], [17.8, .5, .25], [20.0, .5, .25], [20.6, .1, .1], [22.9, .1, .1], [23.3, .4, .2], [25.4, .4, .2], [26.0, .1, .1], [29.6, .1, .1], [30.55, .6, .25], [36.1, .6, .25], [37.0, .1, .1], [47.8, .1, .1], [48.9, .45, .15], [51.6, .45, .15], [53.4, .2, .2], [58, 0, 0]]) key(t, { hold, lift }); // the street behind the windows of a room, lit rooms behind windows at dusk
+key(6.5, { lean: 0 }); key(7.3, { lean: 1 }); key(20.3, { lean: 0 });  key(26.65, { lean: 0 }); key(27.75, { lean: .8 }); key(29.25, { lean: .8 }); key(30.1, { lean: 0 }); key(51.25, { lean: 0 }); key(52.3, { lean: .8 }); key(56.8, { lean: 0 });
+P.sort((a, b) => a.t - b.t);
+// Where the minute goes: seconds as written above -> seconds of the film
+const TIME = [[0, 0], [6.5, 6.5], [13.2, 12.8], [20.4, 20.1], [29.7, 29.22], [30.6, 30.45], [36.6, 36.0], [41, 40.0], [44.7, 43.5], [48.2, 46.85], [49.3, 47.95], [50.95, 50.6], [53.4, 53.1], [60, 60]], clock = t => { let i = 0; while (i < TIME.length - 2 && t > TIME[i + 1][0]) i++; const [a, A] = TIME[i], [b, B] = TIME[i + 1]; return +(A + (t - a) / (b - a) * (B - A)).toFixed(3); };
+for (const [i, q] of P.entries()) { const A = aims.get(q.t); if (!A) continue; const near = [P[i - 1], P[i + 1]].filter(n => n?.at && !n.on).map(n => hypot(...n.at.map((c, k) => c - q.at[k]))); q.look = add(q.at, mul(dir(A[0], A[1]), Math.max(A[2], ...near.map(d => 3 * d)))); }
+for (const q of P) q.t = clock(q.t);
+// the parrot: it leads the race and vanishes in the crown of a tree beside the crooked block, comes out of it after us, up the hill and through the cable car, leads over the roofs to the kitchen window and lands beside it. Points before the lens: metres to its right, above it, ahead of it
+const lead = L => L.map(([t, x, y, z]) => ({ t: clock(t), on: 'camera', at: [x, y, -z] })), spots = L => L.map(([t, ...p]) => ({ t: clock(t), at: p })), aboard = L => L.map(([t, ...p]) => ({ t: clock(t), on: 'cab', at: p }));
+const whole = filmOf({ camera: P, shots: [{ length: 60 }] }), alone = pacer(whole, 1), TOUCH = clock(30.42), early = s => +alone.back(alone(TOUCH) - s).toFixed(4); // early(s): the second of the film at which the bird has s seconds left to its landing
+const homing = [[0, 0, 80, 0, 0], [.1, .12, 79, 0, -.03], [.22, .35, 78, 0, -.08], [.36, .75, 76, 2, -.11], [.52, 1.39, 73, 7, -.09], [.72, 2.44, 69, 13, -.04], [.95, 4.0, 65, 18, 0], [1.2, 6.1, 62, 22, 0]].map(([s, l, h, e, y]) => ({ t: early(s), at: add(ROD, mul(dir(h, e), l), [0, y, 0]) })); // l: metres still to go, seen from the perch towards h and e degrees up; y: it swoops up to it from below
+const birds = {
+  hero: { kind: 'parrot', seed: 3, pace: PACE, to: clock(14.42), calm: [[0, 1], [1.8, 1], [2.6, 0]], pose: { lid: [[0, 1], [.15, 1], [.6, 0]], pupil: [[0, .95], [.45, .95], [1.1, .4], [2, .5]] }, leave: LEAVE, // a lid opens, the pupil tightens
+   
+    path: [...OFF.filter(p => p.t < 6.4), ...lead([[6.5, 0, 0, 2.7], [6.7, .02, .12, 2.75]]), ...lead([[6.9, .05, .30, 2.9], [7.3, -.15, .22, 3.1], [7.8, -.42, .10, 3.3], [8.3, -.40, .02, 3.4], [8.8, .15, .08, 3.3], [9.2, .55, .16, 3.2], [9.7, .60, .20, 3.3], [10.2, .30, .22, 3.6], [10.7, -.25, .14, 3.5], [11.3, -.45, .05, 3.6], [11.9, -.20, .06, 3.9], [12.5, .10, .16, 4.2], [12.9, .2, .3, 4.7], [13.2, .3, .45, 5.6], [13.4, .5, .6, 7], [13.6, .8, .8, 9.5]]), ...spots([[13.8, 132, 59.6, -80.8], [13.99, 110, 64.2, -83.2], [14.17, 103.2, 67.6, -86.4], [14.35, 101, 68.9, -88.2], [14.42, 100.6, 69.2, -88.7]])] },
+  chase: { kind: 'parrot', seed: 3, pace: 1, from: clock(20.2), to: 36, land: { t: TOUCH, at: ROD, ahead: [-.987, 0, .163], along: WALL, perch: .011 },
+    path: [...spots([[20.2, 101.2, 69.0, -88.2], [20.5, 103.9, 68.1, -84.2], [20.8, 103.6, 66.4, -80.2]]), ...lead([[21.1, -2.3, .7, 4.9], [21.35, -1.4, .38, 4.5], [21.65, -.6, .16, 4.2], [22.0, .05, .1, 3.9], [22.35, .35, .14, 3.7], [22.6, .42, .17, 3.6]]), ...aboard([[23.06, 5.75, 2.3, -1.72], [23.45, 4.3, 2.2, -1.78], [23.9, 2.85, 2.08, -1.88], [24.42, 1.2, 2.04, -2.2], [24.8, -.05, 2.08, -2.5], [25.05, -.86, 2.22, -2.66], [25.3, -1.85, 2.46, -2.72], [25.6, -3.5, 2.8, -2.6]]), ...spots([[26.2, -16.5, 91.4, -59.5], [26.7, -24, 95.4, -56.5], [27.15, -30.5, 98.8, -52.5]]), ...lead([[27.6, -.75, .3, 3.6], [27.9, -.2, .12, 4.0]]), ...homing] },
+};
+// the flock comes home: a stream of 90 birds, 400 m long, at 14 metres a second of the city along our own way, a little above it and to its left. We overtake it from the tail to the head; the first ones reach the trees when we do. STREAM: places of that way; far: metres along it
+const STREAM = [[1440, 143, 716], [1475, 143, 710], [1537, 136, 704], [1593, 121, 701], [1662, 100, 697], [1732, 76, 691], [1795, 55, 683], [1815, 49, 679], [1850, 41, 676], [1880, 34, 667], [1914, 29, 656], [1945, 27, 641], [1965, 27.5, 632], [1984, 29, 625], [2003, 30, 617], [2024, 29.5, 610], [2050, 29, 606]], legs = STREAM.slice(1).map((p, i) => hypot(...p.map((v, k) => v - STREAM[i][k]))), far = m => { let i = 0; while (i < legs.length - 1 && m > legs[i]) m -= legs[i++]; return mix3(STREAM[i], STREAM[i + 1], m / legs[i]); };
+const THERE = clock(57.3), city = t => whole.world(t), dusk = Array.from({ length: 27 }, (_, i) => 53.4 + i * .25).map(t => ({ t: +t.toFixed(3), at: far(430 + 14 * (city(t) - city(THERE))) }));
+birds.stream = { kind: 'parrot', n: 90, seed: 7, pace: .6, room: [4.5, 4, 195], groups: 9, path: dusk };
+// and sixteen of them fly with us: over a roof of Grant Avenue into the picture, past the Pyramid, then ahead of us to the trees
+birds.convoy = { kind: 'parrot', n: 16, seed: 11, pace: .6, room: [2.8, 1.1, 3.4], groups: 3, from: clock(52), to: 60,
+  path: [...lead([[52, 9, 6, -4], [52.5, 6.4, 4.2, 1.5], [53, 4, 2.5, 6], [53.6, 2, 1.3, 8.5], [54.4, .6, .7, 9.5], [55.2, -.9, .6, 10], [55.9, -2, .9, 11], [56.4, -2.6, 1.6, 14]]), ...spots([[56.9, 2017, 27.5, 610], [57.4, 2036, 30, 601], [58.1, 2058, 32, 604], [58.9, 2068, 32, 618], [60, 2062, 30, 640]])] };
+// the bee: works on its petal, then in at the window, past the driver's nose, a turn in front of the child, out on the other side
+const BEE = [[17.72, -2.0, 1.33, .3], [17.9, -1.5, 1.26, .16], [18.08, -1.06, 1.22, 0], [18.24, -.78, 1.21, -.17], [18.4, -.5, 1.225, -.37], [18.56, -.2, 1.235, -.46], [18.74, .06, 1.235, -.36], [18.92, .17, 1.225, -.19], [19.1, .24, 1.2, -.07], [19.28, .4, 1.185, -.03], [19.46, .68, 1.18, -.08], [19.64, 1.04, 1.19, -.1], [19.84, 1.55, 1.23, -.02], [20.04, 2.1, 1.33, .05]]; // second, then place in the frame of the car
+const bee = { kind: 'bee', seed: 2, load: 1, to: clock(21.6), sit: { at: S, normal: [.05, .57, -.82], ahead: [.126, .812, .569], t: clock(16.9) },
+  path: [...spots([[16.9, ...S], [17.05, ...add(S, [.02, .11, .03])], [17.25, 94.02, 62.88, -78.46], [17.5, 94.72, 62.32, -78.0]]), ...BEE.map(([t, ...p]) => ({ t: clock(t), on: 'car', at: p })), ...spots([[20.5, 100.6, 62.3, -75.9], [21.0, 103.4, 61.8, -74.4], [21.6, 107.5, 60.9, -72.6]])] };
+// it comes home: round the tree by the south and east, towards the lens and on to the twig; then it turns its head and looks at us with the same eye as in the morning
+const LANDS = clock(57.9), before = s => +alone.back(alone(LANDS) - s).toFixed(4);
+birds.home = { kind: 'parrot', seed: 3, pace: 1, from: clock(56.2), calm: [[clock(58.5), .3], [clock(58.95), 1]], pose: { lid: [[clock(59.35), 0], [clock(59.8), 1]], pupil: [[clock(58.4), .5], [clock(59.2), .75]], gaze: [[clock(58.05), 0], [clock(58.6), 1]] }, land: { t: LANDS, at: ROOST, ahead: dir(TURNED), along: dir(5), perch: .009 }, as: { look: add(E1, dir(SEEN, 4)), eye: 'left' },
+  path: [[0, 0, 112, 0], [.1, .12, 113, -2], [.22, .37, 115, -2], [.36, .8, 119, 2], [.52, 1.45, 125, 7], [.72, 2.55, 135, 11], [.95, 4.1, 149, 14], [1.3, 6.9, 170, 15], [1.7, 10.6, 189, 14], [2.2, 15.8, 206, 13]].map(([s, l, h, e]) => ({ t: before(s), at: add(ROOST, [0, .1, 0], mul(dir(h, e), l)) })).filter((p, i, L) => !i || p.t < L[i - 1].t).reverse() };
+// one of its own is asleep behind it in the morning, another looks up in the evening
+birds.sleeper = { kind: 'parrot', seed: 12, pace: .6, to: clock(9), sit: { branch: 'perch', s: 1.8, ahead: dir(266) }, as: { move: 'sleep' } };
+birds.mate = { kind: 'parrot', seed: 15, pace: .8, from: clock(54), sit: { at: add(ROOST, mul(dir(5), .27)), ahead: dir(TURNED - 14), along: dir(5), perch: .009 } };
+const cast = {
+  car: { kind: 'ev', tint: 'pale teal', windows: 'front', path: 'crooked', t: clock(18.3), from: 59.05, seed: 4, crew: { riders: 1, empty: ['front', 'backL', 'backM'] } },
+  cab: { kind: 'powell', path: 'hyde', t: clock(25), from: 27.44, through: 'west', number: 23, seed: 3 },
+  ...birds,
+  flat: { kind: 'home', house: 77, from: clock(30.4), to: clock(36.9), open: [{ no: 18, t: clock(30.5) }, { no: 0, t: clock(36.5) }] },
+};
+const shots = [
+  { name: 'The eye', length: clock(10.1), day: 179, hour: 5.87, through: true, fade: { in: .25 } },
+  { name: 'Lombard Street', length: +(clock(41.7) - clock(10.1)).toFixed(3), day: 179, hour: 8.27, through: true },
+  { name: 'A day', length: +(clock(47.1) - clock(41.7)).toFixed(3), day: 179, hour: 20.8, through: true },
+  { name: 'Lanterns', length: +(60 - clock(47.1)).toFixed(3), day: 179, hour: 20.97, fade: { out: .3 }, events: [{ t: +(57.3 - clock(47.1)).toFixed(3), say: '© OpenStreetMap contributors, City and County of San Francisco, USGS', place: 'corner', for: 2.5, size: .55 }] },
+];
+if (process.env.WITH) for (const n of process.env.WITH.split(',')) { if (n === 'bee') { cast.bee = bee; cast.car.gaze = { driver: 'bee', backR: 'bee' }; } } // whoever is built already
+export const film = { name: 'As the Parrot Flies', size: [3840, 2160], fps: 60, samples: 32, shutter: 180, camera: P, cast, shots };
+const text = '{\n' + Object.entries(film).map(([k, v]) => `  ${JSON.stringify(k)}: ` + (k === 'camera' || k === 'shots' ? '[\n' + v.map(p => '    ' + JSON.stringify(p)).join(',\n') + '\n  ]' : k === 'cast' ? '{\n' + Object.entries(v).map(([n, o]) => `    ${JSON.stringify(n)}: ${JSON.stringify(o)}`).join(',\n') + '\n  }' : JSON.stringify(v))).join(',\n') + '\n}\n', me = fileURLToPath(import.meta.url);
+if (process.argv[1] && path.resolve(process.argv[1]) === me) { fs.writeFileSync(process.argv[2] ?? path.resolve(me, '../../../films/showcase.json'), text); console.log(P.length, 'points,', shots.reduce((s, q) => s + q.length, 0).toFixed(2), 's'); }
