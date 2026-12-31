@@ -5,7 +5,7 @@ import { areas, walls } from './ground.js';
 import { groundAt } from './level.js';
 import { BARK, dice, GUM as PALE, leaf, RED } from './litter.js';
 import { BENCHES, BINS, BOARD, GUM, LAMPS, PARK, SHRUBS } from './places.js';
-import { DECK, PARAPET, arc, noise, world } from './plan.js';
+import { DECK, PARAPET, STAIR_W, arc, noise, world } from './plan.js';
 import { bench, bin, board, cup, GLOBE, lamp, stand } from './props.js';
 plain('hill-leaf', 'concrete', { weather: [0, 0, 0, 0] });
 const { PI, abs, cos, exp, floor, hypot, max, min, sin, sqrt } = Math, on = ([a, b]) => { const [x, z] = world(a, b); return [x, groundAt(x, z)?.y ?? 90, z]; }, mix = (a, b, t) => [16, 8, 0].reduce((o, k) => o | Math.round((a >> k & 255) + ((b >> k & 255) - (a >> k & 255)) * t) << k, 0);
@@ -15,16 +15,16 @@ function shrub(G, [x, y, z], r, h, seed, near) {
   const R = dice(seed * 7 + 3), a0 = R() * 2 * PI, L = [[x, y, z, r * 0.74, h * 0.97]]; for (let i = 0; i < 5; i++) { const a = a0 + (i + 0.6 * R()) * 2 * PI / 5, k = 0.44 + 0.14 * R(), d = r * (1 - k) * (0.85 + 0.2 * R()), up = h * (i % 2 ? 0.05 : 0.22 + 0.16 * R()); L.push([x + cos(a) * d, y + up, z + sin(a) * d, r * k, min(h - up, h * (0.42 + 0.34 * R()))]); }
   L.forEach((q, i) => mound(G, q, seed + i * 5, near, L, i === 0));
 }
-function mound(G, [x, y, z, r, h], seed, near, all, stems) {
+function mound(G, [x, y, z, r, h], seed, near, all, stems, tones = [0x33451f, 0x566c36]) {
   const other = all.filter(q => q[0] !== x || q[2] !== z), hidden = p => other.some(q => { const H = q[4] / 2, v = (p[1] - q[1] - H - 0.08) / H; return (hypot(p[0] - q[0], p[2] - q[2]) / q[3]) ** 2 + v * v < 0.72; });
   const R = dice(seed), low = stems ? 0.16 : 0.04, half = (h - low) / 2, mid = y + low + half, full = v => (1 - abs(v) ** 2.5) ** 0.4 / sqrt(max(1e-4, 1 - v * v)), lump = (u, v, w) => 1 + 0.42 * (noise(u * 1.6 + seed * 3.1 + w, v * 1.6 + w * 1.3 + 9) - 0.5) + 0.22 * (noise(u * 3.9 + w * 2 + 7, v * 3.9 + seed) - 0.5) + 0.12 * (noise(u * 9 + w * 5, v * 9 + w * 4 + seed) - 0.5);
   const at = (u, v, w, k) => { const l = lump(u, v, w) * k, f = min(1.45, full(v)); return [x + u * r * l * f, mid + v * half * (1 + (l - 1) * 0.6), z + w * r * l * f]; };
   const n = near ? (stems ? 26 : 18) : 7, m = near ? (stems ? 14 : 10) : 4, o = G.n; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const a = (i % n) / n * 2 * PI, e = (j / m - 0.5) * PI * 0.985, u = cos(e) * cos(a), v = sin(e), w = cos(e) * sin(a), k = noise(u * 7 + w * 5 + seed, v * 8 + w * 6); G.use(near ? mix(0x222c17, 0x46572d, k) : mix(0x2f3c20, 0x4b5c31, 0.4 + 0.4 * v + 0.2 * k), { sty: STY['hill-leaf'], rough: 0.85, ao: near ? 0.72 + 0.24 * v : 0.74 + 0.24 * v }); G.v(...at(u, v, w, near ? 0.93 : 1), u, v, w, 0, 0); }
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const a = o + j * (n + 1) + i, b = a + n + 1; G.t(a, b, b + 1); G.t(a, b + 1, a + 1); }
   for (let i = 0; i < (stems ? near ? 5 : 1 : 0); i++) { const a = R() * 2 * PI, d = 0.12 + 0.2 * R(); G.use(0x4b4035, { sty: STY['hill-leaf'], rough: 0.9, ao: 0.7 }); G.tube(x + cos(a) * d, y - 0.15, z + sin(a) * d, x + cos(a) * r * 0.45, y + low + half * 0.4, z + sin(a) * r * 0.45, 0.045, 0.028, near ? 7 : 4); } if (!near) return;
-  const N = floor((stems ? 560 : 440) * r * (r + h)); for (let i = 0; i < N; i++) { // leaves stand round the ends of the shoots, tilted outwards and up
-    const v = 0.985 - 1.97 * (i + R()) / N, a = i * 2.39996 + R(), q = sqrt(max(0, 1 - v * v)), u = q * cos(a), w = q * sin(a), deep = R(), p = at(u, v, w, 0.935 + 0.13 * deep ** 1.6), L = 0.095 + 0.07 * R(), W = L * (0.42 + 0.16 * R()); let nx = u + (R() - 0.5) * 1.1, ny = v * 0.8 + 0.3 + (R() - 0.5) * 0.9, nz = w + (R() - 0.5) * 1.1; const l = hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
-    const t = R() * 2 * PI; let tx = cos(t), ty = 0.35 * (R() - 0.2), tz = sin(t); const d = tx * nx + ty * ny + tz * nz; tx -= d * nx; ty -= d * ny; tz -= d * nz; const s = hypot(tx, ty, tz) || 1; tx /= s; ty /= s; tz /= s; const bx = ny * tz - nz * ty, by = nz * tx - nx * tz, bz = nx * ty - ny * tx, young = deep > 0.72 && v > -0.3 ? R() * noise(u * 3 + 5 + seed, w * 3 + v * 3) * 1.5 : 0; if (hidden(p)) continue; const col = shade(mix(mix(0x33451f, 0x566c36, R()), 0x86964a, min(1, young * 0.7)), 0.82 + 0.36 * R()), b = G.n;
+  const N = floor((stems ? 560 : 440) * r * (r + h) * (r < 0.6 ? 1.5 : 1)), small = min(1, 0.45 + r * 0.7); for (let i = 0; i < N; i++) { // leaves stand round the ends of the shoots, tilted outwards and up
+    const v = 0.985 - 1.97 * (i + R()) / N, a = i * 2.39996 + R(), q = sqrt(max(0, 1 - v * v)), u = q * cos(a), w = q * sin(a), deep = R(), p = at(u, v, w, 0.935 + 0.13 * deep ** 1.6), L = (0.095 + 0.07 * R()) * small, W = L * (0.42 + 0.16 * R()); let nx = u + (R() - 0.5) * 1.1, ny = v * 0.8 + 0.3 + (R() - 0.5) * 0.9, nz = w + (R() - 0.5) * 1.1; const l = hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
+    const t = R() * 2 * PI; let tx = cos(t), ty = 0.35 * (R() - 0.2), tz = sin(t); const d = tx * nx + ty * ny + tz * nz; tx -= d * nx; ty -= d * ny; tz -= d * nz; const s = hypot(tx, ty, tz) || 1; tx /= s; ty /= s; tz /= s; const bx = ny * tz - nz * ty, by = nz * tx - nx * tz, bz = nx * ty - ny * tx, young = deep > 0.72 && v > -0.3 ? R() * noise(u * 3 + 5 + seed, w * 3 + v * 3) * 1.5 : 0; if (hidden(p)) continue; const col = shade(mix(mix(tones[0], tones[1], R()), 0x86964a, min(1, young * 0.7)), 0.82 + 0.36 * R()), b = G.n;
     G.use(col, { sty: STY['hill-leaf'], rough: 0.48, ao: 0.5 + 0.45 * deep + 0.05 * v }); const f = (s1, s2, up) => G.v(p[0] + tx * s1 + bx * s2 + nx * up, p[1] + ty * s1 + by * s2 + ny * up, p[2] + tz * s1 + bz * s2 + nz * up, nx * 0.6 + u * 0.4, ny * 0.6 + v * 0.4, nz * 0.6 + w * 0.4, 0, 0); f(-L / 2, 0, 0); f(L * 0.02, -W / 2, 0.007); f(L / 2, 0, -0.005); f(L * 0.02, W / 2, 0.007); G.t(b, b + 1, b + 2); G.t(b, b + 2, b + 3);
   }
 }
@@ -49,7 +49,7 @@ function tufts(G) {
 }
 
 // ---- soft edges and small dirt: crumbs of the one kind of ground scattered over the other, soil that rain washes out of beds, old chewing gum where many people walk
-const GREEN = 0x46562c, STRAW = 0x67653f, num = c => parseInt(c.slice(1), 16);
+const num = c => parseInt(c.slice(1), 16), toneOf = n => num(areas.find(a => a.name === n).pave.colour), GREEN = toneOf('Pioneer Park, lawn'), STRAW = toneOf('Worn lawn');
 function crumbs(G) {
   const R = dice(23), bit = (x, y, z, r, long, col, n) => { const t = R() * 2 * PI, c = cos(t), s = sin(t), o = G.n; G.use(shade(col, 0.86 + 0.28 * R()), { sty: STY['hill-leaf'], rough: 0.92 }); G.v(x, y + 0.0015, z, 0, 1, 0, 0, 0); for (let i = 0; i < n; i++) { const a = -i / n * 2 * PI, k = r * (0.62 + 0.62 * R()), u = cos(a) * k * long, v = sin(a) * k; G.v(x + u * c - v * s, y, z + u * s + v * c, 0, 1, 0, 0, 0); } for (let i = 0; i < n; i++) G.t(o, o + 1 + i, o + 1 + (i + 1) % n); }, far = (x, z) => hypot(x - PARK.at[0], z - PARK.at[1]) > PARK.r - 0.3;
   for (const a of areas) { // the rims of the worn places
@@ -57,6 +57,25 @@ function crumbs(G) {
   }
   for (const { a, b, half } of LINES) { const L = hypot(b[0] - a[0], b[1] - a[1]); for (let l = R() * 0.1; l < L; l += 0.03 + 0.14 * R()) { const m = R() < 0.5 ? -1 : 1, f = R(), o = m * (half + 0.01 + 0.30 * f * f), t = l / L, x = a[0] + (b[0] - a[0]) * t - (b[1] - a[1]) / L * o, z = a[1] + (b[1] - a[1]) * t + (b[0] - a[0]) / L * o, g = far(x, z) ? null : groundAt(x, z); if (!g || !/path|Plaza|terrace|bend|Round place|Broad/.test(g.name)) continue; bit(x, g.y + 0.002, z, 0.005 + 0.02 * R() * R(), 1 + R(), R() < 0.7 ? 0x4e4438 : 0x6b6152, 4); } }
   for (let i = 0; i < 900; i++) { const a = -13.4 + R() * 25, b = -17 + R() * 32, x0 = world(a, b), k = R(); if (inside(BLOCK, a, b) || noise(a / 2.1 + 3, b / 2.1) < 0.35 + 0.35 * k) continue; const g = groundAt(...x0); if (g && /path|Plaza|terrace|bend/.test(g.name) && gap(...x0) > 0.05) bit(x0[0], g.y + 0.0015, x0[1], 0.008 + 0.012 * R(), 1 + 0.4 * R(), k < 0.2 ? 0x8f877c : 0x3c3833, 7); }
+}
+
+// ---- what gardeners have planted in the beds: clumps of strap leaves with rusty tips, blue balls of agapanthus on bare stalks, small shrubs, bare mulch between them
+function straps(G, x, y, z, R, big, bloom) {
+  const warm = R(), n = 16 + floor(R() * 12), a0 = R() * 2 * PI, q = { sty: STY['hill-leaf'], rough: 0.55 }; for (let i = 0; i < n; i++) {
+    const a = a0 + i * 2.39996, c = cos(a), s = sin(a), k = sqrt((i + R()) / n), l = big * (0.75 + 0.5 * R()), w = 0.011 + 0.008 * R(), rise = 1 - 0.55 * k, pts = [[0.03 * k, -0.02], [0.30 * k + 0.06, 0.52 * rise + 0.12], [0.62 * k + 0.10, 0.74 * rise + 0.06], [0.98 * k + 0.12, 0.52 * rise - 0.10 * k]].map(([d, h]) => [x + c * d * l, y + h * l, z + s * d * l]), tip = R() < 0.2 + 0.5 * warm ? 0xa0682f : 0x7d9246, cols = [0x3c4a24, 0x55702f, 0x688238, tip], tone = 0.85 + 0.3 * R(), ux = -s * w, uz = c * w, b = G.n, back = R() < 0.5;
+    pts.forEach((p, j) => { G.use(shade(cols[j], tone), { ...q, ao: 0.5 + 0.16 * j }); const nx = c * 0.35, nz = s * 0.35, e = j === 3 ? 0.25 : j === 2 ? 0.8 : 1; G.v(p[0] - ux * e, p[1], p[2] - uz * e, nx, 0.9, nz, 0, 0); G.v(p[0] + ux * e, p[1], p[2] + uz * e, nx, 0.9, nz, 0, 0); }); for (let j = 0; j < 3; j++) { const o = b + j * 2; if (back) { G.t(o, o + 1, o + 3); G.t(o, o + 3, o + 2); } else { G.t(o, o + 3, o + 1); G.t(o, o + 2, o + 3); } } }
+  for (let i = 0; i < bloom; i++) { const a = R() * 2 * PI, d = 0.06 + 0.12 * R(), h = big * (1.25 + 0.5 * R()), px = x + cos(a) * d * 1.6, pz = z + sin(a) * d * 1.6, r = 0.05 + 0.02 * R(); G.use(0x5d7440, { ...q, ao: 0.8 }); G.tube(x + cos(a) * d * 0.4, y, z + sin(a) * d * 0.4, px, y + h, pz, 0.006, 0.005, 5); for (let j = 0; j < 34; j++) { const v = 1 - 1.7 * (j + 0.5) / 34, t = j * 2.39996, e = sqrt(1 - v * v), u = e * cos(t), w = e * sin(t), P = [px + u * r, y + h + 0.02 + v * r * 0.85, pz + w * r], m = 0.017; G.use(shade(R() < 0.5 ? 0x5a63b4 : 0x7680c8, 0.85 + 0.3 * R()), { ...q, ao: 0.75 + 0.2 * v }); const b = G.n; for (const [p2, q2] of [[-m, 0], [0, -m], [m, 0], [0, m]]) G.v(P[0] + (-sin(t)) * p2 + u * 0.004 - v * cos(t) * q2, P[1] + e * q2, P[2] + cos(t) * p2 + w * 0.004 - v * sin(t) * q2, u, v, w, 0, 0); G.t(b, b + 2, b + 1); G.t(b, b + 3, b + 2); G.t(b, b + 1, b + 2); G.t(b, b + 2, b + 3); } }
+}
+function beds(G) {
+  const R = dice(77), keep = [...BINS, ...LAMPS, BOARD.at, ...BENCHES.map(q => q.at)].map(p => world(...p)); for (const a of areas) { const dense = { 'Planted slope by the west stair': 0.52, 'Bed along the terrace': 0.72, 'Round beds': 0.7, 'Boxes beside the lower stairs': 0.75 }[a.name]; if (!dense) continue; const xs = a.ring.map(p => p[0]), zs = a.ring.map(p => p[1]);
+    for (let x = min(...xs); x < max(...xs); x += dense) for (let z = min(...zs); z < max(...zs); z += dense) { const px = x + (R() - 0.5) * dense * 0.8, pz = z + (R() - 0.5) * dense * 0.8, k = R(), n = noise(px / 1.9 + 20, pz / 1.9), big = R(); if (hypot(px - PARK.at[0], pz - PARK.at[1]) > PARK.r - 1 || !inside(a.ring, px, pz) || gap(px, pz) < 0.12 || keep.some(q => hypot(q[0] - px, q[1] - pz) < 0.55)) continue; const g = groundAt(px, pz); if (!g || g.name !== a.name) continue;
+      if (n < 0.46 && k < 0.8) straps(G, px, g.y, pz, R, 0.34 + 0.22 * big, k < 0.3 ? 1 + floor(R() * 2.5) : 0); else if (n > 0.52 && k < 0.42 && gap(px, pz) > 0.34) { const r = 0.26 + 0.30 * big * big; mound(G, [px, g.y - 0.04, pz, r, r * (1.2 + 0.7 * R())], floor(k * 900) + 3, true, [], false, k < 0.2 ? [0x4d6134, 0x8a9c5c] : undefined); } } }
+}
+
+// ---- pipe rails beside the stair to the west path, bent back at both ends
+function rails(G) {
+  const f = STAIR_W, y = t => f.y[0] + (f.y[1] - f.y[0]) * t, a = t => f.foot[0] + (f.head[0] - f.foot[0]) * t; G.at(0, 0, 0, 0); G.use(0x7c8790, { sty: STY.smooth, rough: 0.45 }); for (const [b, posts] of [[f.foot[1] + f.wide / 2 - 0.09, false], [f.foot[1] - f.wide / 2 + 0.09, true]]) {
+    const P = [[-0.14, 0.62, 0], [-0.17, 0.90, 0], [0, 0.92, 0], [1, 0.92, 0], [1.10, 0.92, 0.16], [1.10, 0.62, 0.16]].map(([t, h, l]) => { const [x, z] = world(a(t), b); return [x, y(min(1, max(0, t))) + h + l * 0, z]; }); for (let i = 1; i < P.length; i++) G.tube(...P[i - 1], ...P[i], 0.021, 0.021, 10); if (posts) for (const t of [0.02, 0.5, 0.98]) { const [x, z] = world(a(t), b); G.tube(x, y(t) - 0.12, z, x, y(t) + 0.92, z, 0.021, 0.021, 10); } else for (const t of [0.05, 0.5, 0.95]) { const [x, z] = world(a(t), b), [u, v] = world(a(t), b + 0.12); G.tube(x, y(t) + 0.90, z, u, y(t) + 0.86, v, 0.009, 0.009, 6); } }
 }
 
 // ---- the railing on the low wall of the deck: flat bar on top, square pickets a hand apart, a round handrail inside
@@ -70,7 +89,7 @@ export default (ctx, near) => {
   const things = ctx.geo(), green = ctx.geo(), light = ctx.geo(), grass = ctx.geo(), thin = ctx.thin();
   SHRUBS.forEach(([a, b, r, h], i) => shrub(green, on([a, b]), r * 1.06, h, 31 + i, near)); for (const p of LAMPS) { stand(things, on(p), 75); lamp(things, near); const [x, y, z] = on(p); ctx.glow([x, y + GLOBE, z], { cd: 160, reach: 14 }); }
   if (near) {
-    BENCHES.forEach((q, i) => { stand(things, on(q.at), q.face); bench(things, i * 3); }); BINS.forEach(p => { stand(things, on(p), 40); bin(things); }); stand(things, on(BOARD.at), BOARD.face); board(things); railing(things, thin); fallen(light, thin, 3600); crumbs(light); tufts(grass);
+    BENCHES.forEach((q, i) => { stand(things, on(q.at), q.face); bench(things, i * 3); }); BINS.forEach(p => { stand(things, on(p), 40); bin(things); }); stand(things, on(BOARD.at), BOARD.face); board(things); railing(things, thin); rails(things); beds(green); fallen(light, thin, 3600); crumbs(light); tufts(grass);
     { const [x, z] = world(12.46, 4.72); stand(things, [x, PARAPET.top + 0.002, z], 60); cup(things); } // somebody has left it on the parapet
   } else { for (const q of BENCHES) { stand(things, on(q.at), q.face); things.use(0x86735c, { sty: STY.smooth, rough: 0.8 }); things.box(-0.91, 0.36, 0, 0.91, 0.44, 0.45, ''); things.box(-0.91, 0.5, -0.15, 0.91, 0.88, -0.05, ''); } for (const p of BINS) { stand(things, on(p), 40); things.use(0x2a352e, { sty: STY.smooth, rough: 0.6 }); things.lathe(0, 0, [[0.29, 0], [0.3, 0.9], [0, 0.93]], 7); } }
   ctx.put('park things', things, near ? { feature: 0.02 } : {}); ctx.put('park shrubs', green, {}); if (near) { ctx.put('park leaves', light, { feature: 0.012 }); ctx.put('park grass', grass, { feature: 0.008 }); ctx.wires('park twigs and pickets', thin, { round: true, feature: 0.012 }); }
