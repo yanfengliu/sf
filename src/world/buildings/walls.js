@@ -6,14 +6,14 @@ import { aim, sees } from '../../engine/batch.js';
 import { compiled } from '../../engine/common.js';
 import { NEAR, recordOf } from '../town/record.js';
 import { away, wise } from './near.js';
-import { LAMP_HOME, lampOf, nightHour, windowLit } from './lights.js';
+import { lampOf, nightHour, windowLit } from './lights.js';
 import { PANES, own } from './walls/touch.js';
 import { brickMaterial } from './walls/brick.js';
 import { trimMaterial } from './walls/trim.js';
 
 const LAYOUT = { pos: ['position', 3, false], nor: ['aN', 4, true], tan: ['aT', 4, true], col: ['aCol', 4, true], tint: ['aTint', 4, true], uv: ['aUv', 4, false], run: ['aR', 4, false], sd: ['aSd', 4, false] };
-// PIXEL: a house takes over where a pixel covers so many metres of its wall; LEAST, MOST: but not nearer or farther than this. KEEP: what has come stays a little longer than it takes to ask for it. LOOK: pictures between two looks around. GLOW: brightness of a lit window as the wall beside it sees it, share of LAMP_HOME.
-const KINDS = { brick: brickMaterial, trim: trimMaterial }, PIXEL = 0.0085, LEAST = 8, MOST = 40, KEEP = 1.3, LOOK = 10, GLOW = 0.36, FAR = 9;
+// PIXEL: a house takes over where a pixel covers so many metres of its wall; LEAST, MOST: but not nearer or farther than this. KEEP: what has come stays a little longer than it takes to ask for it. LOOK: pictures between two looks around. PANE: brightness of a lit window as a whole, seven candela per square metre in the unit of the engine, for panes with no real room behind them; THRU: how much of the light of its room gets out, by what hangs in the window (bare, net, drapes, roller blind, slats, shutter).
+const KINDS = { brick: brickMaterial, trim: trimMaterial }, PIXEL = 0.0085, LEAST = 8, MOST = 40, KEEP = 1.3, LOOK = 10, PANE = 7 * 5.72 / 33400, THRU = [0.85, 0.64, 0.60, 0.45, 0.46, 0], FAR = 9;
 
 // A record as it can be sent. What a region adds by hand may hold functions; the helper asks the region for those itself.
 const still = o => Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v !== 'function')), sent = r => ({ ...still(r), ...(r.o2 ? { o2: still(r.o2) } : {}) });
@@ -64,11 +64,18 @@ export class Walls {
     const list = this.engine.lamps?.small?.near ?? [], d = [0, 0, 0]; let all = 0; for (const q of list) { const v = [q.at[0] - eye.x, q.at[1] - eye.y, q.at[2] - eye.z], l2 = Math.max(0.3, v[0] ** 2 + v[1] ** 2 + v[2] ** 2), l = Math.sqrt(l2), face = Math.hypot(...q.dir) > 0.5 ? Math.max(0, -(q.dir[0] * v[0] + q.dir[1] * v[1] + q.dir[2] * v[2]) / l) : 1, w = (q.cd[0] * 0.2126 + q.cd[1] * 0.7152 + q.cd[2] * 0.0722) * face / l2; all += w; for (let k = 0; k < 3; k++) d[k] += v[k] / l * w; }
     const L = Math.hypot(...d); if (L > 0.02) own.uRake.value.set(d[0] / L, d[1] / L, d[2] / L, Math.min(1, L / all) * L / (L + 0.6)); // 0.6 lux: what the sky and the far street give a wall at night
   }
+  // The real room behind a pane (../interiors/), if one stands there: the one that has a window with the same middle. Remembered as long as the house keeps these rooms.
+  room(h, w) {
+    const I = this.sf.inside, n = +h.key.slice(1), rooms = I?.houses?.get(h.key[0] === 'h' ? n : I.stock.first + n)?.rooms ?? null; if (w.rooms === rooms) return w.room; w.rooms = rooms; w.room = null; if (!rooms) return null;
+    const x = w.p[0] + w.u[0] / 2, y = w.p[1] + w.h / 2, z = w.p[2] + w.u[2] / 2; let least = 0.7; for (const r of rooms.values()) for (const q of r.wins) { const d = Math.abs(q[0] - x) + Math.abs(q[1] - y) + Math.abs(q[2] - z); if (d < least) { least = d; w.room = r; } } return w.room;
+  }
+  // What a pane sends out, red, green, blue: where a real room lies behind it the light that its lamps throw on the window from inside, also when somebody has switched them; else that of a painted one, if a light is on there. null: it is dark.
+  shine(h, w, hour) { const r = this.room(h, w), k = THRU[w.cover] ?? 0.6; if (r?.slot >= 0) { const c = this.sf.inside.lightAt(r, w.p[0] + w.u[0] / 2, w.p[1] + w.h / 2, w.p[2] + w.u[2] / 2).map(v => v * k); return c[0] + c[1] + c[2] > 0.02 * PANE ? c : null; } return w.lit ?? r?.on ?? windowLit(w.seed, hour, w.late) ? lampOf(w.seed).map(v => v * PANE) : null; }
   // The lit windows that count for the walls near the lens, the nearest ones. The farther away and the farther down the list, the weaker, so that none of them comes or goes in one step.
   light(cam) {
-    const sun = frame.uSunDir.value; own.uWinN.value = 0; own.uRake.value.w = 0; if (frame.uNight.value <= 0) return; this.rake(cam.position); const eye = cam.position, hour = nightHour(sun), list = []; for (const h of this.homes.values()) for (const w of h.panes ?? []) { const x = Math.max(0, Math.min(1, ((eye.x - w.p[0]) * w.u[0] + (eye.z - w.p[2]) * w.u[2]) / (w.u[0] ** 2 + w.u[2] ** 2))), y = Math.max(w.p[1], Math.min(w.p[1] + w.h, eye.y)), d = Math.hypot(w.p[0] + w.u[0] * x - eye.x, y - eye.y, w.p[2] + w.u[2] * x - eye.z); if (d > FAR || w.cover === 5 || !(w.lit ?? windowLit(w.seed, hour, w.late))) continue; list.push([d, w]); }
-    list.sort((a, b) => a[0] - b[0]); const end = Math.min(FAR, list[PANES]?.[0] ?? FAR), n = Math.min(PANES, list.length); own.uWinN.value = n; const L = +LAMP_HOME * GLOW * frame.uNight.value;
-    for (let i = 0; i < n; i++) { const [d, w] = list[i], c = lampOf(w.seed); own.uWinA.value[i].set(w.p[0] - eye.x, w.p[1] - eye.y, w.p[2] - eye.z, Math.min(1, (end - d) / (0.25 * end + 1e-3))); own.uWinB.value[i].set(w.u[0], 0, w.u[2], w.h); own.uWinC.value[i].set(c[0] * L, c[1] * L, c[2] * L, 0); }
+    const sun = frame.uSunDir.value; own.uWinN.value = 0; own.uRake.value.w = 0; if (frame.uNight.value <= 0) return; this.rake(cam.position); const eye = cam.position, hour = nightHour(sun), list = []; for (const h of this.homes.values()) for (const w of h.panes ?? []) { const x = Math.max(0, Math.min(1, ((eye.x - w.p[0]) * w.u[0] + (eye.z - w.p[2]) * w.u[2]) / (w.u[0] ** 2 + w.u[2] ** 2))), y = Math.max(w.p[1], Math.min(w.p[1] + w.h, eye.y)), d = Math.hypot(w.p[0] + w.u[0] * x - eye.x, y - eye.y, w.p[2] + w.u[2] * x - eye.z); if (d > FAR || w.cover === 5) continue; const c = this.shine(h, w, hour); if (c) list.push([d, w, c]); }
+    list.sort((a, b) => a[0] - b[0]); const end = Math.min(FAR, list[PANES]?.[0] ?? FAR), n = Math.min(PANES, list.length); own.uWinN.value = n; const L = frame.uNight.value;
+    for (let i = 0; i < n; i++) { const [d, w, c] = list[i]; own.uWinA.value[i].set(w.p[0] - eye.x, w.p[1] - eye.y, w.p[2] - eye.z, Math.min(1, (end - d) / (0.25 * end + 1e-3))); own.uWinB.value[i].set(w.u[0], 0, w.u[2], w.h); own.uWinC.value[i].set(c[0] * L, c[1] * L, c[2] * L, 0); }
   }
   // Before every picture: one house at most is put up. One without such walls needs no program, it is only remembered.
   flush() {
