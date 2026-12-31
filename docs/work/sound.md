@@ -31,7 +31,7 @@ Slow motion pulls the sounds of the city down like a slowed tape, but not all th
 
 `passing.mjs` reads the roofs and trees along the way from the same files as the page (`public/world`). They make the swells and lulls of the wind. Without these files there is a warning, and the wind is only wind.
 
-`mix.mjs` holds who leads when (`leads`). The others step back by 3 to 7 decibels, only while the leader really sounds. From the first movement of the lid everything fades, and with the closed lid there is silence to the last sample.
+`mix.mjs` holds who leads when (`leads`). The others step back by 3 to 7 decibels, by 9 beside the gull and by 10 while the lens is at the flower with the bee, and only while the leader really sounds. From the first movement of the lid everything fades, and with the closed lid there is silence to the last sample.
 
 ## What is what, and where its figures come from
 
