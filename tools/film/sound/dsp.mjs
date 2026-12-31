@@ -38,24 +38,26 @@ export const peak = x => { let p = 0; for (let i = 0; i < x.length; i++) { const
 export const level = (x, to = 1) => { const p = peak(x); if (p > 0) for (let i = 0; i < x.length; i++) x[i] *= to / p; return x; };
 
 // ---- filters. Cut-off and width may be curves.
+// After a sound has ended, the memory of a filter fades for ever and ends among numbers so small that the processor needs a hundred times as long for each. So below 1e-18 it is nothing, and nothing through an empty filter is not worked out.
+export const faint = (a, b) => a < 1e-18 && a > -1e-18 && b < 1e-18 && b > -1e-18, still = (x, i, e) => { for (; i < e; i++) if (x[i] !== 0) return false; return true; };
 // kind: low, high, band (peak stays at 1), notch. After Zavalishin, stands still or moving
 export function svf(x, kind, f, q = 0.707, y = new Float32Array(x.length)) {
   const n = x.length, cf = isCurve(f), cq = isCurve(q); let s1 = 0, s2 = 0, g = tan(PI * clamp(cf ? f[0] : f, 5, 22000) / RATE), k = 1 / (cq ? q[0] : q); const m = kind === 'low' ? 0 : kind === 'band' ? 1 : kind === 'high' ? 2 : 3;
-  for (let j = 0, i = 0; i < n; j++) { const e = min(n, i + STEP); let g1 = g, k1 = k; if (cf) g1 = tan(PI * clamp(f[min(j + 1, f.length - 1)], 5, 22000) / RATE); if (cq) k1 = 1 / q[min(j + 1, q.length - 1)]; const dg = (g1 - g) / STEP, dk = (k1 - k) / STEP;
+  for (let j = 0, i = 0; i < n; j++) { const e = min(n, i + STEP); let g1 = g, k1 = k; if (cf) g1 = tan(PI * clamp(f[min(j + 1, f.length - 1)], 5, 22000) / RATE); if (cq) k1 = 1 / q[min(j + 1, q.length - 1)]; const dg = (g1 - g) / STEP, dk = (k1 - k) / STEP; if (faint(s1, s2)) { s1 = s2 = 0; if (still(x, i, e)) { y.fill(0, i, e); i = e; g = g1; k = k1; continue; } }
     for (; i < e; i++) { const a1 = 1 / (1 + g * (g + k)), a2 = g * a1, v3 = x[i] - s2, v1 = a1 * s1 + a2 * v3, v2 = s2 + a2 * s1 + g * a2 * v3; s1 = 2 * v1 - s1; s2 = 2 * v2 - s2; y[i] = m === 0 ? v2 : m === 1 ? k * v1 : m === 2 ? x[i] - k * v1 - v2 : x[i] - k * v1; g += dg; k += dk; } g = g1; k = k1; }
   return y;
 }
 export const low = (x, f, q) => svf(x, 'low', f, q), high = (x, f, q) => svf(x, 'high', f, q), band = (x, f, q) => svf(x, 'band', f, q);
 // One gentle slope (6 dB an octave)
-export function slope(x, f, y = new Float32Array(x.length)) { const n = x.length, c = isCurve(f), kOf = v => 1 - exp(-TAU * clamp(v, 1, 23000) / RATE); let s = 0, k = kOf(c ? f[0] : f); for (let j = 0, i = 0; i < n; j++) { const e = min(n, i + STEP), k1 = c ? kOf(f[min(j + 1, f.length - 1)]) : k, d = (k1 - k) / STEP; for (; i < e; i++) { s += k * (x[i] - s); y[i] = s; k += d; } k = k1; } return y; }
+export function slope(x, f, y = new Float32Array(x.length)) { const n = x.length, c = isCurve(f), kOf = v => 1 - exp(-TAU * clamp(v, 1, 23000) / RATE); let s = 0, k = kOf(c ? f[0] : f); for (let j = 0, i = 0; i < n; j++) { const e = min(n, i + STEP), k1 = c ? kOf(f[min(j + 1, f.length - 1)]) : k, d = (k1 - k) / STEP; if (faint(s, 0)) { s = 0; if (still(x, i, e)) { y.fill(0, i, e); i = e; k = k1; continue; } } for (; i < e; i++) { s += k * (x[i] - s); y[i] = s; k += d; } k = k1; } return y; }
 export const rise = (x, f) => { const y = slope(x, f); for (let i = 0; i < x.length; i++) y[i] = x[i] - y[i]; return y; };
 // A bell or a shelf of `db` decibels at f (after Bristow-Johnson)
 export function tilt(x, kind, f, db, q = 0.8, y = new Float32Array(x.length)) {
   const A = 10 ** (db / 40), w = TAU * min(f, 21000) / RATE, c = cos(w), s = sin(w) / 2 / q, r = 2 * sqrt(A) * s; let b0, b1, b2, a0, a1, a2; if (kind === 'bell') { b0 = 1 + s * A; b1 = a1 = -2 * c; b2 = 1 - s * A; a0 = 1 + s / A; a2 = 1 - s / A; } else { const g = kind === 'top' ? 1 : -1, d = g * c; b0 = A * (A + 1 + (A - 1) * d + r); b1 = -g * 2 * A * (A - 1 + (A + 1) * d); b2 = A * (A + 1 + (A - 1) * d - r); a0 = A + 1 - (A - 1) * d + r; a1 = g * 2 * (A - 1 - (A + 1) * d); a2 = A + 1 - (A - 1) * d - r; }
-  b0 /= a0; b1 /= a0; b2 /= a0; a1 /= a0; a2 /= a0; let p = 0, z = 0; for (let i = 0; i < x.length; i++) { const v = x[i], o = b0 * v + p; p = b1 * v - a1 * o + z; z = b2 * v - a2 * o; y[i] = o; } return y;
+  b0 /= a0; b1 /= a0; b2 /= a0; a1 /= a0; a2 /= a0; let p = 0, z = 0; for (let i = 0; i < x.length;) { const e = min(x.length, i + STEP); if (faint(p, z)) { p = z = 0; if (still(x, i, e)) { y.fill(0, i, e); i = e; continue; } } for (; i < e; i++) { const v = x[i], o = b0 * v + p; p = b1 * v - a1 * o + z; z = b2 * v - a2 * o; y[i] = o; } } return y;
 }
 // Takes the standing part out, so that nothing pushes the membrane to one side
-export function centre(x, f = 18) { const r = 1 - TAU * f / RATE; let a = 0, b = 0; for (let i = 0; i < x.length; i++) { const v = x[i]; b = v - a + r * b; a = v; x[i] = b; } return x; }
+export function centre(x, f = 18) { const r = 1 - TAU * f / RATE; let a = 0, b = 0; for (let i = 0; i < x.length; i++) { const v = x[i]; b = v - a + r * b; if (b < 1e-18 && b > -1e-18) b = 0; a = v; x[i] = b; } return x; }
 
 // ---- time
 // A sound read from place p on, between its samples, along a curve of third degree

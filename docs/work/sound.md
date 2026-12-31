@@ -1,0 +1,70 @@
+# The sound of the film
+
+Every sound of "As the Parrot Flies" is worked out on the processor from the film's own plan: no recordings, no downloads, no music. The same film always gives the same sound, sample for sample. The score is the table "What one will hear" in [showcase.md](showcase.md); the plan of a film is explained in [film.md](film.md).
+
+Nobody who built this could hear it. It was measured, drawn and compared with published figures. The last word belongs to an ear; what only an ear can judge stands at the end.
+
+## Make it
+
+```
+node tools/film/sound.mjs films/showcase.json .cache/film/sound/showcase.wav
+node tools/film/sound.mjs films/showcase.json .cache/film/sound/showcase.wav --into renders/showcase.mp4 --out renders/showcase-sound.mp4
+```
+
+The first line makes the sound: 48 kHz, 24 bit, two sides, as long as the film, in about a quarter of a minute. The second puts it into a finished silent film and leaves every picture as it is.
+
+A WAV that exists already is used as it is. After a change of the film or of a handle make it anew first.
+
+`--begin 12.5` says that the film's file is only a part and begins at that second. `--only bee,car` and `--mute calls` choose layers, `--stems <folder>` writes each layer as a file of its own, `--picture <file.png> --from 12 --to 20` draws what one would hear, `--rows <file.png>` draws how loud each layer is.
+
+## The handles
+
+`tools/film/sound/levels.mjs` has one line for each thing one hears, in decibels: 0 is as built, 6 clearly louder, 10 about twice as loud, `null` leaves it out. The last line of that file says how loud the whole film is (-16 LUFS) and what the peaks stay below (-1.5 decibels). To try something once: `--levels wind=-3,bee=2`.
+
+## How a sound gets to its place
+
+`scene.mjs` asks the film where the lens is and how it is turned, 240 times a second, how fast the city runs, and where everybody of the cast is. No second is typed in: the moments (the bell, the bee's start, the car, the windows, the roost) are looked for in the film, so a new route needs no new sound plan. What is not in the film stays away with its sound.
+
+`space.mjs` puts a sound where its thing is: quieter and duller with the distance, first at the near ear and then at the far one, with the shadow of a head between them, higher when it comes and lower when it goes, thrown back by walls, and ringing on in rooms. The two ears sit on the lens and turn with it.
+
+Slow motion pulls the sounds of the city down like a slowed tape, but not all the way: at a twentieth of the speed a true tape would leave only rumble. When something happens follows the city's time exactly; how low it sounds follows it by a share that differs from thing to thing. The wind at the lens keeps the time of the lens. When the city runs faster than life nothing squeaks, there is only more of it.
+
+`passing.mjs` reads the roofs and trees along the way from the same files as the page (`public/world`). They make the swells and lulls of the wind. Without these files there is a warning, and the wind is only wind.
+
+`mix.mjs` holds who leads when (`leads`). The others step back by 3 to 6 decibels, only while the leader really sounds. From the first movement of the lid everything fades, and with the closed lid there is silence to the last sample.
+
+## What is what, and where its figures come from
+
+- Wind and what passes (`layers/wind.mjs`): a soft roar that falls by more than 6 decibels an octave, gusts within gusts, a swell on the side where a roof, a crown or a tower goes by, and a moment of stillness behind it. The beats of the bird ahead can be felt in it.
+- Wings (`layers/wings.mjs`): each beat follows the beat of the bird in the picture. The stroke down pushes air, the vanes shake in it, on the way up the feathers open and rattle softly. In the flat the parrot calls from the window, comes in from the left, passes over our heads and is gone to the right; the lens turns after it. Down the brick wall it leads between the windows and steps back before each of them.
+- Calls (`layers/calls.mjs`): cherry-headed conures. A stack of overtones over 0.6 to 1.3 kHz, strongest between 2 and 5 kHz, whose pitch trembles 45 to 80 times a second; screams in two syllables, short cries in flight, small talk and murmurs on the branch. Every bird has a voice of its own. After published descriptions and sonograms of parakeets of this family.
+- Gulls (same file): western gull after a sonogram of the National Park Service: three notes a second, an arch from 1 to 1.55 kHz, the first overtone strongest.
+- Bee (`layers/bee.mjs`): 230 strokes a second (honeybees: 210 to 240), two pushes of air for each. In slow motion there are fewer strokes, down to a purr of which one hears every one.
+- Electric car and the line before and behind it (`layers/car.mjs`): the orders of a motor with a gear of 9 to 1, the soft chord that warns people at walking pace, a brick under the tyres every ten centimetres, a relay as indicator, leather. The four others idle.
+- Cable car (`layers/cable.mjs`): the rope in its trough, the lever's pawl from the car's own movement, jaws that take hold, wheels, and a bronze dish of 26.5 cm with tones at 1 to 2.6 to 4.8 to 7.5, each of them double.
+- Church (`layers/bells.mjs`): one stroke of a bell of about a ton: hum, prime, minor third, fifth, octave and the row above, in pairs that beat. Its pitch falls as we pass.
+- Fog horns (same file): the bridge has two tones in the middle and a lower one at the south tower, as the bridge district describes them. Their notes are published nowhere; ours are estimated from the length of the trumpets.
+- Bridge (`layers/bridge.mjs`): since its railing was renewed in 2020 it sings in a west wind, between 280 and 700 Hz, mostly near 440. The chord goes with us over the evening city until the first window.
+- Coffee (`layers/coffee.mjs`): each bead of water that is drawn makes its click and mostly a bubble. A bubble of radius r sings at 3.26 / r hertz (Minnaert 1933) and dies away as in van den Doel 2005.
+- Flat (`layers/home.mjs`): a clock five times a second of the city's time, a spoon on a cup, a newspaper, the nets at both windows, and the purr of the cat, 25 to 28 knocks a second of its own time, brighter when it breathes in.
+- People (`layers/voices.mjs`): a throat and a mouth, no words. Vowels bend towards the consonant beside them, phrases rise at the stressed syllable and sink to the end. Their average over 40 seconds was laid over the published average of speech (Byrne and others 1994): the man's voice lies within 5 decibels of it, the woman's within 8. On the stairs of the crooked block they talk, laugh and take pictures; on Grant Avenue we fly past a game with tiles, somebody who laughs, the open door of a restaurant, people in talk, and a tyre on wet asphalt.
+- Three windows (same file): homework and a pan, cards and tea, a television and linen, each dulled by its pane and clearest when the lens stands before it.
+- Washing, feathers and breath, leaves, crickets (2.8 and 4.6 kHz), the Bay Bridge far off: `washing.mjs`, `close.mjs`, `air.mjs`, `bridge.mjs`.
+
+## In the film's file
+
+The browser that records the films also packs the sound: AAC, 192 kbit/s, two sides. Where it cannot, Opus is used. The packed sound is unpacked again and laid over the original, so that a shift would be known and written into the file. Pictures and sound lie in turns of half a second (`into.mjs`, `join.mjs`, `src/app/film/mp4.js`). A film without sound comes out exactly as before. Pieces of a long film are joined first and get their sound afterwards.
+
+## The test
+
+`node tools/soundtest.mjs` needs no browser and takes about half a minute. It makes the whole mix once and every second layer again and compares them, looks for jumps, for a standing part, for peaks and for silence after the lid, asks at each stretch whether the leader can be heard through everything else, and reads back from a film's file when each picture and each packet of sound is due. `--table` prints how loud each chapter is and who leads when.
+
+## What only an ear can judge
+
+- Whether the parrots sound like parrots or like a machine that screams. Their figures are right; charm is not a figure.
+- Whether voices without words are pleasant or uncanny, most of all where time is slow: on the stairs from 14 to 20 s and behind the three panes.
+- Whether the bee inside the car is close enough to be exciting and far enough not to annoy.
+- Whether the wind reads as speed. It was an even hiss once; since then it is quieter, darker and has gaps.
+- Whether the chord of the bridge is wonder or music. If it is too much like music: `bridge=-4`.
+- Whether the call from the kitchen window at 32.6 s is a joy or a fright. If it is a fright: the first line of `ours('guest', …)` in `calls.mjs`.
+- Everything about small loudspeakers: the wings, the purr and the horns live partly below 150 Hz, where a telephone gives back little.

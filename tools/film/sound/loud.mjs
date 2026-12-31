@@ -1,10 +1,13 @@
 // How loud something is and how high its peaks go, by the rules of the broadcasters (ITU-R BS.1770), the brake that keeps the peaks below a line, and WAV files.
-import fs from 'node:fs'; import { RATE, clamp, points, STEP } from './dsp.mjs';
+import fs from 'node:fs'; import { RATE, clamp, points, STEP, faint, still } from './dsp.mjs';
 const { max, min, abs, log10, exp, sin, cos, PI, ceil, round } = Math, SILENCE = -120;
 
 // The ear's weighting: a shelf for the head and a slope for the bass, coefficients of the standard for 48 kHz
 const K1 = [1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585], K2 = [1, -2, 1, -1.99004745483398, 0.99007225036621];
-function weigh(x) { const y = new Float32Array(x.length); let a = 0, b = 0, c = 0, d = 0; for (let i = 0; i < x.length; i++) { const v = x[i], u = K1[0] * v + a; a = K1[1] * v - K1[3] * u + b; b = K1[2] * v - K1[4] * u; const w = u + c; c = K2[1] * u - K2[3] * w + d; d = K2[2] * u - K2[4] * w; y[i] = w; } return y; }
+function weigh(x) {
+  const n = x.length, y = new Float32Array(n), [p0, p1, p2, p3, p4] = K1, [, q1, q2, q3, q4] = K2; let a = 0, b = 0, c = 0, d = 0; for (let i = 0; i < n;) { const e = min(n, i + 256); if (faint(a, b) && faint(c, d)) { a = b = c = d = 0; if (still(x, i, e)) { i = e; continue; } }
+    for (; i < e; i++) { const v = x[i], u = p0 * v + a; a = p1 * v - p3 * u + b; b = p2 * v - p4 * u; const w = u + c; c = q1 * u - q3 * w + d; d = q2 * u - q4 * w; y[i] = w; } } return y;
+}
 // Power of both sides together, summed up in pieces of `piece` seconds
 export function powers({ L, R }, piece = 0.1) { const n = round(piece * RATE), m = Math.floor(L.length / n), P = new Float64Array(m), l = weigh(L), r = weigh(R); for (let k = 0; k < m; k++) { let s = 0; for (let i = k * n; i < (k + 1) * n; i++) s += l[i] * l[i] + r[i] * r[i]; P[k] = s / n; } return P; }
 export const lufs = p => p > 0 ? max(SILENCE, -0.691 + 10 * log10(p)) : SILENCE;
@@ -17,12 +20,13 @@ export function range(S, P = powers(S)) { const W = []; for (let i = 0; i + 30 <
 
 // Peaks between the samples: four times as many, by a filter of 12 points each
 const PHASES = [0, 1, 2, 3].map(p => { const h = new Float64Array(12); let s = 0; for (let i = 0; i < 12; i++) { const x = i - 5.5 + 0.5 - p / 4, w = 0.5 + 0.5 * cos(PI * clamp(x / 6.2, -1, 1)); h[i] = (abs(x) < 1e-9 ? 1 : sin(PI * x) / PI / x) * w; s += h[i]; } return h.map(v => v / s); });
-export function truePeaks(x) { const n = x.length, y = new Float32Array(n); for (let i = 0; i < n; i++) { let m = abs(x[i]); if (m > 0.02) for (let p = 1; p < 4; p++) { const h = PHASES[p]; let s = 0; for (let k = 0; k < 12; k++) { const j = i + k - 5; if (j >= 0 && j < n) s += x[j] * h[k]; } if (s < 0) s = -s; if (s > m) m = s; } y[i] = m; } return y; }
-export const truePeak = ({ L, R }) => 20 * log10(max(1e-9, truePeaks(L).reduce((a, b) => max(a, b), 0), truePeaks(R).reduce((a, b) => max(a, b), 0)));
+// from: below this nobody asks what lies between the samples (between two samples a sound can hardly rise to three times of what they are)
+export function truePeaks(x, from = 0.02) { const n = x.length, y = new Float32Array(n); for (let i = 0; i < n; i++) { let m = abs(x[i]); if (m > from) for (let p = 1; p < 4; p++) { const h = PHASES[p]; let s = 0; if (i >= 5 && i + 7 <= n) for (let k = 0, j = i - 5; k < 12; k++, j++) s += x[j] * h[k]; else for (let k = 0; k < 12; k++) { const j = i + k - 5; if (j >= 0 && j < n) s += x[j] * h[k]; } if (s < 0) s = -s; if (s > m) m = s; } y[i] = m; } return y; }
+export const truePeak = ({ L, R }) => { let top = 1e-9; for (const x of [L, R]) for (let i = 0; i < x.length; i++) { const v = abs(x[i]); if (v > top) top = v; } const from = top * 0.3; for (const x of [L, R]) { const y = truePeaks(x, from); for (let i = 0; i < y.length; i++) if (y[i] > top) top = y[i]; } return 20 * log10(top); };
 
 // The brake: looks `ahead` ms in front, takes back both sides together before a peak comes and lets go within `back` ms. top: decibels. Gives back how much it took at most.
 export function brake({ L, R }, top = -1.5, ahead = 4, back = 120) {
-  const n = L.length, a = truePeaks(L), b = truePeaks(R), T = 10 ** (top / 20), w = round(ahead / 1000 * RATE), need = new Float32Array(n), q = new Int32Array(n); for (let i = 0; i < n; i++) { const p = max(a[i], b[i]); need[i] = p > T ? T / p : 1; }
+  const n = L.length, T = 10 ** (top / 20), a = truePeaks(L, T * 0.3), b = truePeaks(R, T * 0.3), w = round(ahead / 1000 * RATE), need = new Float32Array(n), q = new Int32Array(n); for (let i = 0; i < n; i++) { const p = max(a[i], b[i]); need[i] = p > T ? T / p : 1; }
   const least = new Float32Array(n); { let h = 0, t = 0; for (let i = 0; i < n + w; i++) { if (i < n) { while (t > h && need[q[t - 1]] >= need[i]) t--; q[t++] = i; } const c = i - w; if (c >= 0) { while (q[h] < c - w) h++; least[c] = need[q[h]]; } } } // the smallest within w samples to both sides
   const g = new Float32Array(n), up = 1 - exp(-1 / (back / 1000 * RATE)); let v = 1; for (let i = 0; i < n; i++) { v = least[i] < v ? least[i] : v + up * (least[i] - v); g[i] = v; }
   let s = 0, most = 1; const box = new Float32Array(n); for (let i = -w; i < n; i++) { s += (i + w < n ? g[i + w] : 1); if (i - 1 >= 0) s -= g[i - 1]; else if (i > -w) s -= 0; if (i >= 0) box[i] = s / min(w + 1, i + w + 1); } for (let i = 0; i < n; i++) { const k = min(box[i], need[i]); if (k < most) most = k; L[i] *= k; R[i] *= k; } return 20 * log10(most);
