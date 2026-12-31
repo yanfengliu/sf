@@ -45,8 +45,8 @@ const vec4 DEEP[6] = vec4[6](vec4(0.0075, 0.22, -1.0, 3.1), vec4(0.0060, 0.08, -
 // x: how much of the spot dust covers, y: how much of the paint is gone, z: fine scratches in the varnish
 vec3 grime(vec3 o, vec3 n, float px) {
   float up = sat(n.y), s = uGrime.w, flank = smoothstep(0.35, 0.75, abs(n.x)); vec2 p = up > 0.7 ? o.xz : mix(o.xy, o.zy, step(0.5, flank)); float a = vnoise(p * 2.3 + s), run = vnoise(vec2(p.x * 38.0 + s, p.y * 3.1)) * 0.6 + vnoise(vec2(p.x * 115.0, p.y * 7.0 + s)) * 0.4, low = smoothstep(0.80, 0.22, o.y);
-  float d = 0.018 + 0.05 * up * (0.4 + a) + low * low * (0.07 + 0.12 * a + 0.16 * low * low) * (0.78 + 0.42 * run) * (1.0 - up); for (int i = 0; i < 2; i++) { float k = o.z - (i == 0 ? uGrime.y : uGrime.z); d += 0.34 * smoothstep(0.30, 0.42, k) * smoothstep(1.05, 0.45, k) * smoothstep(0.62, 0.22, o.y) * (0.45 + 0.9 * vnoise(p * vec2(17.0, 23.0))) * flank; } d *= uGrime.x;
-  for (int i = 0; i < 2; i++) { float c = i == 0 ? 0.0066 : 0.0021; vec2 g = p / c + float(i) * 13.7, f = floor(g), r = hash22(f + s); float h = hash12(f + 3.3), w = 0.06 + 0.24 * h * h * h; d += seen(c * 0.45, px) * step(1.0 - 1.1 * d, hash12(f + 8.1)) * (0.20 + 0.35 * r.x) * (1.0 - smoothstep(w * 0.5, w, length((g - f - 0.3 - 0.4 * r) * vec2(1.0, 0.8 + 0.4 * r.y)))); } // splashes and grains, thickest where there is most
+  float d = 0.018 + 0.05 * up * (0.4 + a) + 0.045 * smoothstep(0.75, 0.97, n.y) * (0.35 + run) + low * low * (0.07 + 0.12 * a + 0.16 * low * low) * (0.78 + 0.42 * run) * (1.0 - up); for (int i = 0; i < 2; i++) { float k = o.z - (i == 0 ? uGrime.y : uGrime.z); d += 0.34 * smoothstep(0.30, 0.42, k) * smoothstep(1.05, 0.45, k) * smoothstep(0.62, 0.22, o.y) * (0.45 + 0.9 * vnoise(p * vec2(17.0, 23.0))) * flank; } d *= uGrime.x;
+  for (int i = 0; i < 2; i++) { float c = i == 0 ? 0.0066 : 0.0021; vec2 g = p / c + float(i) * 13.7, f = floor(g), r = hash22(f + s); float h = hash12(f + 3.3), w = 0.06 + 0.24 * h * h * h; d += seen(c * 0.45, px) * step(1.0 - 1.1 * d, hash12(f + 8.1)) * (0.20 + 0.35 * r.x) * (0.2 + 0.8 * low) * (1.0 - smoothstep(w * 0.5, w, length((g - f - 0.3 - 0.4 * r) * vec2(1.0, 0.8 + 0.4 * r.y)))); } // splashes and grains, thickest where there is most
   float gone = 0.0, fine = 0.0; for (int i = 0; i < 6; i++) { vec4 S = SCAR[i], D = DEEP[i]; if (D.z * o.x < 0.5) continue; vec2 q = vec2(o.z - S.x, o.y - S.y); float c = cos(S.w), e = sin(S.w); q = vec2(c * q.x + e * q.y, c * q.y - e * q.x); float u = q.x / S.z, w = q.y / D.x; if (abs(u) > 1.25 || abs(w) > 1.6) continue;
     float hair = vnoise(vec2(q.y / 0.00055 + D.w * 31.0, u * 2.6 + D.w)), rough = vnoise(vec2(q.y / 0.0021 + D.w * 7.0, u * 4.1)), k = (1.0 - smoothstep(0.55, 1.15, abs(u) + 0.35 * (rough - 0.5))) * (1.0 - smoothstep(0.5, 1.3, abs(w) + 0.5 * (rough - 0.5))); if (D.x < 0.002) { gone = max(gone, (1.0 - smoothstep(0.4, 1.0, abs(w))) * step(abs(u), 1.0) * D.y); continue; }
     fine = max(fine, k * mix(0.45, smoothstep(0.42, 0.70, hair), seen(0.0010, px))); gone = max(gone, k * smoothstep(1.02 - D.y * 0.62, 1.10 - D.y * 0.62, 0.62 * rough + 0.38 * hair + 0.10)); }
@@ -60,8 +60,12 @@ vec3 grime(vec3 o, vec3 n, float px) { float r = length(o.yz), a = atan(o.z, o.y
 float carved(vec3 o, float px) { float r = length(o.yz), a = atan(o.z, o.y), x = o.x / uTyre.z, ax = abs(x), d = 1.0; if (r > uTyre.x - 0.0125 && ax < 0.93) { float t = a * uTyre.x / 0.0245 + (ax > 0.56 ? 0.75 * sign(x) + 0.55 * x : ax > 0.19 ? 1.9 * x : 0.0), f = abs(fract(t) - 0.5), w = 0.0008 / 0.0245; if (ax > 0.19) d *= mix(1.0, smoothstep(w, w * 2.2, f), 0.75 * seen(0.0030, px)); d *= mix(1.0, 0.55, smoothstep(uTyre.x - 0.002, uTyre.x - 0.007, r)); } else if (r > uTyre.y + 0.004) { float k = (r - uTyre.y) / (uTyre.x - uTyre.y); for (int i = 0; i < 3; i++) d *= 1.0 - 0.45 * seen(0.0016, px) * (1.0 - smoothstep(0.0004, 0.0009, abs(k - vec3(0.20, 0.235, 0.80)[i]) * (uTyre.x - uTyre.y))); d *= 1.0 - 0.30 * seen(0.0022, px) * smoothstep(0.81, 0.83, k) * smoothstep(0.93, 0.91, k) * smoothstep(0.25, 0.45, abs(fract(a * 72.0) - 0.5)); } return d; }
 `;
 const DUST = 'vec3(0.300, 0.262, 0.212)';
+const HULL = /* glsl */`uniform mat4 modelMatrix;
+// Which way the car as a whole looks at a place: its sides, its roof, its ends. An edge in a gap on the side away from the sun may well face the sun; no map of the shade is fine enough to know that the door is before it. And what such an edge mirrors, seen along it, is the other side of the gap and not the sky.
+vec3 hull(vec3 o) { vec3 q = vec3(o.x / 0.87, (o.y - 0.78) / 0.74, o.z / 2.1), a = q * q * q; return normalize(sign(q) * a * a / vec3(0.87, 0.74, 2.1)); }
+`;
 
-const FRAG = FADED + '#ifdef WHEEL\n' + 'uniform vec4 uGrime; float seen(float size, float px) { return 1.0 - smoothstep(size * 0.3, size, px); }\n' + TROD + '#else\n' + WORN + '#endif\n' + /* glsl */`
+const FRAG = FADED + '#ifdef WHEEL\n' + 'uniform vec4 uGrime; float seen(float size, float px) { return 1.0 - smoothstep(size * 0.3, size, px); }\n' + TROD + '#else\n' + WORN + HULL + '#endif\n' + /* glsl */`
 in vec4 vCol; flat in vec4 vMat; in vec3 vUv, vObj, vObjN; flat in float vFade; uniform sampler2D tDecal; uniform vec4 uTint, uRound;
 void main() {
   if (vFade < 0.999 && faded(vFade, uFrameNo)) discard;
@@ -80,6 +84,9 @@ void main() {
   if (shine == 3 && coat) { c = vec3(0.01); metal = 0.0; rough = 0.8; } // the coat draws all of it
   if (kind != ${KIND.INTERIOR}) { c = mix(c, ${DUST}, g.x); rough = mix(rough, 0.92, g.x); }
   { float al = rough * rough; rough = sqrt(sqrt(min(1.0, al * al + 0.5 * dot(dn, dn)))); } // a rolled edge narrower than a point of the picture faces every way at once: without this the sun makes a chain of beads of it
+#ifndef WHEEL
+  if (coat && flag == 0.0 && kind != ${KIND.LIGHT}) { float roll = smoothstep(60.0, 160.0, max(length(dFdx(n)), length(dFdy(n))) / max(px, 1e-5)); float sun = 1.0 - roll * (1.0 - smoothstep(0.0, 0.25, dot(mat3(modelMatrix) * hull(vObj), uSunDir))); if (sun < 0.98) { flag = ${FLAG.SHADED}.0; oaux = sun; } } // the rolled edges of doors and roof on the side away from the sun: what the map of the shade lets through there are single points, a dotted line along every gap
+#endif
   writeG(c, N, rough, metal, flag, oaux, ao);
 }`;
 
@@ -96,17 +103,19 @@ float sunIn(vec3 N, vec3 V, float a, float haze) { vec3 H = normalize(V + uSun),
 // Without pictures of the surroundings: the sky alone
 vec3 skyIn(vec3 R) { vec3 r = textureLod(tEnv, vec2(atan(R.z, R.x) / (2.0 * PI), asin(clamp(abs(R.y) * 0.9 + 0.02, 0.0, 1.0)) / PI + 0.5), 1.0).rgb; return R.y < 0.05 ? r * mix(0.25, 1.0, sat(R.y * 8.0 + 0.6)) : r; }
 vec3 bumps(vec3 q) { const float e = 0.35; float h = vnoise3(q); return vec3(vnoise3(q + vec3(e, 0.0, 0.0)), vnoise3(q + vec3(0.0, e, 0.0)), vnoise3(q + vec3(0.0, 0.0, e))) - h; }
+// How much more a face mirrors when it is seen along: 0 from the front, 1 along it. bend: how far the mirrored ray turns from one point of the picture to the next, squared. Where that is much it is the mean over the turn, or a rolled edge would catch a spark in one point and none in the next.
+float graze(float nv, float bend) { float t = 0.25 * sqrt(bend), a = max(nv - t, 0.0), b = min(nv + t, 1.0) + 0.002, p = 1.0 - a, q = max(1.0 - b, 0.0); p *= p * p; q *= q * q; return (p * p - q * q) / (6.0 * (b - a)); }
 vec3 wayTo() { return uMacro.w > 0.5 ? uRay * vec3(gl_FragCoord.xy, 1.0) / gl_FragCoord.w : vW - uCam; }
 `;
-const COAT = WORN + /* glsl */`uniform mat4 modelMatrix;
-void main() {
+const COAT = WORN + HULL + /* glsl */`void main() {
   float d = texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r; if (abs(d - gl_FragCoord.z) > gl_FragCoord.z * 5e-4 || (vFade < 0.999 && faded(vFade, uFrameNo))) discard;
-  vec3 v = wayTo(), vx = dFdx(v), vy = dFdy(v), n = normalize(vObjN); float dist = length(v), px = max(length(vx), length(vy)), side = gl_FrontFacing ? 1.0 : -1.0; vec3 V = -v / dist; int shine = shineOf(vMat); n *= side; vec3 g = grime(vObj, n, px);
+  vec3 v = wayTo(), vx = dFdx(v), vy = dFdy(v), n = normalize(vObjN); float dist = length(v), px = max(length(vx), length(vy)), side = gl_FrontFacing ? 1.0 : -1.0; vec3 V = -v / dist, whole = mat3(modelMatrix) * hull(vObj); int shine = shineOf(vMat); float roll = smoothstep(60.0, 160.0, max(length(dFdx(n)), length(dFdy(n))) / max(px, 1e-5)); /* 1 where it turns within a centimetre */ n *= side; vec3 g = grime(vObj, n, px);
   vec3 b = shine == 1 ? 0.0060 * seen(0.005, px) * bumps(vObj / 0.0058) + 0.0044 * seen(0.016, px) * bumps(vObj / 0.021 + 7.0) + 0.0030 * bumps(vObj / 0.110 + 3.0) : vec3(0.0); // varnish is never quite even: orange peel
   vec3 N = normalize(mat3(modelMatrix) * normalize(n + b)); float nv = max(dot(N, V), 0.0); if (nv <= 0.0) { N = normalize(N - V * dot(N, V)); } vec3 R = reflect(-V, N), Rx = dFdx(R), Ry = dFdy(R); float bend = max(dot(Rx, Rx), dot(Ry, Ry)); if (bend > 0.49) { float k = 0.7 / sqrt(bend); Rx *= k; Ry *= k; } // the rolled edge of a door is narrower than a point of the picture: it mirrors all of the street at once and no single glint
-  float F = 0.043 + 0.957 * pow(1.0 - nv, 5.0), open = shine == 1 && vCol.a > 0.5 ? sat((vCol.a - 0.5) * 2.0) : 1.0, clean = (1.0 - 0.92 * g.x) * (1.0 - 0.8 * g.y) * open * open, soft = 0.0012 + 0.05 * g.x + 0.012 * g.z; if (shine == 2) F = 2.0 * F / (1.0 + F); bool trim = shine == 1 && vCol.a < 0.5 && abs(n.x) > 0.55; if (shine == 4) { soft += 0.05; F *= 0.8; } if (trim) { soft += 0.05; F *= 0.62; }
-  vec3 m = mirrored(uCam + v, R, vx, vy, Rx, Ry, soft) * uGain, f = vec3(F); if (trim) m = mix(m, vec3(lum(m)), 0.55); if (shine == 3) f = mix(vec3(0.60, 0.61, 0.62), vec3(1.0), pow(1.0 - nv, 5.0));
-  float a = sqrt(sat(2.0e-5 + 0.06 * min(bend, 6.0) + soft * soft * 0.25)), sp = sunIn(N, V, a, 0.03 + 0.05 * g.z + 0.05 * g.x); vec3 c = m * f; if (sp * F > 1e-3) { float sh = sunNear(v, vec3(0.0), N, 0.0, false, uCam + v, N, uSun, ign(gl_FragCoord.xy, uFrame)).b; c += uSunCol * sh * sp * f; }
+  float lies = shine != 3 ? smoothstep(0.80, 0.95, N.y) * (1.0 - smoothstep(0.42, 0.72, nv)) : 0.0; if (lies > 0.0) { vec3 T = normalize(N - R * dot(N, R)), S = cross(R, T); vec2 e = max(abs(vec2(dot(Rx, S), dot(Rx, T))), abs(vec2(dot(Ry, S), dot(Ry, T)))); Rx = S * length(vec2(e.x, 0.026 * lies)); Ry = T * length(vec2(e.y, 0.22 * lies)); } // roof and bonnet seen along them: each small wave of the varnish moves what they mirror far up and down and hardly sideways. So it lies there long and soft, as lights do on a wet street
+  float F = 0.043 + 0.957 * graze(nv, bend), open = shine == 1 && vCol.a > 0.5 ? sat((vCol.a - 0.5) * 2.0) : 1.0, clean = (1.0 - 0.92 * g.x) * (1.0 - 0.8 * g.y) * open * open, soft = 0.0012 + 0.05 * g.x + 0.012 * g.z; if (shine == 2) F = 2.0 * F / (1.0 + F); bool trim = shine == 1 && vCol.a < 0.5 && abs(n.x) > 0.55; if (shine == 4) { soft += 0.05; F *= 0.8; } if (trim) { soft += 0.05; F *= 0.5; }
+  vec3 m = mirrored(uCam + v, R, vx, vy, Rx, Ry, soft) * uGain * (1.0 - 0.92 * roll * (1.0 - smoothstep(-0.10, 0.30, dot(whole, R)))), f = vec3(F); if (trim) m = mix(m, vec3(lum(m)), 0.8); if (shine == 3) f = mix(vec3(0.60, 0.61, 0.62), vec3(1.0), graze(nv, bend));
+  float a = sqrt(sat(2.0e-5 + 0.09 * min(bend, 4.0) + soft * soft * 0.25)), sp = sunIn(N, V, a, 0.03 + 0.05 * g.z + 0.05 * g.x); vec3 c = m * f; if (sp * F > 1e-3) { float sh = sunNear(v, vec3(0.0), N, 0.0, false, uCam + v, N, uSun, ign(gl_FragCoord.xy, uFrame)).b * smoothstep(-0.12, 0.12, dot(whole, uSun)); c += uSunCol * sh * sp * f; }
   if (shine == 1 && vCol.a > 0.5) { vec3 q = vObj / 0.00042, i = floor(q), r = hash33(i); vec3 t = normalize(N + 0.55 * (r - 0.5)), H = normalize(V + uSun); float k = pow(sat(dot(t, H)), 900.0) * step(0.80, r.x) * seen(0.0011, px) * (1.0 - smoothstep(0.25, 0.42, length(q - i - 0.5))); if (k > 0.01) c += uSunCol * k * 0.9 * (1.0 - F) * sat(dot(N, uSun)) * lin(uTint.rgb); } // flakes of metal in the paint
   vec3 ins, tr; aerial(uCam, -V, dist, ins, tr); o = vec4(c * tr * clean, shine == 3 ? 1.0 - clean : 1.0 - F * clean);
 }`;
