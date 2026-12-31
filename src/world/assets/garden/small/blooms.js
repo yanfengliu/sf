@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { FLAG, gMaterial, frame } from '../../../../engine/materials.js';
 import { compiled } from '../../../../engine/common.js';
 import { trickle } from '../../../../engine/trickle.js';
-import { AWAY, PETALS, away, lens } from '../veg.js';
+import { PETALS, away, lens } from '../veg.js';
 import { aged, hydrangeaLods } from '../hydrangea.js';
 import { add, cross, dot, len, norm } from '../math.js';
 import { REACH, SIZE, SPAN, X0, Y0 } from './veins.js';
@@ -146,14 +146,14 @@ export class Blooms {
   flush() {
     if (!this.on) return; const cam = this.engine.camera, c = [cam.position.x, cam.position.y, cam.position.z], k = min(1.6, Math.tan(cam.fov * PI / 360) / Math.tan(25 * PI / 180)), T = [frame.uTime.value, frame.uPrevTime.value], reach = FAR / k; const L = reach < 6 ? this.round(c, reach + 0.2) : [], S = this.shown = [];
     const D = L.map(([d, h]) => max(0, d - h.r) * k), limit = min(FAR, D[HEADS_AT_ONCE] ?? 1e9); L.slice(0, HEADS_AT_ONCE).forEach(([, h], i) => { const f = sat((limit - D[i]) / (0.22 * limit)); if (f <= 0) return; S.push({ h, f, fine: i < FINE ? sat((NEAR - D[i]) / (0.25 * NEAR)) : 0, sway: T.map(t => this.sway(h, t)), g: T.map(t => this.breeze(h, t)), H: T.map(t => this.phases(t)), gives: T.map(t => this.gives(h, t)) }); });
-    const A = away.at.value, B = away.by.value; let n = 0; const put = (p, r, phase, f, leaf) => { if (n >= AWAY) return; A.set([p[0], p[1], p[2], r * r], n * 4); B.set([phase, f, leaf, 0], n * 4); n++; }; for (const { h, f } of S) put(h.at, h.r * 1.5, h.phase, f, 0); for (const g of this.gone) if (Math.hypot(g.at[0] - c[0], g.at[1] - c[1], g.at[2] - c[2]) < 14) put(g.at, g.r, g.phase, 1, 1); away.n.value = n;
+    away.begin(); for (const { h, f } of S) away.put(h.at, h.r * 1.5, h.phase, f, 0); for (const g of this.gone) if (Math.hypot(g.at[0] - c[0], g.at[1] - c[1], g.at[2] - c[2]) < 14) away.put(g.at, g.r, g.phase, 1, 1); away.end();
     let i = 0; for (const o of this.views) o.visible = false; const show = (q, level, fade) => { const o = this.views[i++]; if (!o) return; o.visible = true; o.now = q; o.fade = fade; o.geometry = this.geo[level][q.h.c]; }; for (const q of S) { if (q.fine > 0) show(q, 0, q.fine * q.f); if (q.fine < 1) show(q, 1, q.f); }
   }
   main() {}
   shadow() { if (!this.on) return; const fine = this.engine.shadows.fine; this.casts.forEach((o, i) => { const q = this.shown[i]; o.visible = !!q && q.f > 0.5; if (o.visible) { o.now = q; o.fade = 1; o.geometry = this.geo[fine && q.fine > 0 ? 0 : 1][q.h.c]; } }); }
   movers(f) { for (const { h } of this.shown) f(h.mid[0], h.mid[1], h.mid[2], h.r * 1.5); }
   // Out of the city again; the garden's own flowers and leaves come back
-  leave() { away.n.value = 0; this.shown = []; drop(this.engine, this, { meshes: [...this.views ?? [], ...this.casts ?? []], geos: this.geo?.flat(), maps: [this.u?.tVein.value] }); }
+  leave() { away.begin(); away.end(); this.shown = []; drop(this.engine, this, { meshes: [...this.views ?? [], ...this.casts ?? []], geos: this.geo?.flat(), maps: [this.u?.tVein.value] }); }
 }
 const _vp = new THREE.Matrix4(); void floor; void sqrt;
 export const openBlooms = (engine, store) => stand(new Blooms(engine, store), new Worker(new URL('./build.worker.js', import.meta.url), { type: 'module' }), 'heads', 'flowers');

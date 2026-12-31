@@ -49,15 +49,21 @@ export class Veg {
 
 // How near the lens the leaves and stems of hydrangeas are left to small/foliage.js: all of them up to x metres, none from y on, and up to z they throw no shade here. 0: that is not open.
 export const nearer = { value: new THREE.Vector3() };
-// Heads that are drawn elsewhere and leaves and stems that are out of the way, see small/blooms.js and small/foliage.js. at: x, y, z at rest and how far its corners reach, squared; by: its phase as the mesh carries it, how far the finer one has come (0 to 1), 0 for a head and 1 for a leaf or a stem.
-export const AWAY = 64, away = { n: { value: 0 }, at: { value: new Float32Array(AWAY * 4) }, by: { value: new Float32Array(AWAY * 4) } };
+// Heads that are drawn elsewhere and leaves and stems that are out of the way, see small/blooms.js and small/foliage.js: one small table for all materials of the garden, which goes to the graphics card only when something in it has changed.
+// begin(); put(p, r, phase, f, leaf) for each: where it rests and how far its corners reach, its phase as the mesh carries it, how far the finer one has come (0 to 1), 0 for a head and 1 for a leaf or a stem; end()
+export const AWAY = 64, away = {
+  n: { value: 0 }, map: { value: new THREE.DataTexture(new Float32Array(AWAY * 8), AWAY, 2, THREE.RGBAFormat, THREE.FloatType) }, at: 0, new: true,
+  begin() { this.at = 0; }, end() { this.n.value = this.at; if (this.new) this.map.value.needsUpdate = true; this.new = false; },
+  put(p, r, phase, f, leaf) { if (this.at >= AWAY) return; const T = this.map.value.image.data, o = this.at++ * 4, set = (i, x) => { x = Math.fround(x); if (T[i] !== x) { T[i] = x; this.new = true; } }; for (let k = 0; k < 3; k++) set(o + k, p[k]); set(o + 3, r * r); set(AWAY * 4 + o, phase); set(AWAY * 4 + o + 1, f); set(AWAY * 4 + o + 2, leaf); },
+};
+away.end();
 const VERT = /* glsl */`
 #ifdef SHADOW
 #define ELSEWHERE 0.5
 #else
 #define ELSEWHERE 0.999
 #endif
-in vec3 position; in vec4 normal; in vec3 aUv; in vec4 aData; ${COPIES} uniform vec4 uV, uAway[${AWAY}], uAwayBy[${AWAY}]; uniform int uAways; ${WIND}
+in vec3 position; in vec4 normal; in vec3 aUv; in vec4 aData; ${COPIES} uniform vec4 uV; uniform highp sampler2D tAway; uniform int uAways; ${WIND}
 out vec3 vUv; flat out float vFade;
 #ifndef SHADOW
 out vec4 vD; out float vOut; flat out vec4 vI;
@@ -75,7 +81,7 @@ void main() {
 #endif
   // A head that small/blooms.js draws with all its petals goes from here: the finer one comes in the pixels this one leaves. A stem is longer than the place it is taken from, so there every pixel decides.
   float out1 = 0.0;
-  if (uAways > 0 && aUv.z < 4.5 && abs(aUv.z - 1.0) > 0.4) for (int i = 0; i < uAways; i++) { vec3 q = w - uAway[i].xyz; float f = uAwayBy[i].y; if (dot(q, q) < uAway[i].w && abs(aData.z - uAwayBy[i].x) < 0.002 && (uAwayBy[i].z > 0.5) == (aUv.z < 2.5)) { if (uAwayBy[i].z > 0.5) out1 = 1.0; else { vFade = -f; if (f > ELSEWHERE) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); } } }
+  if (uAways > 0 && aUv.z < 4.5 && abs(aUv.z - 1.0) > 0.4) for (int i = 0; i < uAways; i++) { vec4 at = texelFetch(tAway, ivec2(i, 0), 0); vec3 q = w - at.xyz; if (dot(q, q) >= at.w) continue; vec3 by = texelFetch(tAway, ivec2(i, 1), 0).xyz; if (abs(aData.z - by.x) < 0.002 && (by.z > 0.5) == (aUv.z < 2.5)) { if (by.z > 0.5) out1 = 1.0; else { vFade = -by.y; if (by.y > ELSEWHERE) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); } } }
 #ifndef SHADOW
   vOut = out1;
 #else
@@ -151,7 +157,7 @@ const SHADE = /* glsl */`in vec3 vUv; in float vNear; uniform vec3 uNear; unifor
 // What stands right in front of the lens dissolves. A film that goes into a flower brings the near plane of its camera closer, and this distance shrinks with it.
 export const lens = { value: 1 }, before = cam => { lens.value = Math.max(1, 0.12 / cam.near); };
 export function gardenMaterial(sheet, { stem = [[0.075, 0.095, 0.028], [0.13, 0.095, 0.060]], rough = 0.92, soft = 0.40, hue = 0.16, trans = 1, wind = 1, tinted = false, fade = 1, mass = 1, turn = 0, patchy = 0, soil = 0, near = false } = {}) {
-  const v = a => new THREE.Vector3(...a); return copied({ name: 'garden', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: { tAlb: { value: sheet.alb }, tNor: { value: sheet.nor }, tSkinA: { value: sheet.skin.alb }, tSkinN: { value: sheet.skin.nor }, tTwigA: { value: sheet.twig.alb }, tTwigN: { value: sheet.twig.nor }, uStemA: { value: v(stem[0]) }, uStemB: { value: v(stem[1]) }, uP: { value: new THREE.Vector4(rough, soft, hue, trans) }, uV: { value: new THREE.Vector4(wind, tinted ? 1 : 0, fade, mass) }, uLook: { value: new THREE.Vector3(turn, patchy, soil) }, uLens: lens, uNear: near ? nearer : { value: new THREE.Vector3() }, uAways: away.n, uAway: away.at, uAwayBy: away.by } });
+  const v = a => new THREE.Vector3(...a); return copied({ name: 'garden', vert: VERT, frag: FRAG, shadowFrag: SHADE, side: THREE.DoubleSide, uniforms: { tAlb: { value: sheet.alb }, tNor: { value: sheet.nor }, tSkinA: { value: sheet.skin.alb }, tSkinN: { value: sheet.skin.nor }, tTwigA: { value: sheet.twig.alb }, tTwigN: { value: sheet.twig.nor }, uStemA: { value: v(stem[0]) }, uStemB: { value: v(stem[1]) }, uP: { value: new THREE.Vector4(rough, soft, hue, trans) }, uV: { value: new THREE.Vector4(wind, tinted ? 1 : 0, fade, mass) }, uLook: { value: new THREE.Vector3(turn, patchy, soil) }, uLens: lens, uNear: near ? nearer : { value: new THREE.Vector3() }, uAways: away.n, tAway: away.map } });
 }
 // Petal data packs the head's age and the floret's own random number into one byte: 64 ages, 4 shades.
 export const petalHue = (age, r) => (Math.min(63, Math.floor(clamp(age) * 63.99)) + Math.floor(clamp(r) * 3.99) * 0.25) / 63.75;
