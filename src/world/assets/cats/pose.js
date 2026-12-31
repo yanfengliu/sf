@@ -55,10 +55,10 @@ export const loaf = {
   head: { at: [0, 180, 192], turn: [0, 6, 0] }, neck: [0, 0.3, 0.1], foreL: folded.L, foreR: folded.R, hindL: tucked.L, hindR: tucked.R,
   tail: [[12, 38, -172], [44, 13, -190], [84, 10, -168], [104, 10, -114], [108, 10, -50], [104, 10, 10], [94, 10, 60]] };
 // Sitting upright, the tail round the paws
-const straight = both(m => ({ paw: [m * 18, 30, 66], way: [0, -0.79, 0.62], up: [0, 1, 0.5], bend: [m * 0.35, -0.2, -1], toes: 0 })), crouched = both(m => ({ paw: [m * 46, 15, -134], way: [m * 0.12, -0.1, 1], up: [0, 1, 0.1], bend: [m * 0.42, 1, 0.75], toes: 2 }));
+const straight = both(m => ({ paw: [m * 18, 30, 66], way: [0, -0.79, 0.62], up: [0, 1, 0.5], bend: [m * 0.35, -0.2, -1], toes: 0 })), crouched = both(m => ({ paw: [m * 36, 15, -150], way: [m * 0.2, -0.1, 1], up: [0, 1, 0.1], bend: [m * 0.4, 0.6, 0.6], toes: 2 }));
 export const sit = {
   bed: { at: flat, gap: 2, sag: 5, spread: { loinF: [1.12, 1, 1], loinB: [1.25, 1, 1], pelvis: [1.25, 1, 1] } },
-  hips: { at: [0, 62, -95], turn: [0, -47, 0] }, chest: { turn: [0, -42, 0], at: [0, 156, 36] }, arch: [-6, 0],
+  hips: { at: [0, 62, -95], turn: [0, -44, 0] }, chest: { turn: [0, -38, 0], at: [0, 157, 36] }, arch: [-8, 0],
   head: { at: [0, 276, 122], turn: [0, 4, 0] }, neck: [0, 0, 0.25], foreL: straight.L, foreR: straight.R, hindL: crouched.L, hindR: crouched.R,
   tail: [[10, 14, -178], [52, 10, -178], [84, 10, -134], [94, 10, -70], [86, 10, -4], [58, 10, 60], [20, 10, 100]] };
 // Asleep on its side, stretched out
@@ -74,11 +74,11 @@ export const side = {
 // Asleep in a ring, the nose on the hind paws, the tail round it
 export const curl = {
   bed: { at: flat, gap: 2, sag: 7 },
-  hips: { at: [-20, 56, -84], turn: [-62, 0, 62] }, chest: { turn: [62, 4, 52] }, arch: [10, 0],
-  head: { at: [96, 44, 8], turn: [178, 16, 34] }, neck: [0.6, 0, 0.6],
-  foreR: { paw: [60, 16, 28], way: [-0.6, -0.1, -1], up: [0, 1, 0], bend: [0.2, 0, 1], toes: 20 },
-  foreL: { paw: [86, 22, 58], way: [-0.2, -0.2, -1], up: [0, 1, 0], bend: [0.4, 0.4, 1], toes: 22 },
-  hindR: { paw: [46, 14, -84], way: [1, 0, 0.5], up: [0, 1, 0.2], bend: [0.2, 0.1, 1], toes: 8 },
-  hindL: { paw: [60, 24, -100], way: [1, -0.1, 0.4], up: [0, 1, 0.2], bend: [0.4, 0.4, 1], toes: 8 },
-  tail: [[24, 26, -142], [72, 12, -146], [116, 10, -112], [136, 10, -56], [136, 10, 4], [116, 10, 54]] };
+  hips: { at: [-20, 58, -84], turn: [-62, 0, 62] }, chest: { turn: [62, 2, 60] }, arch: [10, 0],
+  head: { at: [98, 46, 2], turn: [180, 18, 30] }, neck: [0.6, 0, 0.6],
+  foreR: { paw: [62, 16, -26], way: [0.5, -0.1, -1], up: [0, 1, 0], bend: [-1, 0.25, 0.2], toes: 16 },
+  foreL: { paw: [100, 18, -46], way: [0.1, -0.15, -1], up: [0, 1, 0], bend: [-1, -0.1, -0.1], toes: 18 },
+  hindR: { paw: [46, 14, -92], way: [1, 0, 0.5], up: [0, 1, 0.2], bend: [0.2, 0.1, 1], toes: 8 },
+  hindL: { paw: [60, 24, -106], way: [1, -0.1, 0.4], up: [0, 1, 0.2], bend: [0.4, 0.4, 1], toes: 8 },
+  tail: [[24, 26, -146], [72, 12, -152], [120, 10, -124], [146, 10, -70], [150, 10, -8], [132, 10, 46]] };
 export const POSES = { stand, drape, loaf, sit, side, curl };
