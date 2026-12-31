@@ -5,7 +5,8 @@ import { depthSheet } from './common.js';
 
 // Four stable cascades in one depth atlas. The nearest is drawn every frame. The others take turns, whichever is most out of date, so no frame pays for all of them.
 // That holds for what stands still. Whatever moves (o.moves) is drawn into a copy of those in every frame: a car on a freeway half a kilometre away would otherwise be seven metres ahead of its own shadow.
-export const SHADOW = AFAR + /* glsl */`
+// beyond: the same maps for a picture taken from very near (macro.js). They then speak only for what stands farther towards the sun than shSkip metres; everything nearer is in that picture's own map.
+const lookup = beyond => AFAR + /* glsl */`${beyond ? '\nfloat shSkip = 0.0;' : ''}
 uniform sampler2D tShadow; uniform mat4 uShM[4]; uniform vec4 uShP[4]; uniform vec2 uShC[4]; uniform float uShOn;
 // SUN_FIND, SUN_TAPS: how often the map is asked for what stands in the way, and for how much of the sun it hides
 #ifndef SUN_TAPS
@@ -19,7 +20,7 @@ vec2 vogel(int i, int n, float phi) { float r = sqrt((float(i) + 0.5) / float(n)
 float shadowAt(int c, vec3 wp, vec3 N, vec3 L, float noise, float softScale) {
   float tx = uShP[c].x, nl = sat(dot(N, L)); vec3 p = wp + N * tx * (1.2 + 1.6 * sqrt(1.0 - nl * nl)) + L * tx * 0.4;
   vec4 s = uShM[c] * vec4(p, 1.0); float z = s.z, ext = tx * float(textureSize(tShadow, 0).x) * 0.5; float phi = noise * 6.2831853;
-  float bias = tx * 0.35 + 0.004, sr = clamp(0.35 * softScale, tx * 2.0, 0.9) / ext, sum = 0.0, n = 0.0;
+  float bias = ${beyond ? 'max(tx * 0.35 + 0.004, shSkip)' : 'tx * 0.35 + 0.004'}, sr = clamp(0.35 * softScale, tx * 2.0, 0.9) / ext, sum = 0.0, n = 0.0;
   for (int i = 0; i < SUN_FIND; i++) { vec2 o = vogel(i, SUN_FIND, phi) * sr; float d = shDepth(c, s.xy + o); if (d < z - bias && length(o) * ext < (z - d) * 0.024 * softScale + tx * 1.5) { sum += d; n += 1.0; } } // whatever is too close to spread its shade this far does not count
   for (int i = 0; i < 4; i++) { float d = shDepth(c, s.xy + vogel(i, 4, phi + 0.8) * tx * 1.2 / ext); if (d < z - bias) { sum += d; n += 1.0; } }
 #if SUN_TAPS > 20
@@ -31,13 +32,14 @@ float shadowAt(int c, vec3 wp, vec3 N, vec3 L, float noise, float softScale) {
   for (int i = 0; i < SUN_TAPS; i++) { float d = shDepth(c, s.xy + vogel(i, SUN_TAPS, phi + 1.7) * pen); lit += step(z - bias - pen * ext * 0.25, d); }
   return lit / float(SUN_TAPS);
 }
-float sunShadow(vec3 wp, vec3 N, vec3 L, float noise) {
+float ${beyond ? 'sunBeyond' : 'sunShadow'}(vec3 wp, vec3 N, vec3 L, float noise) {
   if (uShOn < 0.5) return 1.0;
   // One map gives way to the next over a fifth of its width, about a middle that glides with the camera: the maps themselves are drawn anew only now and then, and a border tied to them would jump with them.
   for (int c = 0; c < 4; c++) { vec4 s = uShM[c] * vec4(wp, 1.0); vec2 e = abs(s.xy - 0.5), g = abs(s.xy - uShC[c]); if (max(e.x, e.y) < 0.492 && max(g.x, g.y) < 0.46 - 0.10 * noise && s.z > 0.0 && s.z < uShP[c].y) return shadowAt(c, wp, N, L, fract(noise * 7.31), 1.0); }
   return farSun(wp, N, L);
 }
 `;
+export const SHADOW = lookup(false), BEYOND = lookup(true);
 
 const P = new THREE.Vector3();
 export class Shadows {
