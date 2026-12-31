@@ -3,7 +3,7 @@
 import { Kit, MAT, shade } from './kit.js';
 
 export const hyde = {};
-const CLAY = ['A68678', '957369', 'B8A095', '7C6058', 'AE8C7F', '61504A', '9A7468', 'C4ADA2', '85665C']; // old mission tiles: pale and dark ones side by side
+const CLAY = ['A87D6D', '9F7465', 'B08A7B', '926A5D', 'AC8070', '856256', 'A27465', 'B69082', '976D5F']; // old mission tiles: pale and dark ones side by side
 
 // ---- pieces these houses share
 // Iron S-scroll between a wall and the eave above it: out = reach from the wall, h = drop below the soffit.
@@ -83,7 +83,7 @@ hyde.yellow = (r, lod) => {
 
 // ---- 1100 Lombard: lavender stucco, white small-paned windows, bowed iron balconies, a tiled canopy over the door, stone steps down along the wall.
 hyde.lavender = (r, lod) => {
-  const k = new Kit(r, lod, 'AEBAD1', 'F1F2F3'), near = lod === 0, P = 5.85, W = -8.05, E = 8.45, A = -5.05, B = 4.15, H = 4.7, NN = -5.6, WH = 'F3F4F4', o = { trim: 0.085, proj: 0.03, stile: 0.05, depth: 0.09, sashCol: WH, cover: 0, sill: { out: 0.07, h: 0.07, w: 0.02 } }, pal = ['B08C7D', '9E776B', 'C0A599', '856459', 'B89384', '6C5850', 'A67C6E', 'CBB3A8', '8F6D62'];
+  const k = new Kit(r, lod, 'AEBAD1', 'F1F2F3'), near = lod === 0, P = 5.85, W = -8.05, E = 8.45, A = -5.05, B = 4.15, H = 4.7, NN = -5.6, WH = 'F3F4F4', o = { trim: 0.085, proj: 0.03, stile: 0.05, depth: 0.09, sashCol: WH, cover: 0, sill: { out: 0.07, h: 0.07, w: 0.02 } }, pal = ['B18372', 'A87968', 'B99080', '9C6F60', 'B58775', '8F695B', 'AC7B6A', 'BF9787', 'A17464'];
   smooth(k); // positions along the front are counted from its west end in the notes; the wall itself is drawn from the east
   const L = E - W, w = (a, b, y0, y1, x = {}) => k.win(L - b, L - a, y0, y1, { ...o, ...x }), glass = (a, b, y0, y1, x = {}) => k.door(L - b, L - a, y0, y1, { glass: 1, n: 2, nx: 2, ny: 5, col: WH, trim: 0.085, proj: 0.03, depth: 0.1, stile: 0.055, cover: 0, ...x }), c4 = { n: 2, nx: 2 };
   k.mass([-2.05, P, 0.05, 6.98], 82, 87.9); k.mass([-0.2, P, 1.3, 6.98], 82, 87.0);
