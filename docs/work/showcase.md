@@ -91,11 +91,12 @@ Everything here stays in the city for every visitor. Nothing is a film set: the 
 | A | One take: a camera curve through all chapters, points tied to moving things, lens by width, houses and rooms ready ahead of the camera, a cast on ways of its own, recording in pieces, light measured beforehand so that the iris moves before the light changes | lead, `src/app/film` | works |
 | B | Birds: hero parrot, flock, then pelicans, gulls, pigeons | birds, `src/world/birds` | parrot and flock fly; eye from close, landing and the other kinds in work |
 | C | A car one can fly through: windows down, gauges, belts, stitches, a wheel that turns. The Powell car: a lever that moves, worn brass, empty and full seats, a stage for both on a given path | things, `src/world/assets/cars`, `cablecar` | in work |
-| D | House 77 and the house on Grant Avenue (11669): windows that stand open, curtains that move, a real kitchen at breakfast, pouring coffee, steam, food, a cat, falling bricks, rounder small things | interiors | windows open and nets fly, rooms are ready ahead of the camera; breakfast and small things in work |
+| D | House 77 and the house on Grant Avenue (11669): windows that stand open, curtains that move, a real kitchen at breakfast, pouring coffee, steam, food, falling bricks, rounder small things | interiors | windows open and nets fly, rooms are ready ahead of the camera; breakfast and small things in work |
 | E | People at home: whoever the simulation says is at home is seen in the room, doing what they do | life | works; the evening on Grant Avenue in work |
 | F | Small life: bees, a butterfly, dew and a falling petal on the hydrangeas, and the branch the parrot sits on, with bark, lichen and leaves | plants | in work |
 | G | Air and yards: washing on lines, steam and smoke from roofs, a bakery door | things, `src/world/assets/yards` | in work |
 | I | A fine shadow of the sun round what is in focus, and brightness by region for windows seen from inside | engine | in work |
+| K | A cat on the blue chair of house 77 that opens one eye, and cats at windows, on steps and garden walls of the whole city | cats, `src/world/assets/cats` | begun |
 | H | Hands and poses: both hands on the grip lever in worn gloves, pouring from a kettle, cooking, washing up, the sofa, the piano, a child with bricks, cards that change hands; room light for everybody indoors | people | grip, pour and driving work; gloves and nails in work |
 
 ## Rules for whoever builds a part
