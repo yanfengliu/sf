@@ -40,7 +40,7 @@ export class Roofs {
   look(eye, zoom, most) {
     this.meet();
     const R = FAR / zoom, S = SKIN / zoom, want = []; for (const [key, ball, what] of this.all()) { const d = this.gap(ball, eye), b = this.blocks.get(key); if (b) { b.off = d; if (d > R * KEEP) this.drop(key, b); else { this.tier(b, d, zoom); if (b.skin && d > S * KEEP) this.bare(b); else if (!b.skin && !b.plain && d < S && !this.asked(key, true)) want.push([d + 40, key, what, true]); } } else if (d < R && !this.asked(key)) want.push([d, key, what]); }
-    this.missing = want.length; if (!want.length) return; want.sort((a, b) => a[0] - b[0]);
+    this.wanted = want.length; if (!want.length) return; want.sort((a, b) => a[0] - b[0]);
     for (const [, key, what, skin] of want) { if (this.jobs.size >= most) break; const job = this.next++; this.jobs.set(job, { key, skin: !!skin }); if (key[0] === 'h') this.worker.postMessage({ job, skin, hero: what.list }); else if (key[0] === 'f') this.worker.postMessage({ job, skin, famous: what.list }); else { const T = part(this.sf.town.T, ...this.sf.town.runs[what]); this.worker.postMessage({ job, skin, T }); } }
   }
   asked(key, skin = false) { for (const k of this.jobs.values()) if (k.key === key && k.skin === skin) return true; for (const r of this.ready) if (r.key === key && (r.skin !== undefined) === skin) return true; return false; }
@@ -68,8 +68,10 @@ export class Roofs {
   fineNow() { this.table.own.uReach.value = Math.max(1, Math.min(1.6, this.engine.h / 1080)); }
   // For films and stills: everything around the eye is there, and nothing is still dissolving.
   async settle(eye = this.eye(), zoom = this.zoomNow()) {
-    this.fineNow(); await this.built; for (let k = 0; k < 4000; k++) { while (this.ready.length) this.put(this.ready.shift()); this.look(eye, zoom, 6); if (!this.missing && !this.jobs.size && !this.ready.length) break; if (!this.ready.length) await new Promise(ok => { this.woken = ok; setTimeout(ok, 200); }); } for (const [k, b] of this.blocks) if (b) this.tier(b, this.gap(b.ball, eye), zoom), void k; this.table.grow(1e9); this.cover.grow(1e9); this.squares.tell(k => this.shareOf(k));
+    this.fineNow(); await this.built; for (let k = 0; k < 4000; k++) { while (this.ready.length) this.put(this.ready.shift()); this.look(eye, zoom, 6); if (!this.wanted && !this.jobs.size && !this.ready.length) break; if (!this.ready.length) await new Promise(ok => { this.woken = ok; setTimeout(ok, 200); }); } for (const [k, b] of this.blocks) if (b) this.tier(b, this.gap(b.ball, eye), zoom), void k; this.table.grow(1e9); this.cover.grow(1e9); this.squares.tell(k => this.shareOf(k));
   }
+  // For a film, which asks before every picture and lets no time pass meanwhile: how many blocks are still on their way for where the camera stands now.
+  missing() { this.fineNow(); while (this.ready.length) this.put(this.ready.shift()); this.look(this.eye(), this.zoomNow(), 6); return this.jobs.size; }
   flush() {
     const e = this.engine; this.fineNow(); if (this.ready.length) this.put(this.ready.shift()); this.table.grow(e.first ? 1e9 : e.dt || 0); this.cover.grow(e.first ? 1e9 : e.dt || 0); this.squares.tell(k => this.shareOf(k)); if (e.frameNo % 12 === 0) this.look(this.eye(), this.zoomNow(), 2); this.strings.gather(this.blocks.values(), e.camera.position, this.zoomNow(), this.moved); this.moved = false;
   }
