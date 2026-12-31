@@ -85,9 +85,14 @@ export class Film {
   // ---- in the page
   // Called for every picture of the page. True: the film has drawn it.
   frame(dt) {
-    if (!this.on) return false; if (this.busy || !this.q || !this.playing) return true; if (this.stale) { this.go(this.t).catch(e => this.trouble(e)); return true; } const q = this.q; dt = min(dt, 0.1); this.t += dt; let s = this.t - q.start;
-    if (s >= q.length) { if (this.n + 1 >= this.F.shots.length) { this.playing = false; this.t = this.F.length; this.onChange?.(); return true; } this.go(this.F.shots[this.n + 1].start, { on: !!this.F.take }).catch(e => this.trouble(e)); return true; }
+    if (!this.on) return false; if (this.busy || !this.q || !this.playing) return true; if (this.stale) { this.go(this.t).catch(e => this.trouble(e)); return true; } let q = this.q; dt = min(dt, 0.1); this.t += dt; let s = this.t - q.start;
+    if (s >= q.length) { const z = this.F.shots[this.n + 1]; if (!z) { this.playing = false; this.t = this.F.length; this.onChange?.(); return true; } if (!this.F.take || z.own || z.shot.cue || z.shot.follow) { this.go(z.start, { on: !!this.F.take }).catch(e => this.trouble(e)); return true; } this.turn(z); q = z; s = this.t - q.start; }
     this.light(q, s); this.pass(q, s, dt); this.watch(q, s); this.sf.stream(); this.draw(s, dt); this.over(s); this.onTime?.(this.t); return true;
+  }
+  // A film of one take that runs in the page does not stop at its hidden changes: hour, day and people are others from one picture to the next, and what has to be fetched for them comes while it goes on. Nobody can tell people apart there. A recording waits for everything instead: go().
+  turn(q) {
+    const s = max(0, this.t - q.start), past = q.world(s), { sf } = this; this.n = this.F.shots.indexOf(q); this.q = q; q.lead = 0; this.stage?.leave(); sf.clock = CLOCK + q.since + past; this.cast?.set(q.since + past, 0); this.place(q, s); this.watch(q, s); sf.setTime(this.anew(q.hour + past / 3600), q.day);
+    this.gone = past; this.lit = null; this.light(q, s, true); this.stage = new Stage(sf, q, (x, z) => sf.groundAt(x, z)); this.stage.update(s, 0); this.e.first = true;
   }
   trouble(e) { console.error('[sf] film', e); this.playing = false; this.busy = false; this.message = e.message; this.onChange?.(); }
   over(s) { const c = this.sheet; if (!c) return; const g = c.getContext('2d'), k = this.e.canvas ?? this.e.r.domElement; if (c.width !== k.width || c.height !== k.height) { c.width = k.width; c.height = k.height; } else if (this.painted) g.clearRect(0, 0, c.width, c.height); this.painted = paint(g, c.width, c.height, this.F, this.q, s, this.stage?.words ?? []); }
