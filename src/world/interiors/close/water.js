@@ -33,12 +33,13 @@ ${LINE}
 #define THREAD
 ${PROBED}
 ${GIVE}
-float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
+float bell(float x) { return exp(-x * x); } // pow(x, 2.0) says nothing about an x below 0
+float smin(float a, float b, float k) { k = max(k, 1e-7); /* where nothing flows the water has no width: no 0 / 0 then */ float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
 // How far p is from the water. a: age of the water beside it, found on the way and carried from step to step. One smooth thread, a little oval, and the oval turns on the way down like a loose screw. Where it runs dry waves grow on it, it draws together into beads, the threads between them tear on both sides and leave a small drop in the middle.
 float water(vec3 p, inout float a) {
   vec3 v, c; float flow; for (int i = 0; i < 2; i++) { c = lineAt(a, v, flow); a = clamp(a + dot(p - c, v) / dot(v, v), -0.020, uRun.y); } c = lineAt(a, v, flow); float sp = length(v); vec3 t = v / sp, q = p - c; float h = dot(q, t), k = max(a, 0.0) / uRun.x, r = uKind.x * sqrt(flow * uRun.w / max(sp, uRun.w));
   float worn = k * uKind.z + ${num(TIRED)} * (1.0 - flow), u = smoothstep(0.60, 0.92, worn), ph = uBeat.x - uKind.y * a + ${num(SWAY)} * sin(6.2831853 * (uBeat.w - uKind.y * ${num(WANDER)} * a)), f = ph - floor(ph + 0.5), n = abs(f), g = 1.0 - smoothstep(0.0, 0.85, u);
-  float b = max(a, 0.0), oval = uKind.w * (0.50 + 0.50 * exp(-b / 0.016) * cos(b * (uSwing.x + b * (uSwing.y + b * uSwing.z)))) * g, wave = (0.004 + 0.26 * smoothstep(0.56, 0.80, worn)) * g * (0.45 + 1.1 * mix(hash12(vec2(mod(floor(ph) + uFrom, 1024.0), 1.5)), hash12(vec2(mod(floor(ph) + 1.0 + uFrom, 1024.0), 1.5)), smoothstep(0.0, 1.0, ph - floor(ph)))); /* no two waves alike */ float R = r * (g * (1.0 + wave * cos(6.2831853 * f)) - 0.95 * smoothstep(0.12, 0.62, u) * exp(-pow((n - 0.27) / 0.085, 2.0)) - 0.12 * smoothstep(0.5, 0.9, u));
+  float b = max(a, 0.0), oval = uKind.w * (0.50 + 0.50 * exp(-b / 0.016) * cos(b * (uSwing.x + b * (uSwing.y + b * uSwing.z)))) * g, wave = (0.004 + 0.26 * smoothstep(0.56, 0.80, worn)) * g * (0.45 + 1.1 * mix(hash12(vec2(mod(floor(ph) + uFrom, 1024.0), 1.5)), hash12(vec2(mod(floor(ph) + 1.0 + uFrom, 1024.0), 1.5)), smoothstep(0.0, 1.0, ph - floor(ph)))); /* no two waves alike */ float R = r * (g * (1.0 + wave * cos(6.2831853 * f)) - 0.95 * smoothstep(0.12, 0.62, u) * bell((n - 0.27) / 0.085) - 0.12 * smoothstep(0.5, 0.9, u));
   if (abs(oval) > 0.004) { vec3 x = normalize(cross(t, vec3(0.31, 0.05, 0.95))), y = cross(t, x); float e = 0.9 + 26.0 * b, ca = cos(2.0 * e), sa = sin(2.0 * e); vec2 w = vec2(dot(q, x), dot(q, y)); R *= 1.0 + oval * (ca * (w.x * w.x - w.y * w.y) + sa * 2.0 * w.x * w.y) / max(dot(w, w), 1e-10); }
   float d = length(q) - R; if (u > 0.0) {
     float m = r * 0.55, s = (ph - (floor(ph) + 0.5)) / uKind.y; d = smin(d, length(q + v * s * -1.0) - r * 0.40 * smoothstep(0.40, 0.80, u), m * 0.4); // the small drop between two beads

@@ -8,7 +8,7 @@ import { VIEW } from '../../../engine/renderer.js';
 import { TABLE as T } from '../cell.js';
 import { DRAUGHT, blown, unpacked } from '../draught.js';
 import { INDOORS } from '../light.js';
-import { AWAY, NETS, nets } from '../material.js';
+import { NETS, nets } from '../material.js';
 
 const FROM = 4.4, WHOLE = 3.4, SMALL = [2.0, 1.1], EDGE = 0.006, CELLS = [[256, 100], [640, 200]]; // metres: where it begins to take over, where the room's own net is gone, between which distances the small folds grow; a strip beyond every edge on which the cloth ends softly; cells of its mesh across and down, from afar and near
 const PITCH = 0.00042, YARN = 0.000165; // metres from thread to thread, thickness of a thread
@@ -69,13 +69,15 @@ const M4 = () => new THREE.Matrix4(), val = v => ({ value: v }), smooth = (a, b,
 export const railOf = q => { const m = (q.x0 + q.x1) / 2, w = (q.x1 - q.x0) / 2 + 0.005; return [q.at[0] + q.x[0] * m, q.at[2] + q.x[2] * m, q.n[2] / w, -q.n[0] / w]; }; // the direction comes from the way into the room, so that this lies to one side of it in mirrored houses too
 // heights: from where to where it hangs, above the sea. Does a place of the world on a net at which the air pulls like `air` belong to net q? The same question as in material.js; light and room are settled before.
 export const heights = q => [q.at[1] + q.y0 - 0.03, q.at[1] + q.y1 + 0.03];
-export const holds = (q, [x, y, z], air) => { const [mx, mz, u, v] = railOf(q), a = x - mx, b = z - mz, [from, to] = AWAY[q.air > 0.5 ? 1 : 0], far = (b * u - a * v) / Math.hypot(u, v); return q.air === air && Math.abs(a * u + b * v) < 1 && far > from && far < to && y > heights(q)[0] && y < heights(q)[1]; };
+// from where to where before the wall its cloth can be: a net that hangs still keeps to its folds, one in the draught reaches as far as it is long, when the window is wide open nearly all of it (draught.js)
+export const reaches = q => (q.air > 0.5 ? [-0.1, (q.L || q.y1 - q.y0) + 0.1] : [0.005, 0.055]);
+export const holds = (q, [x, y, z], air) => { const [mx, mz, u, v] = railOf(q), a = x - mx, b = z - mz, [from, to] = reaches(q), far = (b * u - a * v) / Math.hypot(u, v); return q.air === air && Math.abs(a * u + b * v) < 1 && far > from && far < to && y > heights(q)[0] && y < heights(q)[1]; };
 export class Nets {
   constructor(engine, light) { this.engine = engine; this.light = light; this.parts = new Map(); this.on = false; this.step = 0; }
   // The nets of a part of a room, as cell.js gives them; null: that part has gone, or is so far away that nobody can tell.
   set(part, list) {
     if (!list?.length) { this.parts.delete(part); return; }
-    this.parts.set(part, list.filter(q => q.light < T.LIGHTS).map(q => { const [k, u] = unpacked(q.air), len = q.y1 - q.y0, O = M4().makeBasis(new THREE.Vector3(...q.x), new THREE.Vector3(0, 1, 0), new THREE.Vector3(...q.n)); O.setPosition(q.at[0], q.at[1] + q.y1, q.at[2]); return { O, back: O.clone().invert(), turn: new THREE.Matrix3().setFromMatrix4(O), at: new THREE.Vector3().setFromMatrixPosition(O), light: q.light, air: q.air, rail: new THREE.Vector4(...railOf(q)), tall: new THREE.Vector4(...heights(q), 0, 0), cut: new THREE.Vector4(q.x0, q.x1, len, 0), blow: new THREE.Vector4(k, u, q.seed / 255, q.L || len), fold: new THREE.Vector4(q.z, q.a, q.f, q.s), reach: Math.hypot((q.x1 - q.x0) / 2, len) }; }));
+    this.parts.set(part, list.filter(q => q.light < T.LIGHTS).map(q => { const [k, u] = unpacked(q.air), len = q.y1 - q.y0, O = M4().makeBasis(new THREE.Vector3(...q.x), new THREE.Vector3(0, 1, 0), new THREE.Vector3(...q.n)); O.setPosition(q.at[0], q.at[1] + q.y1, q.at[2]); return { O, back: O.clone().invert(), turn: new THREE.Matrix3().setFromMatrix4(O), at: new THREE.Vector3().setFromMatrixPosition(O), light: q.light, air: q.air, rail: new THREE.Vector4(...railOf(q)), tall: new THREE.Vector4(...heights(q), ...reaches(q)), cut: new THREE.Vector4(q.x0, q.x1, len, 0), blow: new THREE.Vector4(k, u, q.seed / 255, q.L || len), fold: new THREE.Vector4(q.z, q.a, q.f, q.s), reach: Math.hypot((q.x1 - q.x0) / 2, len) }; }));
     this.open();
   }
   open() {
