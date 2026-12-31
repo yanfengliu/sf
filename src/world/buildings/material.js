@@ -8,6 +8,7 @@ import { AJAR, leaves } from './swing.js';
 import { PANES } from './glass.js';
 import { TONES } from './walls/laid.js';
 import { LAMP_BULB, LAMP_HOME, LAMP_NEON, LAMP_OFFICE, LAMP_SIGN, LAMP_SILK, LIGHTS } from './lights.js';
+import { DEN } from './den.js';
 
 // One shader for every part of a house. Pattern sizes are real: board exposures, brick courses, shingle rows, tile pans, all in metres.
 // Structure matters for load time: derivatives once at the top, settings chosen per material, then a single texture lookup at the end.
@@ -50,6 +51,7 @@ flat in int vMat; flat in vec4 vS; in vec3 vCol; in vec4 vUv; in float vAo; in f
 ${SURF_GLSL}
 ${TYPE_GLSL}
 ${LIGHTS}
+${DEN}
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 vec3 unpack332(float b) { int i = int(b + 0.5); return vec3(float(i >> 5) + 0.5, float((i >> 2) & 7) + 0.5, float(i & 3) * 2.0 + 1.0) / 8.0; }
 float ln(float x, float at, float w, float px) { return band(x, at - w * 0.5, at + w * 0.5, px); }
@@ -72,6 +74,8 @@ const vec3 DRAPES[8] = vec3[8](vec3(0.322, 0.272, 0.204), vec3(0.535, 0.442, 0.3
 Pane paneAt(vec2 p, vec3 d, float hw, float hh, int cover, int room, float seed, vec2 px) {
   if (cover > 4) cover = cover == 5 ? 0 : cover - 3; // coated glass, see pane() in parts.js
   float slope = 1.0 / max(0.12, -d.z), open = chance(seed, 1), k = 0.0, sh = 1.0, by = 0.10; vec2 q = p + d.xy * slope * 0.075; vec3 r = roomAt(p, d, hw, hh, room, seed * 17.0 + float(room)), cloth = DRAPES[int(chance(seed, 3) * 7.99)];
+  bool burns = chance(seed, 7) <= (room > 5 ? officeLit(room > 6) : homesLit()); if (burns && uNight > 0.0) { // after dark the room is lit by its own lamps, ./den.js
+    float s = seed * 17.0 + float(room), sill = hh > 1.15 ? 0.12 : 0.80, W = max(room > 5 ? 2.6 : 1.9, hw + 1.0); r = mix(r, 0.165 * den(vec2(p.x + W, p.y + hh + sill), d.xy / max(-d.z, 0.05), vec3(2.0 * W, max(2.55, 2.0 * hh + sill + 0.2), room > 5 ? 5.0 + 4.0 * h1(s) : 3.6 + 1.4 * h1(s)), room < 6, vec4(h1(s + 0.31), h1(s + 0.57), h1(s + 0.73), h1(s + 0.91)), max(px.x, px.y)), uNight); }
   float wide = vnoise(vec2(q.x * 2.6 + seed * 71.0 + 0.3 * q.y, q.y * 0.5 + seed * 9.0)), fold = mix(0.5, 0.5 + (0.26 + 0.34 * wide) * sin(q.x * (52.0 + 30.0 * h1(seed)) + 3.4 * sin(q.x * 6.3 + seed * 40.0) + 3.0 * wide), sat(1.0 - px.x * 40.0)); // folds, some wide and some narrow
   bool net = cover == 1 || cover == 2 && chance(seed, 9) < 0.55; /* thin white cloth, alone or behind the drapes */ if (net) { r = mix(vec3(0.030, 0.028, 0.025), vec3(0.64, 0.628, 0.596) * (0.50 + 0.22 * fold + 0.72 * wide), 0.78 + 0.14 * fold); by = 0.06; }
   if (cover == 2) { k = step(hw * (0.72 - 0.42 * open), abs(q.x)); sh = 0.42 + 0.50 * fold + 0.50 * wide; by = 0.036; }
@@ -164,7 +168,7 @@ void main() {
     float b = id > 0 ? bars(p, h.x, h.y, id, px) : 0.0; Pane g = S; if (!shop) g = paneAt(p, d, h.x, h.y, cover, room, seed, px);
     if (shop && cover == 5) { g.c = mix(g.c, vec3(0.30, 0.34, 0.32), 0.35) * (0.85 + 0.25 * sin(p.x * 180.0) * fine); g.on *= 0.4; }
     float glass = inside * (1.0 - b), veil = sat(g.sun * 1.3 - 0.026); bool office = !shop && room > 5, paper = shop && cover > 6; float A = g.on * (shop ? shopLamps() : uNight * (office ? ${LAMP_OFFICE} : ${LAMP_HOME})), E = skyWall(); bool on = A > 0.0 && (paper || uSunDir.y < 0.004 - 0.012 * chance(seed, 8)); /* A: the lamps, E: the sky. While the sun is up a pane is glass, and what the lamps add makes the room behind it paler; then the pane gives light itself */ if (coat && !on) g.c = mix(coated(trim) * sheen(vWorld, N), vec3(0.24), 0.5 * veil); c = mix(trim, mix(g.c, sash * mix(0.35, 1.0, lit), b), inside);
-    if (glass > 0.5) { tl = leanOf(shop ? p * 0.12 + vec2(0.0, 9.0) : p, seed); /* plate glass bends in one long wave, old panes in small ones */ vec3 l = shop ? lampS : office ? OFFICELAMP : lampOf(chance(seed, 5)); float k = most(l), du = coat || paper ? 0.0 : dustOf(p, h, seed, px, n1), was = most(c) + 1e-3;
+    if (glass > 0.5) { tl = leanOf(shop ? p * 0.12 + vec2(0.0, 9.0) : p, seed); /* plate glass bends in one long wave, old panes in small ones */ vec3 l = shop ? lampS : office ? officeOf(chance(seed, 5)) : lampOf(chance(seed, 5)); float k = most(l), du = coat || paper ? 0.0 : dustOf(p, h, seed, px, n1), was = most(c) + 1e-3;
       rough = paper ? 0.9 : 0.035; flag = paper || on ? 0.0 : ${FLAG.GLASS}.0; if (coat) { A = on ? A * 0.75 : 0.0; if (!on) metal = mix(0.85, 0.6, veil); } k = E + A * k; aux = on ? k - E : (was * mix(1.0, g.sun * lit, glass) + du * lit) / (was + du) * E / k; c = min((c * (E + A * l) + du * E) / (on ? k : E), vec3(0.95)); }
   }
   if (m == NUMBER) { vec2 q = p / h; float n = vS.x * 100.0 + vS.y, digits = n > 999.0 ? 4.0 : n > 99.0 ? 3.0 : n > 9.0 ? 2.0 : 1.0, x = (-q.x * 0.5) * 4.0 + digits * 0.5, i = floor(x), k = mod(floor(n / pow(10.0, digits - 1.0 - i) + 0.001), 10.0); gone = i < 0.0 || i >= digits || textureLod(tDigits, vec2((k + fract(x)) / 10.0, q.y * 0.5 + 0.5), sat(log2(pm * 420.0)) * 3.0).r < 0.45; metal = 0.6; }
