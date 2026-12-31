@@ -4,6 +4,7 @@
 export const PARTS = {
   bridge: async sf => { (await import('./assets/landmarks/bridge/index.js')).open(sf); }, // its own steel, once a metre of it covers more than two pixels
   washing: async (sf, soft) => { const { Yards } = await import('./assets/yards.js'), y = new Yards(sf.engine); if (!await y.open(undefined, { soft })) return; sf.yards = y; return () => y.update(sf.time, sf.day, sf.engine.camera.position); },
+  walls: async (sf, soft) => (await import('./buildings/walls.js')).open(sf, soft), // bricks one could touch, on the houses within some metres of the lens
 };
 
 const nap = ms => new Promise(ok => setTimeout(ok, ms)), quiet = () => new Promise(ok => globalThis.requestIdleCallback ? requestIdleCallback(ok, { timeout: 2000 }) : setTimeout(ok, 20));
