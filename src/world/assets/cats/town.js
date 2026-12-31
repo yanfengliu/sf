@@ -64,7 +64,7 @@ export class Town {
   // ---- a picture
   seen(p, cam) { const e = cam.matrixWorld.elements, x = p[0] - e[12], y = p[1] + 0.15 - e[13], z = p[2] - e[14], l = hypot(x, y, z) || 1, wide = tan(cam.fov * PI / 360) * hypot(1, cam.aspect); return -(x * e[8] + y * e[9] + z * e[10]) / l > cos(min(1.5, Math.atan(wide) + 0.6 / l)); }
   update(dt, clock) {
-    const { sf } = this, e = sf.engine, cam = e.camera, eye = cam.position; if (this.stopped) return; if (sf.film?.F) { for (const c of this.cats.values()) for (const n of [c.far, c.close]) if (n) n.show = 0; return; } // a film brings its own
+    const { sf } = this, e = sf.engine, cam = e.camera, eye = cam.position; if (this.stopped) return; if (sf.film?.on) { for (const c of this.cats.values()) for (const n of [c.far, c.close]) if (n) n.show = 0; return; } // a film brings its own as long as it runs
     if (this.eye && dt > 0) this.speed += (min(200, hypot(eye.x - this.eye[0], eye.y - this.eye[1], eye.z - this.eye[2]) / dt) - this.speed) * min(1, dt * 3); this.eye = [eye.x, eye.y, eye.z];
     if ((this.next -= dt) <= 0) { this.next = 0.4; if (this.speed < 40) this.choose(this.look(eye), cam); } const one = e.h / (2 * tan(cam.fov * PI / 360));
     for (const [name, c] of this.cats) { const d = hypot(c.at[0] - eye.x, c.at[1] - eye.y, c.at[2] - eye.z); c.d = d; c.dots = TALL * one / max(d, 0.3); c.sure = this.sure; if (c.room && (c.room.leaving || c.room.slot < 0)) c.want = false; c.move(dt, eye, d, c.dots, this.seen(c.at, cam)); if (!c.want && (c.show <= 0 || !c.far && !c.close)) { c.remove(); this.cats.delete(name); } } this.work();
