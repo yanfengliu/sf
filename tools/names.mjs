@@ -1,4 +1,5 @@
 // Finds what `node --check` does not see: a name nobody declared, and one that is used before its own `const` has run. Both only fail at run time, and in a page that draws every frame they fail sixty times a second.
+// Finds as well a file that is not UTF-8. Node and the page of the work read it all the same, with a wrong character in it, but the site can no longer be built.
 //   node tools/names.mjs [file ...]     without files: everything the page and the bakes are made of
 // The publish runs it over the code that goes out (tools/site.mjs).
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { parseAst } from 'vite';
@@ -44,9 +45,12 @@ export function names(code, file = '') {
 // For the build of the site: stops it when something is found.
 export const checkNames = () => ({ name: 'names', transform: { order: 'pre', handler(code, id) { const f = path.relative(ROOT, id.split('?')[0]).replaceAll('\\', '/'); if (!/^(src|regions)\/.*\.js$/.test(f)) return null; const l = names(code, f); if (l.length) throw new Error(l.join('\n')); return null; } } });
 
+const strict = new TextDecoder('utf-8', { fatal: true });
+export const read = p => { const b = fs.readFileSync(p); try { return strict.decode(b); } catch { let n = 0, at = b.indexOf(10); const good = to => { try { strict.decode(b.subarray(0, to)); return true; } catch { return false; } }; while (at >= 0 && good(at)) { n++; at = b.indexOf(10, at + 1); } throw new Error(`is not written in UTF-8, first in line ${n + 1}`); } };
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const walk = function* (d) { for (const f of fs.readdirSync(d, { withFileTypes: true })) { if (f.name === 'node_modules' || f.name[0] === '.') continue; const p = path.join(d, f.name); if (f.isDirectory()) yield* walk(p); else if (/\.m?js$/.test(f.name)) yield p; } };
   const given = process.argv.slice(2), list = given.length ? given.map(f => path.resolve(f)) : ['src', 'regions', 'tools'].flatMap(d => [...walk(path.join(ROOT, d))]); let bad = 0, n = 0;
-  for (const p of list) { n++; const f = path.relative(ROOT, p).replaceAll('\\', '/'); let l; try { l = names(fs.readFileSync(p, 'utf8'), f); } catch (e) { l = [`${f} ${e.message.split('\n')[0]}`]; } for (const q of l) { console.log(q); bad++; } }
+  for (const p of list) { n++; const f = path.relative(ROOT, p).replaceAll('\\', '/'); let l; try { l = names(read(p), f); } catch (e) { l = [`${f} ${e.message.split('\n')[0]}`]; } for (const q of l) { console.log(q); bad++; } }
   console.log(`${n} files, ${bad} found`); process.exit(bad ? 1 : 0);
 }

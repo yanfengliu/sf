@@ -43,6 +43,7 @@ ORCHESTRATION
 - node tools/own.mjs who <path> | mine <role> | ask <from> <to> "text" | tell | done <number> | check | release <role>. Never edit what another role owns; ask for it.
 - node tools/heavy.mjs look|gpu|bake --as lead -- <command> queues everything heavy: look for pictures (look --warm 1 when the job uses a page that is open already: it needs no room of its own and passes those who wait for room), gpu for tests and timing, bake for data. Only the lead bakes ground, yards, trees and things.
 - node tools/desk.mjs lead,things,streets,engine,people,plants,life in the background gives you a test page on port 5300 and a capture browser on 5400.
+- node tools/weigh.mjs says in about ten seconds whether the last commit can be built into the site, and what a visitor loads before the city stands, beside what is on origin/main. The page of the work and the tests read the files one by one and do not notice when it cannot.
 - Your own roles are in the last row of the table in now.md. Use helpers for noisy or independent work, the strongest model for shaders, simulation and critique. Never two writers on one file.
 - Look at get_usage before every larger piece. At 97 % everybody commits and stops; keep the rest for the last test, publish and report.
 
