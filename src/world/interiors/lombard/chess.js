@@ -60,12 +60,12 @@ class Ground {
 }
 
 // The place of the boy and of what he builds, in the plan (metres): where he kneels, which way he looks, where the bridge begins and ends
-export const BOY = { at: [2.185, 4.483], look: [-0.535, -0.845], side: [0.845, -0.535], bridge: [[1.709, 4.312], [2.233, 3.980]] };
+export const BOY = { at: [3.950, 4.400], look: [-0.535, -0.845], side: [0.845, -0.535], bridge: [[3.474, 4.229], [3.998, 3.897]] };
 const TUB = { r0: 0.084, r1: 0.103, l: 0.186, wall: 0.0016 }; // the pail the bricks live in: radius at its bottom and at its mouth, length
 let known = null;
 // Where every brick lies: worked out once. (x, z) from the middle of the heap, as the piece has it in the plan: x with the plan's x, z with its z
 function settled() {
-  if (known) return known; const R = rng(4711), O = [2.383, 4.097], to = ([x, z]) => [x - O[0], z - O[1]], at = (u, v) => to([BOY.at[0] + BOY.look[0] * u + BOY.side[0] * v, BOY.at[1] + BOY.look[1] * u + BOY.side[1] * v]), G = new Ground(-0.50, -0.56, 0.50, 0.60), list = [], [e0, e1] = BOY.bridge.map(to);
+  if (known) return known; const R = rng(4711), O = [4.148, 4.014], to = ([x, z]) => [x - O[0], z - O[1]], at = (u, v) => to([BOY.at[0] + BOY.look[0] * u + BOY.side[0] * v, BOY.at[1] + BOY.look[1] * u + BOY.side[1] * v]), G = new Ground(-0.50, -0.56, 0.50, 0.60), list = [], [e0, e1] = BOY.bridge.map(to);
   const fromBridge = (x, z) => { const d = [e1[0] - e0[0], e1[1] - e0[1]], t = max(0, min(1, ((x - e0[0]) * d[0] + (z - e0[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2))); return hypot(x - e0[0] - d[0] * t, z - e0[1] - d[1] * t); };
   // The pail lies on its side beyond the heap, its mouth towards it: what it keeps free, and the round floor inside it
   const base = at(0.425, 0.735), aim = at(0.235, 0.470), l = hypot(aim[0] - base[0], aim[1] - base[1]), dir = [(aim[0] - base[0]) / l, (aim[1] - base[1]) / l], tub = { base, dir }; G.each(0, 0, 0.6, (x, z, k) => { const s = (x - base[0]) * dir[0] + (z - base[1]) * dir[1], q = -(x - base[0]) * dir[1] + (z - base[1]) * dir[0]; if (s < -0.006 || s > TUB.l + 0.004) return; const r = TUB.r0 + (TUB.r1 - TUB.r0) * s / TUB.l, i = r - TUB.wall; if (abs(q) > r + 0.004) return; G.h[k] = s > 0.006 && abs(q) < i * 0.86 ? r - sqrt(i * i - q * q) : 0.25; });

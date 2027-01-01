@@ -164,9 +164,9 @@ export const TEATIME = {
 };
 
 export function furnish(h) {
-  const { add, in_, near, rm } = h, all = () => in_(LIVING), low = near(all(), 'coffeetable', 2063, 1049); Object.assign(low, { kind: 'flatlow', at: [2015, 1049] }); delete low.lay; const wash = near(all(), 'laundry', 4573, -350); if (wash) rm(wash);
+  const { add, in_, near, rm } = h, all = () => in_(LIVING), low = near(all(), 'coffeetable', 2063, 1049); Object.assign(low, { kind: 'flatlow', at: [1950, 1049] }); delete low.lay; const wash = near(all(), 'laundry', 4573, -350); if (wash) rm(wash);
   add(LIVING, 'flatside', [3210, 2370], [-1, 0], 420, 420, 560);
-  add(LIVING, 'flatbricks', [2383, 4097], [0, 1], 700, 700, 190, { y: 6, near: 3e-4 }); add(LIVING, 'flatslippers', [2560, 4960], [0, 1], 420, 300, 60, { y: 6, near: 3e-4 });
+  add(LIVING, 'flatbricks', [4148, 4014], [0, 1], 700, 700, 190, { y: 6, near: 3e-4 }); add(LIVING, 'flatslippers', [4325, 4877], [0, 1], 420, 300, 60, { y: 6, near: 3e-4 });
   add(LIVING, 'flatbag', [4772, 4985], [-0.985, -0.174], 320, 200, 400, { near: 3e-4 }); add(LIVING, 'flatlantern', [4668, 5225], [0, -1], 160, 160, 500, { y: 1260, near: 3e-4 });
   near(all(), 'fireplace', 330, 1103).v = 0.6351; /* the chance that leaves its shelf empty */ add(LIVING, 'flatmantel', [330, 1103], [1, 0], 1300, 240, 300, { y: 1220, near: 3e-4 });
   // The plants stand where the nets of the front window leave room, however they blow (hung.77.mjs: from x 600 to 1140 up to the wall, elsewhere from z 590 on): one in the middle of the window, well under the lens, the other on the stone before the fireplace
