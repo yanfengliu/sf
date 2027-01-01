@@ -57,6 +57,9 @@ export function settleSlots(F, clock) {
 // A film may set the city's clock back. Whoever had been told to go by the old clock would then stand still until that moment comes round again: they go at once.
 export function dropLeaving(F, clock) { for (let s = 0; s < F.top; s++) if (F.on[s] && F.a1[s] < 1e300 && F.a1[s] > clock) F.a1[s] = clock - 9; }
 
+// Whoever goes, as an answer m of the helper has it, whose times count from clock t0 on. old: the clock has been turned since. Such an answer may still wait to be read, and by the clock it means they would stay for half a minute more: they go at once too.
+export function leave(F, m, t0, old, clock) { for (let i = 0; i < m.go.length; i += 2) { const t = m.go[i + 1] - m.zero + t0; F.go(m.go[i], old && t > clock ? clock - 9 : t); } }
+
 export async function residents(sf, engine, crowd, under) {
   const visits = new Guests();
   let floors = null; const foot = (x, z) => { const y = floors ? floors.at(x, z) : NaN; return y === y ? y : under(x, z); }; // on Pier 39 the boards count
@@ -88,7 +91,7 @@ export async function residents(sf, engine, crowd, under) {
       if (m.dogs && m.epoch === epoch) walked(m.dogs, m.runs);
     }
     const end = Math.min(m.n, read + most); for (let i = read; i < end; i++) { const o = i * PIECE, slot = P[o], car = P[o + 11], x0 = P[o + 2], z0 = P[o + 3], x1 = P[o + 6], z1 = P[o + 7], near = car <= 0 && F.in[slot] <= 0 && Math.abs(F.ex[slot] - x0) < 0.04 && Math.abs(F.ez[slot] - z0) < 0.04, y0 = car > 0 ? P[o + 4] : near && F.end[slot] === F.end[slot] ? F.end[slot] : level(P[o + 4], x0, z0), y1 = car > 0 ? P[o + 8] : x0 === x1 && z0 === z1 ? y0 : level(P[o + 8], x1, z1); if (car === 0 && P[o + 1] === M.walk && Math.abs(y1 - y0) > WALL && P[o + 4] !== P[o + 4] && P[o + 8] !== P[o + 8] /* both on the ground, not up to a door */ && over(slot, x0, y0, z0, P[o + 5] + t0, x1, y1, z1, P[o + 9] + t0, P[o + 10])) continue; F.piece(slot, P[o + 1], x0, y0, z0, P[o + 5] + t0, x1, y1, z1, P[o + 9] + t0, P[o + 10], car === -LAWN ? -1000 - 1000 * Math.max(-0.4, Math.min(0.4, (foot(x1 + Math.sin(P[o + 10]) * 0.8, z1 + Math.cos(P[o + 10]) * 0.8) - foot(x1, z1)) / 0.8)) : car); }
-    read = end; if (end < m.n) return m.n - end; for (let i = 0; i < m.go.length; i += 2) F.go(m.go[i], m.go[i + 1] - m.zero + t0); return 0;
+    read = end; if (end < m.n) return m.n - end; leave(F, m, t0, m.epoch !== epoch, F.clock); return 0;
   }
   // The card of somebody: name and age on top, then who they are, what they are doing, why and with whom.
   const ask = m => new Promise(ok => { asked.set(++number, ok); W.postMessage({ ask: number, ...m }); }), called = t => t.split(/[,.] ?/, 2).join(', '), big = t => t && t[0].toUpperCase() + t.slice(1), stop = t => t && (/[.!?]$/.test(t) ? t : t + '.');

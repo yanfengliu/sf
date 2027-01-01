@@ -100,6 +100,18 @@ async function check(day, t) {
   assert.ok(before.some(p => after.some(q => p.id === q.id && p.slot === q.slot)));
 }
 
+// The page reads the helper's answers a few at a time. One that was still waiting when a film turned the clock back keeps nobody
+// there until the old clock's moment comes round again. While the clock goes on they stay as long as they are meant to.
+{
+  const { dropLeaving, leave } = await import('../../src/world/life/residents.js');
+  const F = { top: 3, clock: 1000, on: [1, 1, 1], a1: [1031, 1e300, 1e300], go(s, t) { if (this.on[s]) this.a1[s] = t; } };
+  const waiting = { zero: 100, go: [1, 131, 2, 99.5] };
+  dropLeaving(F, F.clock); leave(F, waiting, 1000, true, F.clock);
+  assert.ok(F.a1.every(t => t < F.clock), 'somebody stays by the old clock: ' + F.a1);
+  F.a1.fill(1e300); leave(F, waiting, 1000, false, F.clock);
+  assert.deepEqual(F.a1.slice(1), [1031, 999.5]);
+}
+
 const keys = ['location', 'fetch', 'onmessage', 'postMessage'];
 const previous = keys.map(key => Object.getOwnPropertyDescriptor(globalThis, key));
 try {
