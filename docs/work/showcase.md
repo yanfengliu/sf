@@ -2,42 +2,27 @@
 
 One minute, one unbroken take, one day. The owner asked for it on 30 December 2026: "a 1 min video showcasing the city, with extraordinary details in every single frame. The flight path should be creative, such as passing through cars, people's homes, slow motion, zooming in and out, etc." This page is the plan. The plan file the city plays is `films/showcase.json`. It is made by `node tools/film/route.mjs`: whoever wants another way changes it there, and `tools/filmtest.mjs` sees to it that both agree. How films work is in [film.md](film.md).
 
-## The calm version (prototype, waits for the owner's word)
+## The one flight (prototype, waits for the owner's word)
 
-On 31 December the owner said: "Overall I need the camera movement to be smooth. We should give people time to comprehend what is happening", "the cat looks fake", and asked for a prototype before any final rendering. The flight was laid out anew for that: `tools/film/calm.mjs` makes `films/showcase-calm.json`. Until the owner has judged it, both films stay, and everything below this section still describes the first one.
+On 1 January 2027 the owner said of the calm version: "Actually the zooming in and out is weird, and you don't really do slow motion that well. Just a normal speed video, no birds, just the camera flying through the city. Remove the bee scene." So the film is laid out anew once more: `tools/film/flight.mjs` makes `films/showcase-flight.json`. Everything below this section describes the first film, and the calm one (`tools/film/calm.mjs`) was turned down. Both leave with their sources once the owner has accepted this one.
 
-- **One direction.** By day the lens only flies west, behind the parrot. After sunset it withdraws straight back over the whole city while it sees nothing but the tower and the sun. No whip turns, no loop, no leaning.
-- **Fewer places.** Chinatown, Grant Avenue and Clay Street are out. What stays is on the way.
-- **Limits, measured on the way the film really takes:** it turns by at most 37 degrees a second (the first film: 330), comes up to things by at most 1.7 times their distance in a second, never leans (232 degrees a second before), and every subject can be read for two seconds or more. `node tools/film/look.mjs way films/showcase-calm.json` lists it.
+- **One lens, the city's own time.** 23 mm from the first picture to the last, nothing blurred by focus, one afternoon late in September at four o'clock. What moves is the camera and the city.
+- **From one window to the whole city.** It goes east, downhill and with the sun behind it: a home, its back yard, the hill, a cable car, the crooked street, a car, and then the city opens up to Coit Tower, the Bay Bridge and the towers downtown. The view grows all the way, so no zoom is needed.
+- **Limits, kept by `tools/filmtest.mjs`:** it turns by at most 20 degrees a second (really 11), never leans, flies at most 50 metres a second high above the roofs (really 43) and at walking pace through rooms, and nobody in it flies.
+- It starts two metres before the window because the neighbours' wall stands behind it, and leaves the kitchen on the north side of the big tree in the yard.
 
 | Second | What one sees |
 | --- | --- |
-| 0 to 3.5 | The eye of a parrot with the dawn in it. The lens withdraws: two of them on a branch by Coit Tower |
-| 3.5 to 8 | One takes off in slow motion, and the lens goes half round it, past the tower |
-| 8 to 14 | Behind it over North Beach, with the crooked street in the middle of the picture from the beginning |
-| 14 to 18.5 | In at the open window of a car, past the boy in the back and the mother at the wheel, out at the other side |
-| 18.5 to 22 | To a hydrangea beside the road, until a bee that lands on it fills the picture |
-| 22 to 26 | Up over the beds of the crooked street |
-| 26 to 29 | Through a moving cable car, between its passengers |
-| 29 to 34.5 | Over the roofs and down into a back yard, where the parrot sits down by an open window |
-| 34.5 to 42.8 | Through a home: coffee, breakfast, the hall, a tower of bricks that falls, the cat |
-| 42.8 to 48 | Out and straight up, a gull, and the long zoom to the Golden Gate Bridge |
-| 48 to 51 | The sun goes down behind its tower |
-| 51 to 55 | Back over the whole city while its lights come on |
-| 55 to 60 | Down to the park by the Ferry Building, where the parrots sleep. It lands, and its eye closes |
-
-### After the owner's word
-
-The owner was sent the prototype on 31 December at 23:44. Seen on it, in the order of weight. Nothing of it is begun before the owner has said that idea and pace are right.
-
-1. Hard stripes of morning sun lie on the driver's face like paint (16.4 to 17.4 s). Turn the car or the sun by a few degrees, or give the edges of the shade their width.
-2. The way off the flower (21.8 to 22.8 s) is the hastiest second of the film: 31 degrees a second with a long lens. Begin to withdraw while the bee still drinks.
-3. Pieces of a recording need the same past: each one begins its world at the last cut of the city's time (0, 9, 46.9 or 51.1 s), or cars pop up at the seams. The home is recorded in one piece, 33 to 43 s: rooms come out about three hundredths brighter in a piece that begins indoors, and why is not known yet.
-4. Leaves pass very close to the lens at 8.6, 23.3 and 33.3 s.
-5. The tiled wall beside the kitchen door (37.5 to 38.5 s) is empty.
-6. The window mirrored in the glass of the picture with the boats shows as a field of dots (40.7 to 41.6 s).
-7. The cat's hind paws lie on each other like one long white slipper, and its back runs nearly straight from shoulder to hip. The prototype still has the cat of 5351f86: eyes and whiskers were finished after it, in 6fc34aa.
-8. Nobody has listened to the sound yet. What only an ear can judge stands at the end of [sound.md](sound.md).
+| 0 to 1.5 | An open window in an old house front |
+| 1.5 to 5 | The living room: a man with his newspaper, a cat on the back of an armchair that lifts its head, a boy whose tower of bricks falls |
+| 5 to 11 | Through the hall into the kitchen: somebody at breakfast, somebody who pours coffee |
+| 11 to 15 | Out of the window, past a tree, washing and stairs, up over the yards |
+| 15 to 23 | Over the roofs of Russian Hill until the bay appears, and down along Lombard Street to its top |
+| 23 to 28 | Through a moving cable car, between its passengers |
+| 28 to 35 | Down over the flower beds of the crooked street, with the cars |
+| 35 to 40 | In at the window of a car that drives there, past the woman at the wheel, out at the other side |
+| 40 to 50 | The street falls away below, and North Beach opens |
+| 50 to 60 | On over the roofs, ever slower, to a last view of the whole city |
 
 ## The idea
 
