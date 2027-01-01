@@ -38,10 +38,12 @@ export const swell = (b, s) => { let k = 1; for (const n of KNOTS[b.i]) { const 
 // A thinner limb that goes on to the north where the hero's branch turns off to the south; it moves with that branch.
 const FORK = curve(P([[2021.60, 24.265, 621.30], [2021.50, 24.40, 621.18], [2021.41, 24.555, 620.98], [2021.30, 24.69, 620.70], [2021.17, 24.81, 620.42], [2021.08, 24.96, 620.18], [2021.03, 25.16, 620.02]]), [0, 1, 0], 0.004), FORK_R = [[0, 10.6], [0.12, 9.2], [0.45, 7.0], [0.8, 4.4], [1, 2.2]];
 
-// ---- What has to stay free: room for a sleeping parrot on every seat, for a lens that comes to the hero from the west, and for its landing from above and behind. Lines with a radius, in metres.
-let room = null; export const free = () => room ??= [...SEATS.flatMap(s => { const a = at(s.s).axis, f = s.faces * Math.PI / 180, back = [-Math.sin(f), 0, Math.cos(f)]; return [[add(a, [0, 1, 0], 0.05), add(a, [0, 1, 0], 0.19), 0.085], [add(a, back, 0.03), add(add(a, back, 0.11), [0, 1, 0], -0.15), 0.045]]; }), ...[[[2013.5, 24.56, 622], [2021.05, 24.56, 622], 0.26], ...LANDING.slice(1).map((q, i) => [LANDING[i], q, 0.23])].map(([a, b, r]) => [...P([a, b]), r])];
+// ---- What has to stay free: room for a sleeping parrot on every seat, for a lens that comes to the hero from the west, and for its landing from above and behind; the same for the seat on the other side of the tree that looks to the east. Lines with a radius, in metres.
+let room = null; export const free = () => room ??= [...SEATS.flatMap(s => { const a = at(s.s).axis, f = s.faces * Math.PI / 180, back = [-Math.sin(f), 0, Math.cos(f)]; return [[add(a, [0, 1, 0], 0.05), add(a, [0, 1, 0], 0.19), 0.085], [add(a, back, 0.03), add(add(a, back, 0.11), [0, 1, 0], -0.15), 0.045]]; }), ...[[[2013.5, 24.56, 622], [2021.05, 24.56, 622], 0.26], ...LANDING.slice(1).map((q, i) => [LANDING[i], q, 0.23]), [[2023.22, 24.48, 620.72], [2027, 24.98, 620.15], 0.26], ...LANDING_EAST.slice(1).map((q, i) => [LANDING_EAST[i], q, 0.23])].map(([a, b, r]) => [...P([a, b]), r])];
 // The way the hero comes in on, down from the south-east: nothing stands within 23 cm of it but the branch it lands on
 export const LANDING = [[2023.6, 26.35, 625.4], [2022.5, 25.75, 623.95], [2021.75, 25.28, 622.85], [2021.40, 24.86, 622.12]];
+// The same way turned half round: down from the north-west to the seat on branch 6 that looks to the east
+export const LANDING_EAST = [[2020.70, 26.18, 617.16], [2021.80, 25.58, 618.61], [2022.55, 25.11, 619.71], [2022.90, 24.69, 620.44]];
 const away = (p, [a, b, r]) => { const d = sub(b, a), t = sat(dot(sub(p, a), d) / Math.max(1e-9, dot(d, d))); return len(sub(p, add(a, d, t))) - r; };
 export const clears = (pts, r) => pts.every(p => free().every(q => away(p, q) > r));
 
