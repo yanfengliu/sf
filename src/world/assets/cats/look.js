@@ -36,6 +36,8 @@ vec3 lt(int x, float e) { return mix(texelFetch(tLight, ivec2(x, 0), 0).rgb, tex
 float endOf(float z) { return clamp((200.0 - z) / 350.0, 0.0, 1.0); }
 // Light from all round on a side facing n. P, M: how much of it gets through from +x, +y, +z and from -x, -y, -z
 vec3 around(vec3 n, vec3 P, vec3 M, float e) { vec3 w = n * n, v = mix(M, P, step(vec3(0.0), n)) * w; return v.x * lt(n.x < 0.0 ? 1 : 0, e) + v.y * lt(n.y < 0.0 ? 3 : 2, e) + v.z * lt(n.z < 0.0 ? 5 : 4, e); }
+// What a coat of colour h gives back of the sun: some of it stays in there, and light that goes through many hairs takes more and more of their colour. White fur in the sun is not white paper, and a ginger one is deeper than its single hair
+vec3 sunned(vec3 h) { float m = max(h.r, max(h.g, max(h.b, 1e-3))); return h * (0.28 + 0.31 * m) * (vec3(1.0, 0.88, 0.45) + vec3(0.0, 0.12, 0.55) * h / m); }
 // The same on a coat of colour h: what the coat's own bulges and folds hide of the light they give back in their colour, white fur nearly all of it and black fur nothing
 vec3 given(float v, vec3 h) { return v / (1.0 - 0.92 * h * (1.0 - v)); }
 vec3 aroundOf(vec3 n, vec3 P, vec3 M, float e, vec3 h) { vec3 w = n * n, v = mix(M, P, step(vec3(0.0), n)); return w.x * given(v.x, h) * lt(n.x < 0.0 ? 1 : 0, e) + w.y * given(v.y, h) * lt(n.y < 0.0 ? 3 : 2, e) + w.z * given(v.z, h) * lt(n.z < 0.0 ? 5 : 4, e); }
@@ -45,6 +47,8 @@ bool window(int i, float e, out vec3 L, out vec3 c) { c = lt(13 + i, e); L = lt(
 // Hands on what is given off as it is, like the surfaces of a room (folk/light.js says why the brightness goes into the scale). c: colour, L: what is given off, E: how much light falls there
 const ROOMED = /* glsl */`
 void hand(vec3 c, vec3 L, vec3 N, float E, float r) { float high = max(max(L.r, max(L.g, L.b)), max(E, 1e-4)), scale = min(1.0, max(1.0, ceil(sqrt(high / 64.0) * 4095.0)) / 4095.0), aux = scale * scale * 64.0; vec3 a = sqrt(clamp(L / aux, 0.0, 1.0)) + (vec3(r, fract(r * 7.31 + 0.31), fract(r * 13.7 + 0.73)) - 0.5) / 255.0; a = max(a, 0.0); writeG(a * a, N, 0.95, 1.0, ${FLAG.ROOM}.0, aux, 0.0); }
+// The same for what may also lie in the sun. The light pass lets the sun fall on the colour that is written here: so it has to be as bright as the coat is, however little light the room gives it
+void both(vec3 c, vec3 L, vec3 N, float r) { const vec3 W = vec3(0.2126, 0.7152, 0.0722); float high = max(max(L.r, max(L.g, L.b)), max(dot(L, W) / max(dot(c, W), 0.004), 1e-4)), scale = min(1.0, max(1.0, ceil(sqrt(high / 64.0) * 4095.0)) / 4095.0), aux = scale * scale * 64.0; vec3 a = sqrt(clamp(L / aux, 0.0, 1.0)) + (vec3(r, fract(r * 7.31 + 0.31), fract(r * 13.7 + 0.73)) - 0.5) / 255.0; a = max(a, 0.0); writeG(a * a, N, 0.95, 1.0, ${FLAG.ROOM}.0, aux, 0.0); }
 `;
 
 // ---- skin: under the hair, and bare on nose, pads, lids and in the ears
@@ -55,7 +59,13 @@ out vec3 vP, vNc, vUnder, vMid, vLie; out vec4 vV, vK; out vec3 vWf;
 #endif
 void main() {
   vec3 p = position, n = normalize(aN.xyz), q = vec3(0.0), w = vec3(0.0), m = vec3(0.0); for (int i = 0; i < 4; i++) { if (aG[i] <= 0.0) continue; int b = int(aB[i]); q += aG[i] * moved(b, 0, p, n); w += aG[i] * moved(b, 1, p, n); m += aG[i] * rot(turnOf(b), n); }
-  m = normalize(m); float fur = aU.w * 25.5; vec3 o = m * fur * 0.32 * uCoat; q += p + o; w += p + o;
+  m = normalize(m); float fur = aU.w * 25.5; 
+#ifdef SHADOW
+  vec3 o = m * fur * 0.14 * uCoat; // the hairs in the sun must not stand in the shade of the skin they grow from
+#else
+  vec3 o = m * fur * 0.32 * uCoat;
+#endif
+  q += p + o; w += p + o;
 #ifndef SHADOW
   vP = p; vNc = m; vUnder = aU.rgb * aU.rgb; vMid = aM.rgb * aM.rgb; vV = aV; vK = aK; vWf = vec3(aW, fur); vLie = uTurn * rot(turnOf(int(aB.x)), aC.xyz);
 #endif
@@ -79,7 +89,7 @@ void main() { if (away()) discard;
     if (inner > 0.5) { float back = sat(-nl * 1.15 + 0.12), q = abs(vnoise3(vP * vec3(0.21, 0.09, 0.21)) - 0.5) * 2.0, vein = 1.0 - 0.5 * (1.0 - smoothstep(0.02, 0.2, q)), thick_ = 0.45 + 0.55 * vnoise3(vP * 0.13 + 4.0); G += c * v * back * vein * thick_ * vec3(0.4, 0.14, 0.088) * mix(0.3, 1.0, sat(vV.z * 1.4)); } }
   float fur = vWf.z, down = smoothstep(0.1, 0.6, fur) * (1.0 - 0.8 * uBare); if (down > 0.01) { vec3 l = normalize(vLie * uTurn), s = l * l; s *= s; s /= s.x + s.y + s.z; /* between two locks one looks down into the coat: it is dark there, and streaked like the hairs that stand in it */ float streak = s.x * vnoise3(vP * vec3(0.6, 4.5, 4.5)) + s.y * vnoise3(vP * vec3(4.5, 0.6, 4.5)) + s.z * vnoise3(vP * vec3(4.5, 4.5, 0.6)); col *= mix(vec3(1.0), pow(vec3(0.24 + 0.5 * streak * streak), 1.0 - 0.9 * col), down); } G += col * E;
   if (wet > 0.4) { float nv = sat(dot(n, V)), F = 0.03 + 0.97 * pow(1.0 - nv, 5.0); vec3 R = reflect(-V, n); float g = through(R, P, M) * smoothstep(-0.15, 0.25, dot(R, N)); G = G * (1.0 - F) + seen1(uSlot, roomAt(vRel), planOf(R), vK.x > vK.z ? 0.16 : 0.07, 1.0, vec4(1.0)) * F * g * smoothstep(0.4, 0.8, wet); }
-  hand(col, G, normalize(uTurn * n), max(E.r, max(E.g, E.b)), r1);
+  both(sunned(col) * mix(vec3(1.0), vec3(1.0, 0.72, 0.68), inner), G, normalize(uTurn * n), r1);
 }`;
 export const SKIN_OUT = FADE + SKIN_HEAD + /* glsl */`
 void main() { if (away()) discard; vec3 N = normalize(vNc), n = N; float bare = max(vK.x, vK.y), wet = max(vK.x, vK.z), inner = vK.w, fur = vWf.z, r1 = hash12(gl_FragCoord.xy + 17.0 * uFrameNo), r2 = hash12(gl_FragCoord.yx + 31.0 * uFrameNo + 5.0); vec3 col = mix(vUnder, vMid, max(max(bare, uBare), max(vK.z, inner))); float ao = clamp((vV.x + vV.y + vV.z + vV.w + vWf.x + vWf.y) / 4.2, 0.0, 1.0);
@@ -97,7 +107,7 @@ export const HAIR_VERT = PLACE + `
 #define RINGS ${T}
 #endif
 ` + /* glsl */`
-uniform highp usampler2D tHair; uniform float uPix, uMore; uniform int uHairs;
+uniform highp usampler2D tHair; uniform float uPix, uMore; uniform int uHairs; uniform vec3 uLightDir;
 #ifndef SHADOW
 ${LIT}
 out vec3 vCol, vLit; out vec4 vHair; out vec3 vT;
@@ -110,7 +120,7 @@ void main() {
   float u = t * 3.0, a = u - 1.0, b = u - 2.0, d = u - 3.0; vec3 p = p0 * (-a * b * d / 6.0) + p1 * (u * b * d / 2.0) + p2 * (-u * a * d / 2.0) + p3 * (u * a * b / 6.0), g = p0 * (-(b * d + a * d + a * b) / 6.0) + p1 * ((b * d + u * d + u * b) / 2.0) + p2 * (-(a * d + u * d + u * a) / 2.0) + p3 * ((a * b + u * b + u * a) / 6.0);
   vec3 n = octDec(vec2(b8(B.z, 0), b8(B.z, 8)) * 2.0 - 1.0); int b0 = int(B.z >> 16 & 63u), b1 = int(B.z >> 22 & 63u), kind = int(B.w >> 24); float w = float(B.z >> 28) / 15.0, wide = float(B.w & 255u) / 200.0, rnd = b8(B.w, 8), lay = b8(B.w, 16), th = float(C.w >> 24) / 10.0;
   vec3 q = p + w * moved(b0, 0, p, n) + (1.0 - w) * moved(b1, 0, p, n), o = p + w * moved(b0, 1, p, n) + (1.0 - w) * moved(b1, 1, p, n); vec4 Q = turnOf(w > 0.5 ? b0 : b1); vec3 Tc = normalize(rot(Q, g)), Nc = rot(Q, n);
-  vec3 r = uTurn * (q * 0.001) + uFrom, X = uTurn * Tc, E = -normalize(r); float taper = kind == 2 ? (1.0 - 0.8 * t) * smoothstep(-0.02, 0.05, t) : kind == 3 ? smoothstep(-0.1, 0.35, t) * (1.0 - 0.8 * smoothstep(0.5, 1.0, t)) : (0.75 + 0.5 * t) * (1.0 - 0.85 * smoothstep(0.55, 1.0, t)), full = wide * taper * (kind == 2 ? 1.0 : uMore) * 0.0005, one = length(r) * uPix /* a dot of the picture there */, half_ = max(full, one * 0.36);
+  vec3 r = uTurn * (q * 0.001) + uFrom, X = uTurn * Tc, E = -normalize(r); float taper = kind == 2 ? (1.0 - 0.8 * t) * smoothstep(-0.02, 0.05, t) : kind >= 3 ? smoothstep(-0.1, 0.35, t) * (1.0 - 0.8 * smoothstep(0.5, 1.0, t)) : (0.75 + 0.5 * t) * (1.0 - 0.85 * smoothstep(0.55, 1.0, t)), full = wide * taper * (kind == 2 ? 1.0 : kind == 1 ? 0.65 + 0.35 * uMore /* the pink of an ear shows between its hairs */ : kind == 4 ? min(uMore, 2.0) * (1.0 + 4.4 * clamp(1.5 * uMore - 1.5, 0.0, 1.0)) : uMore) * 0.0005, one = length(r) * uPix /* a dot of the picture there */, half_ = max(full, one * 0.36);
 #ifdef SOFT
   half_ = full + one; // room for its soft edge
 #endif
@@ -119,19 +129,23 @@ void main() {
 #else
   vec3 S = normalize(cross(X, E) + 1e-6);
 #endif
+  if (kind == 4) r -= normalize(r) * 0.0022 * clamp(uMore - 1.0, 0.0, 1.0); // from there nothing thinner than itself may cover it
   r += S * (side * half_); vec3 was = uTurnWas * (o * 0.001) + uFromWas + S * (side * half_);
 #ifndef SHADOW
   vec3 P = vec3(b8(C.x, 24), b8(C.z, 24), b8(C.w, 8)), M = vec3(b8(C.y, 24), b8(C.w, 0), b8(C.w, 16)), h = mix(mix(rgb8(C.x), rgb8(C.y), smoothstep(0.05, 0.4, t)), rgb8(C.z), smoothstep(0.7, 1.0, t)), V = E * uTurn; float e = endOf(p.z);
-  float up = kind == 2 ? 1.0 : (0.34 + 0.66 * lay) * min(1.0, t * 1.4 + 0.1), dp = kind == 1 || kind == 2 ? 1.0 : 0.3 + 0.7 * up * up; vec3 deep = pow(vec3(dp), 1.0 - 0.9 * h); // light goes about in white fur and hardly in black
+  float far_ = smoothstep(1.0, 4.0, uMore); // from farther away every hair that is drawn stands for many, which are not all as dark as the deepest
+  float up = kind == 2 ? 1.0 : (0.34 + 0.66 * lay) * min(1.0, t * 1.4 + 0.1), dp = kind == 1 || kind == 2 ? 1.0 : mix(0.3 + 0.7 * up * up, 0.66 + 0.34 * up, far_); vec3 deep = pow(vec3(dp), 1.0 - 0.9 * h); // light goes about in white fur and hardly in black
   vCol = h * deep; vHair = vec4(side, full / half_, lay, rnd); vT = X;
 #ifdef SOFT
   vHair.xy = vec2(side * half_, full) / one;
 #endif
 #ifdef INSIDE
   vec3 Am = aroundOf(Nc, P, M, e, h), l = h * Am * deep, L, c1; float most = max(Am.r, max(Am.g, Am.b));
-  for (int i = 0; i < 7; i++) { if (!window(i, e, L, c1)) continue; float tl = dot(Tc, L), sn = sqrt(max(0.0, 1.0 - tl * tl)), nl = dot(Nc, L), see = through(L, P, M), te = dot(Tc, V), sp = max(0.0, sn * sqrt(max(0.0, 1.0 - te * te)) - tl * te), wrap = sat(nl * 0.75 + 0.25), back = kind == 2 ? 0.8 * pow(max(0.0, -dot(V, L)), 5.0) : 3.0 * pow(max(0.0, -dot(V, L)), 3.0) * exp(-(1.0 - up) * 2.2) * smoothstep(0.7, 0.1, abs(dot(Nc, V))); /* light that comes through the hairs along the edge of the cat */ vec3 sh = pow(vec3(exp(-(1.0 - up) * 0.85 * sqrt(th) / max(0.12, nl + 0.2))), 1.0 - 0.75 * h); /* the light goes by the number of hairs in its way, and a long coat has hardly more of them than a short one */ if (kind == 1) l += h * c1 * see * sat(-nl * 1.15 + 0.12) * vec3(0.55, 0.38, 0.29); /* the hairs in an ear stand before its skin through which the light comes */
-    l += c1 * see * (sh * (h * sn * wrap + pow(sp, 60.0) * 0.12 * (0.08 + 0.92 * h) * sat(nl + 0.4)) + back * sqrt(h)); most += max(c1.r, max(c1.g, c1.b)) * see * wrap; }
-  vLit = l; vN = vec3(0.0); vHair.z = most;
+  for (int i = 0; i < 7; i++) { if (!window(i, e, L, c1)) continue; float tl = dot(Tc, L), sn = sqrt(max(0.0, 1.0 - tl * tl)), nl = dot(Nc, L), see = through(L, P, M), te = dot(Tc, V), sp = max(0.0, sn * sqrt(max(0.0, 1.0 - te * te)) - tl * te), wrap = sat(nl * 0.75 + 0.25), back = kind == 2 ? 0.8 * pow(max(0.0, -dot(V, L)), 5.0) : 3.0 * pow(max(0.0, -dot(V, L)), 3.0) * exp(-(1.0 - up) * 2.2) * smoothstep(0.7, 0.1, abs(dot(Nc, V))); /* light that comes through the hairs along the edge of the cat */ vec3 sh = pow(vec3(exp(-(1.0 - up) * mix(0.85, 0.45, far_) * sqrt(th) / max(0.12, nl + 0.2))), 1.0 - 0.75 * h); /* the light goes by the number of hairs in its way, and a long coat has hardly more of them than a short one */ if (kind == 1) l += h * c1 * see * sat(-nl * 1.15 + 0.12) * vec3(0.55, 0.38, 0.29); /* the hairs in an ear stand before its skin through which the light comes */
+    l += c1 * see * (sh * (h * mix(sn, 0.9, 0.55 * far_) * wrap + pow(sp, 60.0) * 0.12 * (0.08 + 0.92 * h) * sat(nl + 0.4)) + back * sqrt(h)); most += max(c1.r, max(c1.g, c1.b)) * see * wrap; }
+  vLit = l; vHair.z = most;
+  // The sun comes in the light pass, by the angle between it and the way out of the surface. A hair has no such way: it gives back light from its whole length, less the deeper it lies, and lets some through. So it is told a way out at which the pass comes to just that
+  { vec3 s = normalize(uLightDir * uTurn); float tl = dot(Tc, s), nl = dot(Nc, s), sn = mix(sqrt(max(0.0, 1.0 - tl * tl)), 0.92, 0.4 + 0.45 * far_) /* light that other hairs hand on comes from all sides: a hair that points at the sun is not black */, hide = exp(-(1.0 - up) * mix(0.85, 0.4, far_) * sqrt(th) / max(0.2, nl + 0.3)), thru = kind == 2 ? 0.8 * pow(max(0.0, -dot(V, s)), 5.0) : 1.6 * pow(max(0.0, -dot(V, s)), 3.0) * exp(-(1.0 - up) * 2.2) * smoothstep(0.7, 0.1, abs(dot(Nc, V))), want = clamp(sn * sat(nl * 0.8 + 0.2) * pow(hide, 1.0 - 0.75 * max(h.r, h.g)) + thru, 0.0, 0.98); vec3 a = Nc - s * nl; a = dot(a, a) > 1e-6 ? normalize(a) : normalize(cross(s, vec3(0.3, 0.9, 0.2))); Nc = s * want + a * sqrt(1.0 - want * want); vCol = sunned(h) * mix(0.8, 1.0, up); }
 #else
   vLit = vec3((P.x + P.y + P.z + M.x + M.y + M.z) / 4.2, th, up);
 #endif
@@ -140,7 +154,7 @@ void main() {
 }`;
 const HAIR_IN = /* glsl */`in vec3 vRel, vCol, vLit, vT; in vec4 vHair;`;
 export const HAIR_FRAG = FADE + HAIR_IN + ROOMED + /* glsl */`
-void main() { if (away()) discard; float r1 = fract(hash12(gl_FragCoord.xy + vHair.w * 91.0) + 0.618034 * uFrameNo); /* the share of moments it is there comes out even, so that few of them make no dots */ if (r1 > vHair.y) discard; vec3 round_ = 1.0 - vHair.x * vHair.x * (0.35 - 0.25 * vCol); hand(vCol, vLit * round_, normalize(vN), vHair.z, fract(r1 * 57.3)); }`;
+void main() { if (away()) discard; float r1 = fract(hash12(gl_FragCoord.xy + vHair.w * 91.0) + 0.618034 * uFrameNo); /* the share of moments it is there comes out even, so that few of them make no dots */ if (r1 > vHair.y) discard; vec3 round_ = 1.0 - vHair.x * vHair.x * (0.35 - 0.25 * vCol); both(vCol * round_, vLit * round_, normalize(vN), fract(r1 * 57.3)); }`;
 // Whiskers and single loose hairs in a room are laid over the lit picture, as thin as they are and as much there as that is of a dot: whole lines, also where a dot is wider than they are. vHair.x: how many dots from the middle of the hair, vHair.y: half its width in dots
 export const SOFT_FRAG = COMMON + VIEW + GAIN + HAIR_IN + /* glsl */`
 uniform float uShow; out vec4 o;
