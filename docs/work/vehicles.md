@@ -132,7 +132,13 @@ Triangles of the level nearest to the eye (cars up to 7 m, cable car up to 21 m,
 
 ### Windows down in traffic
 
-A window that is down is down at every distance: `carParts(name, { lod, open: ['fl'] })` in `cars.js` leaves the pane out of level 0, and on the levels whose panes are painted on the body `gaping()` makes a dull dark opening of it. That gives a model of the city whose front windows are down, and `aired(seed, { hour, day })` says which cars drive like that: one in seven on a warm September afternoon, nobody on a cool morning. Nothing asks for either yet: it needs five short lines in `world/life/rolling.js`, which belongs to `life`.
+A window that is down is down at every distance: `carParts(name, { lod, open: ['fl'] })` in `cars.js` leaves the pane out of level 0, and on the levels whose panes are painted on the body `gaping()` makes a dull dark opening of it. That gives a model of the city whose front windows are down, and `aired(seed, { hour, day })` says which cars drive like that: one in seven on a warm September afternoon, nobody on a cool morning. Nothing asks for either yet. It needs five changes in `world/life`, which belongs to `life`:
+
+- `rolling.js`, import: `aired` and `AIRED` from `../assets/cars.js` as well.
+- `rolling.js`, constructor, the object of each model: `open: AIRED.map(w => id(glass, carParts(name, { open: w }).glass))`.
+- `rolling.js`, `come()`, the item of each car: `air: AIRED.indexOf(aired((key * 0.61803) % 1, this.when ?? {}))`; and in `index.js` after `new Rolling`: `roll.when = { get hour() { return sf.time; }, get day() { return sf.day; } }`.
+- `rolling.js`, `main()`: hand `this.item[d.s[i]].air` on to `paintCar`.
+- `rolling.js`, `paintCar()`: for the pane `l === 0 && air >= 0 ? m.open[air] : m.pane[l]`.
 
 ### What the test holds
 
@@ -152,3 +158,16 @@ A window that is down is down at every distance: `carParts(name, { lod, open: ['
 - Paint on a board chips down to wood and paint on iron down to iron; one colour for both looked wrong at once.
 - One sideways step of the seat, or of a head, moves the gap a camera flies through. After any change of posture run the test before the next picture.
 - The two pictures of the street are taken from where the vehicle stands at that moment. For a way of some metres one place in its middle is enough.
+- A vertex shader leaves a triangle out with all its corners or not at all. Where varnish meets rubber a triangle has corners of both. With one of them thrown out of the picture it was a ramp from the skin of the car up to the lens, and where the ramp was just as far away as what stood before it, a white point of gloss lay on lining, head and head restraint: rows of points along every gap on the far side. What does not mirror is now left out point by point.
+
+### Still open
+
+Looked at on the stage page on 31 December from the side the film had not shown: in at the passenger's window with the sun on that side, and through the cable car from the east with the lens looking ahead.
+
+- Light triangles in the cover above the open window and light wedges in the gap between the doors. In the body one corner of each of these faces has the normal of the next face round the fold, 42 to 57 degrees off; the fold needs corners of its own.
+- At the top of the windscreen pillar beside whoever drives, bare paint shows between cover and lining, near (-0.62, 1.47, -0.26).
+- The lap belt of whoever drives ends as if sawn off on the skirt after a hand's breadth.
+- The upper outer corner of the rear bench stands out like a horn beside the child, near (0.65, 1.20, 1.05). Behind the bench the bare inner side of the tail lamps shows: the boot has no lining.
+- Once the lens is inside, the passenger's seat hides a child that sits behind it.
+- The bench on the east side of the cable car is empty, and riders on the running board stand before it. On the way `west` the lens passes 14 to 29 cm from the heads of benchR3, benchR4, boardR2 and boardR3; benchR1 and benchR2 stay clear of it.
+- In the city's traffic `life/cabs.js` seats tall men 2 to 11 cm above the lining, in every model but the van.
