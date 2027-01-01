@@ -14,7 +14,7 @@ export const PLACES = {
   spires: [church(-11, 54, -5.35), church(11, 54, -5.35)], bell: church(11, 54.5, -5.35), nave: church(0, 40, -5.35), // the towers of Saints Peter and Paul, their bell openings
   tower: [-5144.5, 150, -1358.2], tower2: [-5269.8, 150, -2632.2], midspan: [-5207, 62, -1995], pier: [-5144.5, 10, -1358.2], hills: [[-6100, 200, -4300], [-4300, 160, -5200], [-7000, 240, -3300]], // the Golden Gate Bridge (bridges.js) and the headlands behind it
   pyramid: [1479.6, 120, 693.4], poplars: [[1947, 640], [1955, 635], [1956, 650]], park: [2012, 20, 625], bough: [-0.251, 0.064, 0.966], // showcase.md, "Frames things agree on"
-  windows: [[-281.41, 47.20, -70.45], [-293.13, 47.29, -62.91]], stream: [-281.93, 47.08, -69.92], jug: [-281.93, 46.98, -69.92], // the two windows of the flat, and where water runs into the filter
+  windows: [[-281.41, 47.20, -70.45], [-293.13, 47.29, -62.91]], stream: [-281.93, 47.08, -69.92], jug: [-281.93, 46.98, -69.92], tree: [-273.75, 49.3, -69.31], crown: 7.6, // the two windows of the flat, where water runs into the filter, and the tree behind the house: the middle of its crown and how far its twigs reach
   baybridge: [3300, 60, -420], ferry: [-1900, 6, -3300], alcatraz: [250, 30, -2700], clay: x => [x, 4, 793.5 - (x - 1174) * 0.162],
 };
 
@@ -77,7 +77,9 @@ export async function sceneOf(film, given = null) {
   M.lands = cast.bee?.sit?.from ?? null; // a bee that comes flying first and lands on the flower, before it takes off again
   M.straight = M.roost !== null && !M.panes?.length && !!M.bridge; // from the bridge straight home, in one long pull-back
   M.hangs = M.leap === null ? 1 : clamp(round((find(t => speed(t) >= 0.9 ? t : 1e9, M.leap, min(T, M.leap + 20)).t - M.leap) / 2.63 * 50) / 50, 0.3, 4); // how long time nearly stands still after the leap, 1: for 2.6 seconds
-  M.calm = clamp((M.hangs - 1) / 0.5); // a film that takes its time there takes it everywhere: then nothing may come as a blow
+  M.plain = true; for (let i = 0; i < n && M.plain; i++) M.plain = abs(C[i * WIDE + 14] - 1) < 1e-3; // the city runs at its own speed from the first second to the last
+  M.calm = M.plain ? 1 : clamp((M.hangs - 1) / 0.5); // a film that takes its time there takes it everywhere, and so does one in which time is never slowed: then nothing may come as a blow
+  { const q = M.flat ? pass(PLACES.tree, M.flat.to, M.flat.to + 6) : { d: 1e3 }; M.tree = M.plain && q.d < PLACES.crown + 2 ? q.t : null; } // out of the kitchen close along the tree
   // ---- how far the lens is inside something: 0 outside, 1 in the middle of it
   const inCar = t => { if (!M.car || t < M.car.from - 1 || t > M.car.to + 1) return 0; const s = abs(M.car.side(t)[0]); return ramp(s, 1.2, 0.5); }, inCab = t => { if (!M.cab || t < M.cab.from - 1.5 || t > M.cab.to + 1.5) return 0; const s = abs(M.cab.side(t)[0]); return ramp(s, 1.9, 0.7); }, inFlat = t => { if (!M.flat || t < M.flat.from - 0.1 || t > M.flat.to + 0.1) return 0; const p = at(t), d = min(far(p, M.flat.ins), far(p, M.flat.out)); return t < M.flat.from || t > M.flat.to ? 0 : soft(d / 1.6 + 0.12); };
   // what comes from outside is quieter and duller in there: [strength, cut-off in hertz]

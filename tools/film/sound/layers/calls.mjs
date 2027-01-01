@@ -32,7 +32,7 @@ const strong = new Map(); // every call equally strong before it is placed
 const say = (kind, v, d) => { const x = CALLS[kind](v, d); let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i]; return times(x, 0.16 / sqrt(s / x.length)); };
 
 export async function calls(S) {
-  const { N, T, M, cast } = S, out = stereo(N), room = new Hall(N, { size: 4.2, time: 0.55, high: 0.5, bright: 3800, low: 0.8, seed: 62 }), open = new Hall(N, { size: 38, time: 1.5, high: 0.35, bright: 2200, low: 0.7, wait: 0.05, seed: 5 }), d = dice('calls'), all = [], put = S.said ? () => {} : place; // S.said: only a list of the calls is wanted, and no sound
+  const { N, T, M, cast } = S, out = stereo(N); if (!Object.values(cast).some(o => o.kind === 'parrot')) return S.said ? [] : out; const room = new Hall(N, { size: 4.2, time: 0.55, high: 0.5, bright: 3800, low: 0.8, seed: 62 }), open = new Hall(N, { size: 38, time: 1.5, high: 0.35, bright: 2200, low: 0.7, wait: 0.05, seed: 5 }), d = dice('calls'), all = [], put = S.said ? () => {} : place; // S.said: only a list of the calls is wanted, and no sound
   // who: a flock and the number of a bird, or the name of one; t: second; kind; g: how loud; sent: how much of it comes back from walls and slopes
   const call = (who, k, t, kind, g = 1, sent = 0.05) => all.push({ who, k, t, kind, g, sent });
   const slowOf = (H, t) => clamp((H.pace?.(t) ?? 0.6) / 0.6, 0.02, 1.7), herds = {}; for (const [name, o] of Object.entries(cast)) if (o.kind === 'parrot' && o.n) herds[name] = await S.herd(name);

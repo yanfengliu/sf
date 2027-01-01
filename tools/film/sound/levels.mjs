@@ -17,6 +17,7 @@ export const LEVELS = {
   church: 0,      // the bell of Saints Peter and Paul
   crowd: 0,       // visitors on the stairs of the crooked block: talk, laughter, shutters
   street: 0,      // Grant Avenue: steps, voices, a door, tiles of a game, a tyre
+  leaves: 0,      // twigs and leaves that go by within reach: the tree behind the kitchen, hedges and crowns along the street
   washing: 0,     // cloth that flaps on the line
   coffee: 0,      // water into the filter, drops into the jug
   home: 0,        // clock, spoon, page, bricks, net curtains
