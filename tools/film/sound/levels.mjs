@@ -12,7 +12,7 @@ export const LEVELS = {
   cable: 0,       // the cable car: the rope under the street, wheels, brake, old oak
   carbell: 0,     // its bell, once, far ahead
   car: 0,         // the electric car on the crooked block, and those before and behind it
-  street: 0,      // steps on the stairs of the crooked block; Grant Avenue: plates, tiles of a game, a crate, a hand truck, steps
+  street: 0,      // steps on the stairs of the crooked block; Grant Avenue: plates, tiles of a game, a crate, steps
   church: 0,      // the bell of Saints Peter and Paul, two soft strokes
   powell: 0,      // a cable car that rings in Powell Street beside Union Square, far down
   slot: 0,        // the rope of other cable car lines, where we cross them low

@@ -25,7 +25,7 @@ The film is one flight in the city's own time. The seconds still move while the 
 - The cable car: it rings once, two quick strokes, while it is still far ahead. Then the rope under the street, wheels that turn more and more slowly, wood, and out again on the other side. It does not ring beside us.
 - The crooked block: leaves, steps on both stairs. In the electric car the street is dull and far away for two seconds, and one hears its motor and the bricks under its tyres.
 - Lombard Street to Washington Square: air and streets. The bell of Saints Peter and Paul strikes twice, softly.
-- Columbus Avenue and Grant Avenue: lower and nearer. Single cars, and between the houses plates, the tiles of a game behind an upper window, a crate, a hand truck, steps. Where the cable line of California Street is crossed, the rope hums in its slot.
+- Columbus Avenue and Grant Avenue: lower and nearer. Single cars, and between the houses plates, the tiles of a game behind an upper window, a crate that is put down, steps. Where the cable line of California Street is crossed, the rope hums in its slot.
 - Union Square, Powell Street, Market Street: a fountain, a cable car that rings far down in Powell Street, an old streetcar with its gong.
 - City Hall, Hayes Valley, Lower Haight: high up, where it is mostly air, and the quietest part of the way.
 - Alamo Square: wind in the trees and the streets round the park.
@@ -64,7 +64,7 @@ The film is one flight in the city's own time. The seconds still move while the 
 - Washing (`layers/washing.mjs`): the lines of the yard, piece by piece from the same list as the picture (`yards/hang.js`), moved by the same wind (`yards/wind.js`), a soft breeze that waits for nobody.
 - Cable car (`layers/cable.mjs`): the rope in its trough, wheels and joints from the car's own movement in the film, the lever, the wooden brake, and a bronze dish with tones at 1 to 2.6 to 4.8 to 7.5, each of them double. The streetcar on Market Street is in the same file.
 - Electric car (`layers/car.mjs`): the orders of a motor with a gear of 9 to 1, and a brick under the tyres every ten centimetres.
-- Chinatown and the stairs (`layers/street.mjs`): steps where the cast of the film walks; plates, tiles, crate and hand truck at the side of the street that we pass just then. They are not tied to things in the picture.
+- Chinatown and the stairs (`layers/street.mjs`): steps where the cast of the film walks; plates, tiles and crate at the side of the street that we pass just then. They are not tied to things in the picture.
 - Parks (`layers/park.mjs`): the jet in the lagoon, and the dome with its long echo.
 - Church and fog horn (`layers/bells.mjs`): hum, prime, minor third, fifth, octave and the row above, in pairs that beat. The bridge district describes its horns but publishes no notes; the one of the south tower is estimated from the length of its trumpet.
 - Water and bridge (`layers/water.mjs`): hush that swells to the left and right in turn, single waves where land and water meet, masts as short tubes of metal, and the two thuds of each axle on a joint of the road.
@@ -83,7 +83,7 @@ The browser that records the films also packs the sound: AAC, 192 kbit/s, two si
 
 - Whether the streets are traffic or only noise. They carry most of the film. If they tire: `traffic=-4`, and `air=-3`.
 - Whether the tea is water that runs into a pot, and not too loud at the kitchen window. `tea`.
-- Whether plates, tiles, crate and hand truck in Grant Avenue are a street at work, or a cupboard. Gone: `street=null` (that also takes the steps).
+- Whether plates, tiles and crate in Grant Avenue are a street at work, or a cupboard. Gone: `street=null` (that also takes the steps).
 - Whether the bell may strike at all: in the city it is then a quarter to five, in the film about two minutes earlier. Gone: `church=null`.
 - Whether the fog horn is a good last word. Its note is an estimate. `horns`.
 - Whether the masts in the harbour are masts or a wind chime. `harbour`.
