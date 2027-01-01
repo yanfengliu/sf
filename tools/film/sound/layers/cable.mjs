@@ -32,6 +32,6 @@ export function carbell(S) {
   const { N, T, M } = S, out = stereo(N), C = M.cab; if (!C) return out; const d = dice('carbell'), hall = new Hall(N, { size: 26, time: 1.7, high: 0.4, bright: 3000, low: 0.5, wait: 0.05, seed: 24 }), at = t => C.frame(t)([0, 3.1, -3.06]);
   // two before we are in: we come. Three when it rolls away: here we go. Between the strokes a third of a second of the city.
   const L = []; { const w = S.city(C.from - 0.78); L.push([S.back(w), 0.9], [S.back(w + 0.27), 1]); } { const w = S.city(C.again); for (const [q, g] of [[0, 0.95], [0.26, 0.8], [0.54, 1]]) L.push([S.back(w + q), g]); }
-  for (const [t, g] of L) { if (t > T - 1) continue; const r = clamp(S.speed(t) ** 0.34, 0.5, 1), x = dish(g, d), n = secs(4.6), y = tape(x, curveOf(n, u => clamp(S.speed(t + u) < 1 ? S.speed(t + u) ** 0.34 : 1, 0.5, 1)), n); place(S, out, times(y, curveOf(y.length, u => 1 - ramp(u, 3.2, 4.4))), t, at, { near: 1.2, fall: 0.8, gain: 0.42 * (0.75 + 0.25 * r), bend: 0.8, top: 30, tie: Infinity, hall: [hall, 0.22, 0.45] }); }
+  for (const [t, g] of L) { if (t > T - 1) continue; const r = clamp(S.speed(t) ** 0.34, 0.5, 1), x = dish(g, d), n = secs(4.6), y = tape(x, curveOf(n, u => clamp(S.speed(t + u) < 1 ? S.speed(t + u) ** 0.34 : 1, 0.5, 1)), n); place(S, out, times(y, curveOf(y.length, u => 1 - ramp(u, 3.2, 4.4))), t, at, { near: 1.2, fall: 0.8, gain: 0.42 * (1 - 0.15 * M.calm) * (0.75 + 0.25 * r), bend: 0.8, top: 30, tie: Infinity, hall: [hall, 0.22, 0.45] }); }
   hall.run(out, 0.55); return out;
 }
