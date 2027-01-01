@@ -81,6 +81,8 @@ export async function sceneOf(film, given = null) {
   M.plain = true; for (let i = 0; i < n && M.plain; i++) M.plain = abs(C[i * WIDE + 14] - 1) < 1e-3; // the city runs at its own speed from the first second to the last
   M.calm = M.plain ? 1 : clamp((M.hangs - 1) / 0.5); // a film that takes its time there takes it everywhere, and so does one in which time is never slowed: then nothing may come as a blow
   { const q = M.flat ? pass(PLACES.tree, M.flat.to, M.flat.to + 6) : { d: 1e3 }; M.tree = M.plain && q.d < PLACES.crown + 2 ? q.t : null; } // out of the kitchen close along the tree
+  M.ring = M.cab ? M.cab.from - (M.plain ? 2.5 : 0.78) : null; // when the cable car rings first: as it comes onto the crossing, or, where time stands still, just before we are in
+  M.halfPast = M.plain && !M.bell && far(at(T - 0.1), PLACES.bell) < 700 && abs(hour(T - 5) % 1 - 0.5) < 0.02 ? T - 5.2 : null; // it is half past: the bell of the church that stands in the last view strikes once
   // ---- how far the lens is inside something: 0 outside, 1 in the middle of it
   const inCar = t => { if (!M.car || t < M.car.from - 1 || t > M.car.to + 1) return 0; const s = abs(M.car.side(t)[0]); return ramp(s, 1.2, 0.5); }, inCab = t => { if (!M.cab || t < M.cab.from - 1.5 || t > M.cab.to + 1.5) return 0; const s = abs(M.cab.side(t)[0]); return ramp(s, 1.9, 0.7); }, inFlat = t => { if (!M.flat || t < M.flat.from - 0.1 || t > M.flat.to + 0.1) return 0; const p = at(t), d = min(far(p, M.flat.ins), far(p, M.flat.out)); return t < M.flat.from || t > M.flat.to ? 0 : soft(d / 1.6 + 0.12); };
   // what comes from outside is quieter and duller in there: [strength, cut-off in hertz]

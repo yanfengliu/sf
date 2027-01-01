@@ -4,6 +4,7 @@ export const LEVELS = {
   wind: 0,        // the air at the lens, faster and slower with it
   rush: 0,        // roofs, towers, trees and window frames that go by close
   air: 0,         // outdoors when nothing happens: a breath of wind, leaves, the city far away
+  city: 0,        // the streets below us, as long as time runs as in life: tyres that come nearer and fall behind
   close: 0,       // feathers and breath of the parrot, its claws, its lids
   wings: 0,       // the wings of the parrot that leads us
   flock: 0,       // the wings of all others
@@ -14,9 +15,9 @@ export const LEVELS = {
   cable: 0,       // the cable under the street, wheels, the grip
   carbell: 0,     // the bell of the cable car
   riders: 0,      // people on the cable car
-  church: 0,      // the bell of Saints Peter and Paul
+  church: 0,      // the bell of Saints Peter and Paul; in the plain flight one stroke far away, because it is half past three
   crowd: 0,       // visitors on the stairs of the crooked block: talk, laughter, shutters
-  street: 0,      // Grant Avenue: steps, voices, a door, tiles of a game, a tyre
+  street: 0,      // Grant Avenue: steps, voices, a door, tiles of a game, a tyre; in the plain flight the crossing at the top of the crooked street, and a cup on a roof terrace
   leaves: 0,      // twigs and leaves that go by within reach: the tree behind the kitchen, hedges and crowns along the street
   washing: 0,     // cloth that flaps on the line
   coffee: 0,      // water into the filter, drops into the jug
