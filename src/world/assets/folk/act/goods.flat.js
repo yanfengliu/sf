@@ -1,7 +1,7 @@
 // Things of the family in the flat over Lombard Street (tools/film/family.mjs): the bridge a boy builds out of small toy bricks, and the bricks for it. Nobody else in the city has them in hand. Frames as in goods.table.js.
-import { Shape, M, tools, PAINT } from './shapes.js'; const { lathe } = tools, make = f => fine => { const s = new Shape(); f(s, fine, fine ? 1 : 0); return s; }, paint = (n, c, r, more = {}) => { M[n] = PAINT.length; PAINT.push({ c, r, ...more }); };
+import { Shape, M, tools, PAINT, KIND } from './shapes.js'; import { half } from './goods.table.js'; const { lathe, sheet } = tools, make = f => fine => { const s = new Shape(); f(s, fine, fine ? 1 : 0); return s; }, paint = (n, c, r, more = {}) => { M[n] = PAINT.length; PAINT.push({ c, r, ...more }); };
 // Plastic that has been played with for years: a soft shine.
-paint('TOYRED', [.462, .021, .013], .34); paint('TOYGREY', [.105, .114, .125], .38); paint('TOYPALE', [.366, .381, .371], .38); paint('TOYWHITE', [.791, .768, .701], .36); paint('TOYYELLOW', [.761, .440, .045], .34); paint('TOYBLUE', [.024, .114, .366], .34); paint('TOYGREEN', [.050, .205, .072], .36); paint('TOYBLACK', [.020, .020, .022], .5);
+paint('TOYRED', [.462, .021, .013], .34); paint('TOYGREY', [.105, .114, .125], .38); paint('TOYPALE', [.366, .381, .371], .38); paint('TOYWHITE', [.791, .768, .701], .36); paint('TOYYELLOW', [.761, .440, .045], .34); paint('TOYBLUE', [.024, .114, .366], .34); paint('TOYGREEN', [.050, .205, .072], .36); paint('TOYBLACK', [.020, .020, .022], .5); paint('FELT', [.085, .050, .032], .96, { k: KIND.CLOTH }); paint('FLEECE', [.36, .29, .20], .96, { k: KIND.CLOTH }); paint('GUM', [.034, .029, .025], .8); paint('MOONCRUST', [.420, .185, .052], .42, { k: KIND.FOOD }); paint('CRUSTTOP', [.270, .098, .024], .34, { k: KIND.FOOD }); paint('LOTUS', [.048, .020, .009], .38); paint('YOLK', [.640, .215, .020], .5, { k: KIND.FOOD }); paint('CHINABLUE', [.045, .105, .300], .16); paint('KNIFEWOOD', [.155, .075, .036], .55, { k: KIND.WOOD });
 
 // ---- small bricks: PITCH from stud to stud, COURSE how high one is, THIN a flat one
 export const PITCH = .008, COURSE = .0096, THIN = .0032; const STUD = [.0024, .0017], GAP = .0001;
@@ -33,4 +33,36 @@ const bridge = make((s, f) => {
 });
 // One brick on its own, its middle the origin, its long side along x.
 const loose = (nx, nz, m) => make((s, f) => brick(s, f, 0, -COURSE / 2, 0, nx, nz, m, { n: f ? 8 : 5 }));
-export const FLAT = { bridge, brick24: loose(4, 2, M.TOYRED), brick28: loose(8, 2, M.TOYRED) };
+
+// ---- grandfather's slippers: brown felt, lined with fleece, open at the heel, a sole of rubber. Made for a foot of SOLE metres (gazette.js makes them fit); the origin lies under the ankle on the ground, z runs to the toes, the foot stands THICK above the ground.
+export const SOLE = .262, THICK = .010;
+const BACK = -.27 * SOLE - .006, TIP = .70 * SOLE + .012, MOUTH = .046, arch = (x, n) => Math.sqrt(Math.max(0, 1 - Math.abs(x) ** n)), soft = x => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); }, broad = z => { const s = (z - BACK) / (TIP - BACK); return s < .16 ? .0335 * arch((.16 - s) / .16, 2) : s < .72 ? .0335 + .0140 * soft((s - .22) / .5) : .0475 * arch((s - .72) / .28, 2.3); };
+const slipper = make((s, f) => {
+  const n = f ? 22 : 9, m = f ? 10 : 4, along = v => BACK + (TIP - BACK) * (.5 - .5 * Math.cos(v * Math.PI)), flat = (y, k, dish, c) => sheet(s, (u, v) => { const z = along(v), x = (2 * u - 1) * broad(z) * k; return [x, y + dish * (2 * u - 1) ** 2, z]; }, f ? 6 : 2, n, c);
+  flat(0, .97, 0, M.GUM); flat(THICK, .96, .0022, M.FLEECE); for (const e of [-1, 1]) { sheet(s, (u, v) => { const z = along(u); return [e * (broad(z) * (.97 + .03 * Math.sin(v * 3.14)) + .0006), v * THICK * .9, z]; }, n * 2, f ? 3 : 1, M.GUM); sheet(s, (u, v) => { const z = along(u); return [e * (broad(z) + .0006 - .002 * v), THICK * (.8 + .5 * v), z]; }, n * 2, 1, M.FELT); }
+  // The part over the toes, its edge drawn up over the instep; inside it the fleece shows.
+  const over = (d, from, to) => (u, v) => { const a = (u - .5) * Math.PI, c = Math.cos(a), z0 = MOUTH - .024 * c, t = from + (to - from) * v, z = z0 + (TIP - .002 - z0) * (1 - (1 - t) ** 1.5), q = (z - MOUTH + .024) / (TIP - MOUTH + .024), h = (.060 - .022 * soft(q * 1.25)) * arch(q, 3.0) - d, w = broad(z) + .0010 - d; return [Math.sin(a) * Math.max(0, w) * (1 + .05 * c), THICK * .5 + Math.max(0, h) * c ** .82 + .0006 * Math.sin(z * 260 + u * 9) * c, z]; };
+  sheet(s, over(0, 0, 1), f ? 16 : 6, f ? 14 : 5, M.FELT); sheet(s, over(.0036, 0, .75), f ? 12 : 4, f ? 6 : 2, M.FLEECE); const rim = over(.0017, 0, 1); s.rope(Array.from({ length: f ? 17 : 7 }, (_, i, L) => rim(i / (f ? 16 : 6), 0)), .0026, f ? 6 : 3, M.FELT);
+});
+// ---- the two halves of his newspaper (gazette.mjs in tools/bake/folk printed it)
+const gazette = make((s, f) => half(s, f, 0, M.GAZETTE, 1.7)), gazette2 = make((s, f) => half(s, f, 1, M.GAZETTE, 1.7));
+// ---- the first mooncake on a small plate, its wedge between 0 and an eighth of a turn (from +z towards +x) is gone; the origin lies in the middle under the plate. CAKE: metres; the knife lies along y as the others do (goods.table.js), held at its origin.
+export const CAKE = { r: .035, plate: .0058, top: .0440 /* of the cake above the table */, rim: .0735, high: .0108, mid: .085 /* from the fingers to where the blade crosses the middle of the cake */, past: .030, edge: .020 };
+const mooncake = make((s, f) => {
+  lathe(s, f ? 36 : 14, [[0, .0004, M.CHINA], [.038, .0004, M.CHINA], [.0400, .0020, M.CHINA], [.0560, .0046, M.CHINA], [.0720, .0100, M.CHINA], [.0742, .0112, M.CHINABLUE], [.0735, .0120, M.CHINABLUE], [.0715, .0113, M.CHINA], [.0560, .0070, M.CHINA], [.0440, .0058, M.CHINA], [0, .0058, M.CHINA]]);
+  const E = Math.PI / 4, { r, plate: y0, top } = CAKE, at = (b, q, y) => [q * Math.sin(b), y, q * Math.cos(b)], ang = u => E + u * 7 * E, edge = b => r * (1 - .030 * (.5 - .5 * Math.cos(b * 20)) ** 2), face = (b, q) => .0011 * soft((q - .0265) / .0012) * soft((.0305 - q) / .0012) + .0011 * soft(.5 + 3 * (Math.cos(b * 8) * .5 + .5 - Math.abs(q - .0165) / .0085)) * soft((.0252 - q) / .001) * soft((q - .0055) / .001) + .0010 * soft((.0045 - q) / .001);
+  // Side, rounded shoulder and top with its pressed flower; its heights are browner.
+  sheet(s, (u, v) => { const b = ang(u), t = v * 1.5708; return v < .5 ? at(b, edge(b) * (.985 + .015 * v * 2), y0 + (top - y0 - .005) * v * 2) : at(b, edge(b) - .005 * (1 - Math.cos((v - .5) * 2 * 1.5708)), top - .005 + .005 * Math.sin((v - .5) * 2 * 1.5708)); }, f ? 112 : 28, f ? 8 : 4, (u, v) => (v > .55 ? M.CRUSTTOP : M.MOONCRUST));
+  sheet(s, (u, v) => { const b = ang(u), q = (edge(b) - .005) * (1 - v); return at(b, q, top + face(b, q) * (f ? 1 : 0)); }, f ? 112 : 14, f ? 22 : 3, (u, v) => (face(ang(u), .030 * (1 - v)) > .0006 ? M.CRUSTTOP : M.MOONCRUST));
+  // Where the wedge was: a thin crust, dark lotus paste, half a salted yolk.
+  for (const [b, e] of [[E, -1], [0, 1]]) { const n = [e * Math.cos(b) * -1, 0, e * Math.sin(b)], put = (q, y, o) => { const p = at(b, q, y); return [p[0] + n[0] * o * -1, p[1], p[2] + n[2] * o * -1]; }; sheet(s, (u, v) => put(u * r * .985, y0 + v * (top - y0 - .0004), 0), 2, 2, M.MOONCRUST); sheet(s, (u, v) => put(u * (r - .0032), y0 + .0026 + v * (top - y0 - .0056), .0003), 2, 2, M.LOTUS); sheet(s, (u, v) => { const a = (v - .5) * Math.PI; return put(u * .0115 * Math.cos(a), y0 + .019 + u * .0115 * Math.sin(a), .0006); }, 3, f ? 12 : 6, M.YOLK); }
+  // The cuts that have been made, and crumbs of the crust.
+  if (f) { for (let j = 2; j < 8; j++) { const b = j * E, w = .00035; sheet(s, (u, v) => { const p = at(b, .001 + v * (r - .003), top + .0013); return [p[0] + (u - .5) * 2 * w * Math.cos(b), p[1], p[2] - (u - .5) * 2 * w * Math.sin(b)]; }, 1, 2, M.LOTUS); } for (const [b, q, e] of [[.3, .030, .0011], [.55, .043, .0008], [.9, .048, .0006], [2.2, .046, .0009], [4.1, .044, .0007], [5.6, .050, .0006]]) { const p = at(b, q, y0 + e * .6); tools.lump(s, ...p, e, e * .7, e, 4, M.MOONCRUST); } }
+});
+const cakeknife = make((s, f) => {
+  const n = f ? 8 : 5; tools.loft(s, [[0, -.094, 0, .0050, .0076], [0, -.090, 0, .0066, .0100], [0, -.060, .0005, .0068, .0098], [0, -.025, 0, .0060, .0086], [0, .004, 0, .0054, .0084], [0, .009, 0, .0040, .0070]], n, M.KNIFEWOOD); tools.loft(s, [[0, .008, 0, .0030, .0062], [0, .014, 0, .0018, .0056]], n, M.STEEL); for (const y of [-.070, -.038, -.006]) for (const e of [-1, 1]) tools.lump(s, e * .0062, y, 0, .0012, .0022, .0022, 5, M.STEEL);
+  // The blade, worn a little hollow by the whetstone; some paste sticks to it.
+  for (const e of [-1, 1]) sheet(s, (u, v) => { const y = .012 + v * .122, back = .0050 - .0062 * v ** 3, low = -CAKE.edge + .0010 * Math.sin(v * 5) + .0185 * soft((v - .80) / .2) ** 1.4; return [e * .0009 * (1 - u) * (1 - .6 * v), y, back + (Math.min(low, back - .0004) - back) * u]; }, 3, f ? 12 : 4, M.STEEL);
+  if (f) for (const [y, z, a] of [[.062, -.0135, .0032], [.084, -.0120, .0040], [.101, -.0140, .0022]]) for (const e of [-1, 1]) tools.lump(s, e * .0006, y, z, .0007, a, .0024, 5, M.LOTUS);
+});
+export const FLAT = { mooncake, cakeknife, bridge, brick24: loose(4, 2, M.TOYRED), brick28: loose(8, 2, M.TOYRED), slipper, gazette, gazette2 };
