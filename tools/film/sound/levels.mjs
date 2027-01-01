@@ -20,7 +20,8 @@ export const LEVELS = {
   leaves: 0,      // twigs and leaves that go by within reach: the tree behind the kitchen, hedges and crowns along the street
   washing: 0,     // cloth that flaps on the line
   coffee: 0,      // water into the filter, drops into the jug
-  home: 0,        // clock, spoon, page, bricks, net curtains
+  home: 0,        // clock, spoon, page, net curtains, and the bricks where time stands still
+  bricks: 0,      // a tower of toy bricks that falls over on a wooden floor, where time does not stand still
   laugh: 0,       // whoever pours the coffee, surprised by the parrot: a breathed laugh close by
   cat: 0,         // the purr of the cat on the chair
   bridge: 0,      // wind in the cables of the Golden Gate Bridge

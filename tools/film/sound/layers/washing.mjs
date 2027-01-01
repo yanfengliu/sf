@@ -8,7 +8,7 @@ export function flap(big, crack, d) { const L = 0.16 + 0.16 * big, n = secs(L + 
 
 // The second of the film at which the gust ought to lift the striped cloth: when the lens is closest to it, in the two seconds before a bird lands at the window; or, where no bird leads the way, closest while all of the cloth is still in the picture
 export function liftOf(S) { const { a, b, load } = FIRST[0], long = hypot(...b.map((v, k) => v - a[k])), [what, along] = load.find(q => q[0] === 'laid'), high = cutOf(what).h, p = a.map((v, k) => mix(v, b[k], along / long)), { M, T } = S; p[1] -= 0.5 * high; if (M.landing) { const q = S.pass(p, M.landing - 2, M.landing); return q.d < 8 ? q.t : null; } if (!M.flat) return null;
-  const whole = t => { const m = S.lensAt(t), d = p.map((v, k) => v - m[k]), on = k => d[0] * m[k] + d[1] * m[k + 1] + d[2] * m[k + 2], z = on(9), f = S.lens(t) / max(z, 0.01); return z > 0.5 && abs(on(3)) * f < 16 && on(6) * f + 0.5 * high * f < 10.1 && on(6) * f - 0.5 * high * f > -10.1; }, q = S.find(t => whole(t) ? hypot(...p.map((v, k) => v - S.at(t)[k])) : 1e9, M.flat.to, min(T, M.flat.to + 8)); return q.d < 12 ? q.t : null; }
+  const whole = t => { const [x, y, z] = S.seen(p, t), h = 0.5 * high * S.lens(t) / max(z, 0.01) / 10.125; return z > 0.5 && abs(x) < 0.89 && abs(y) + h < 1; }, q = S.find(t => whole(t) ? hypot(...p.map((v, k) => v - S.at(t)[k])) : 1e9, M.flat.to, min(T, M.flat.to + 8)); return q.d < 12 ? q.t : null; }
 // What the city's clock shows then: PASS in hang.js ought to be that
 export function passOf(S) { const t = liftOf(S); return t === null ? null : CLOCK + S.city(t); }
 

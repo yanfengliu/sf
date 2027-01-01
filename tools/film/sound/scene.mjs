@@ -39,6 +39,7 @@ export async function sceneOf(film, given = null) {
   const rate = (t, k = 0.5, least = 0.05, most = 1.12) => clamp(speed(t) ** (speed(t) < 1 ? k : k * 0.12), least, most);
 
   // ---- the cast
+  const seen = (p, t) => { const m = lensAt(t), d = [p[0] - m[0], p[1] - m[1], p[2] - m[2]], on = k => d[0] * m[k] + d[1] * m[k + 1] + d[2] * m[k + 2], z = on(9), f = lens(t) / max(z, 0.01); return [on(3) * f / 18, on(6) * f / 10.125, z]; }; // where a point lies in the picture: -1 left … 1 right, -1 below … 1 above, and how many metres in front of the lens
   const cast = film.cast ?? {}, eyeFrame = t => { const m = lensAt(t); return frameOf({ at: [m[0], m[1], m[2]], ahead: [m[9], m[10], m[11]] }); }, frames = w => on => on === 'camera' ? eyeFrame(back(w)) : stage(w)(on), birds = new Map();
   // a seat on a branch that nobody has measured: then it lands where its path ends
   const known = o => { try { const f = trueBird(F, o, frames); f(o.land?.t ?? o.leave?.t ?? o.from ?? 0); return f; } catch (e) { const { branch, s, ...land } = o.land ?? {}; if (!branch) throw e; return trueBird(F, { ...o, land: { ...land, at: o.path.reduce((a, b) => b.t > a.t ? b : a).at } }, frames); } };
@@ -84,5 +85,5 @@ export async function sceneOf(film, given = null) {
   const inCar = t => { if (!M.car || t < M.car.from - 1 || t > M.car.to + 1) return 0; const s = abs(M.car.side(t)[0]); return ramp(s, 1.2, 0.5); }, inCab = t => { if (!M.cab || t < M.cab.from - 1.5 || t > M.cab.to + 1.5) return 0; const s = abs(M.cab.side(t)[0]); return ramp(s, 1.9, 0.7); }, inFlat = t => { if (!M.flat || t < M.flat.from - 0.1 || t > M.flat.to + 0.1) return 0; const p = at(t), d = min(far(p, M.flat.ins), far(p, M.flat.out)); return t < M.flat.from || t > M.flat.to ? 0 : soft(d / 1.6 + 0.12); };
   // what comes from outside is quieter and duller in there: [strength, cut-off in hertz]
   const veil = t => { const c = inCar(t), f = inFlat(t), k = inCab(t); return [exp(-0.75 * c - 1.35 * f - 0.12 * k), exp(mix(log(20000), log(1400), max(c * 0.9, f)) - 0.45 * k)]; };
-  return { film, F, T, N, HZ, table: C, stands, cast, at, ahead, lensAt, speed, city, back, hour, lens, focus, pace, turn, drift, chapter, rate, bird, sitter, flight, herd, frame, own, way, frames, find, pass, cross, around, M, inCar, inCab, inFlat, veil, PLACES };
+  return { film, F, T, N, HZ, table: C, stands, cast, at, ahead, lensAt, speed, city, back, hour, lens, focus, pace, turn, drift, seen, chapter, rate, bird, sitter, flight, herd, frame, own, way, frames, find, pass, cross, around, M, inCar, inCab, inFlat, veil, PLACES };
 }
