@@ -2,6 +2,30 @@
 
 One minute, one unbroken take, one day. The owner asked for it on 30 December 2026: "a 1 min video showcasing the city, with extraordinary details in every single frame. The flight path should be creative, such as passing through cars, people's homes, slow motion, zooming in and out, etc." This page is the plan. The plan file the city plays is `films/showcase.json`. It is made by `node tools/film/route.mjs`: whoever wants another way changes it there, and `tools/filmtest.mjs` sees to it that both agree. How films work is in [film.md](film.md).
 
+## The calm version (prototype, waits for the owner's word)
+
+On 31 December the owner said: "Overall I need the camera movement to be smooth. We should give people time to comprehend what is happening", "the cat looks fake", and asked for a prototype before any final rendering. The flight was laid out anew for that: `tools/film/calm.mjs` makes `films/showcase-calm.json`. Until the owner has judged it, both films stay, and everything below this section still describes the first one.
+
+- **One direction.** By day the lens only flies west, behind the parrot. After sunset it withdraws straight back over the whole city while it sees nothing but the tower and the sun. No whip turns, no loop, no leaning.
+- **Fewer places.** Chinatown, Grant Avenue and Clay Street are out. What stays is on the way.
+- **Limits, measured on the way the film really takes:** it turns by at most 37 degrees a second (the first film: 330), comes up to things by at most 1.7 times their distance in a second, never leans (232 degrees a second before), and every subject can be read for two seconds or more. `node tools/film/look.mjs way films/showcase-calm.json` lists it.
+
+| Second | What one sees |
+| --- | --- |
+| 0 to 3.5 | The eye of a parrot with the dawn in it. The lens withdraws: two of them on a branch by Coit Tower |
+| 3.5 to 8 | One takes off in slow motion, and the lens goes half round it, past the tower |
+| 8 to 14 | Behind it over North Beach, with the crooked street in the middle of the picture from the beginning |
+| 14 to 18.5 | In at the passenger's window of a car, past daughter and mother, out at the other side |
+| 18.5 to 22 | To a hydrangea beside the road, until a bee that lands on it fills the picture |
+| 22 to 26 | Up over the beds of the crooked street |
+| 26 to 29 | Through a moving cable car, between its passengers |
+| 29 to 34.5 | Over the roofs and down into a back yard, where the parrot sits down by an open window |
+| 34.5 to 42.8 | Through a home: coffee, breakfast, the hall, a tower of bricks that falls, the cat |
+| 42.8 to 48 | Out and straight up, a gull, and the long zoom to the Golden Gate Bridge |
+| 48 to 51 | The sun goes down behind its tower |
+| 51 to 55 | Back over the whole city while its lights come on |
+| 55 to 60 | Down to the park by the Ferry Building, where the parrots sleep. It lands, and its eye closes |
+
 ## The idea
 
 A wild parrot of the Telegraph Hill flock wakes at dawn, flies across Russian Hill, and is back on its roost by the Ferry Building when the city lights are on. The camera goes with it. Where the bird goes over, the camera goes through.
