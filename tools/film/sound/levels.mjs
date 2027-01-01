@@ -4,6 +4,7 @@ export const LEVELS = {
   air: 0,         // the air round the lens: a wide calm breath, a little stronger the faster we fly, never a storm
   traffic: 0,     // the streets below us, as many cars and as near as the city has them there
   cars: 0,        // single cars that come so close that one hears each of them
+  honk: 0,        // somebody far ahead in Market Street taps the horn twice, once in the whole film
   leaves: 0,      // wind in the trees: behind the kitchen, along the crooked block, in the squares
   tea: 0,         // in the flat: hot water that runs into the large teapot
   pot: 0,         // soup that simmers on the range
@@ -12,7 +13,7 @@ export const LEVELS = {
   cable: 0,       // the cable car: the rope under the street, wheels, brake, old oak
   carbell: 0,     // its bell, once, far ahead
   car: 0,         // the electric car on the crooked block, and those before and behind it
-  street: 0,      // steps on the stairs of the crooked block; Grant Avenue: plates, a wok, tiles of a game, a crate, a hand truck, steps
+  street: 0,      // steps on the stairs of the crooked block; Grant Avenue: plates, tiles of a game, a crate, a hand truck, steps
   church: 0,      // the bell of Saints Peter and Paul, two soft strokes
   powell: 0,      // a cable car that rings in Powell Street beside Union Square, far down
   slot: 0,        // the rope of other cable car lines, where we cross them low
@@ -26,5 +27,5 @@ export const LEVELS = {
   horns: 0,       // its fog horn, once, far away
 };
 // Which file of layers/ a thing is made in, where it is not the one of its own name
-export const FILES = { cars: 'traffic', tea: 'home', pot: 'home', carbell: 'cable', slot: 'cable', tram: 'cable', powell: 'cable', dog: 'park', fountain: 'park', dome: 'park', church: 'bells', horns: 'bells', harbour: 'water', shore: 'water', bridge: 'water' };
+export const FILES = { cars: 'traffic', honk: 'traffic', tea: 'home', pot: 'home', carbell: 'cable', slot: 'cable', tram: 'cable', powell: 'cable', dog: 'park', fountain: 'park', dome: 'park', church: 'bells', horns: 'bells', harbour: 'water', shore: 'water', bridge: 'water' };
 export const LOUD = -20, TOP = -1.5; // how loud the whole film is (LUFS), and what its peaks stay below (decibels, true peak). A film that is mostly air and streets is a little quieter than one with music and speech, or its quiet places would hiss

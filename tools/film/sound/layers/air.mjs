@@ -16,6 +16,6 @@ export function air(S) {
   const mid = [white(N, 'air low'), white(N, 'air middle')]; for (const { s, w, q, sign } of both) {
     const lean = i => clamp(-2.2 * S.turn(i * STEP / RATE) * sign, -0.5, 0.5), wave = (i, a, b, c) => a * breath[i] + b * gust[i] + c * (0.7 * w[i] + 0.5 * q[i]) + 0.25 * lean(i), make = (seed, shared, k, f, wide, g) => { const z = white(N, `${seed} ${s}`); if (shared) for (let i = 0; i < N; i++) z[i] = z[i] * (1 - k) + shared[i] * k; const c = new Float32Array(m), a = new Float32Array(m); for (let i = 0; i < m; i++) { const u = force(i); c[i] = f(u) * exp(0.22 * breath[i] + 0.12 * gust[i] + 0.10 * w[i]); a[i] = g(u) * exp(wave(i, 0.19, 0.11, 0.11)); } return times(band(slope(z, c.map(v => 1.15 * v)), c, wide), a); }; // above its middle each part falls by nine decibels an octave: wind, and no hiss
     const x = make('a', mid[0], 0.5, u => 105 + 45 * u, 0.55, u => db(-26 + 11 * u)); add(x, make('b', mid[1], 0.3, u => 230 + 170 * u, 0.5, u => db(-27 + 11 * u))); add(x, make('c', null, 0, u => 850 + 500 * u, 0.5, u => db(-44.5 + 11.5 * u)));
-    add(out[s], behind(S, high(slope(x, 5200), 55, 0.6)), 0, 0.5); }
+    add(out[s], behind(S, high(slope(x, 5200), 55, 0.6)), 0, 0.41); }
   return out;
 }

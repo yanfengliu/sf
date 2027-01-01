@@ -1,5 +1,5 @@
 // Puts the layers together. At any moment one thing leads: it keeps its place, and everything else steps back a little for as long as it really sounds. Then the whole is brought to its loudness, the peaks stay below their line, and with the picture it comes out of the dark and goes back into it.
-import { LEVELS, LOUD, TOP } from './levels.mjs'; import { RATE, STEP, clamp, dB, high, mix, points, ramp, soft, toDb } from './dsp.mjs'; import { stereo } from './space.mjs'; import { brake, course, lufs, loudness, powers } from './loud.mjs'; import { liftOf } from './layers/washing.mjs';
+import { LEVELS, LOUD, TOP } from './levels.mjs'; import { RATE, STEP, clamp, dB, high, mix, points, ramp, soft, toDb } from './dsp.mjs'; import { stereo } from './space.mjs'; import { brake, course, lufs, loudness, powers } from './loud.mjs'; import { liftOf } from './layers/washing.mjs'; import { hornAt } from './layers/bells.mjs';
 const { max, min, exp, floor, round } = Math;
 
 // Who leads from when on, read from the film: [second, [layers], how many decibels the others step back]. Two names: both lead together. It is whatever one is closest to; where nothing is close it is the air and the streets, and nobody steps back
@@ -8,8 +8,8 @@ export function leads(S) {
   if (M.flat) { put(M.flat.from - 1.5, ['home', 'pot'], 2); put(S.around(PLACES.teapot, 5, M.flat.to)[0], ['tea', 'home'], 3); put(M.flat.to + 0.4, ['leaves', 'air'], 1); const up = liftOf(S); if (up !== null) { put(up - 0.5, ['washing', 'leaves'], 2); bed(up + 1.6); } }
   if (M.cab) { put(M.ring - 0.1, ['carbell', 'air'], 1); put(S.around(t => M.cab.frame(t)([0, 1.5, 0]), 22, M.cab.mid)[0], ['cable'], 3); put(S.around(t => M.cab.frame(t)([0, 1.5, 0]), 16, M.cab.mid)[1], ['street', 'leaves', 'traffic', 'air'], 0); }
   if (M.car) { put(M.car.from - 1.2, ['car'], 2); put(M.car.to + 1, ['street', 'leaves', 'traffic', 'air'], 0); }
-  if (M.church !== null) { put(M.church - 3, ['church', 'air', 'traffic'], 1); bed(M.church + 3); } if (M.lane) { put(M.lane[0], ['street', 'cars', 'traffic'], 2); bed(M.lane[1]); }
-  if (M.bridge !== null) { put(M.bridge - 2, ['traffic', 'bridge', 'air'], 0); put(T - 15, ['horns', 'air'], 1); } return L.sort((a, b) => a[0] - b[0]);
+  if (M.church !== null) { put(M.church - 3, ['church', 'air'], 4); bed(M.church + 3); } if (M.lane) { put(M.lane[0], ['street', 'cars', 'traffic'], 2); bed(M.lane[1]); }
+  if (M.bridge !== null) { put(M.bridge - 2, ['traffic', 'bridge', 'air'], 0); put(hornAt(S) - 0.3, ['horns', 'air', 'shore'], 1); } if (M.dome) { put(M.dome.from - 0.5, ['dome', 'fountain'], 3); bed(M.dome.to + 0.5); } return L.sort((a, b) => a[0] - b[0]);
 }
 export const leader = (S, t, L = leads(S)) => { let q = L[0]; for (const p of L) if (p[0] <= t) q = p; return q; };
 
