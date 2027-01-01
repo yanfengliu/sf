@@ -18,8 +18,11 @@ export const PLACES = {
   baybridge: [3300, 60, -420], ferry: [-1900, 6, -3300], alcatraz: [250, 30, -2700], clay: x => [x, 4, 793.5 - (x - 1174) * 0.162],
 };
 
+// Where car and cable car stand at a second of the city is known by the tool that wrote the film: whichever of them has both at the same seconds as this film
+async function standsOf(film) { let first = null; for (const way of ['../route.mjs', '../calm.mjs']) try { const q = await import(way), same = ['car', 'cab'].every(k => q.film.cast[k]?.t === film.cast?.[k]?.t); if (same) return q.stands; first ??= q.stands; } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') console.warn(`sound: ${way} cannot be asked where the cast stands:`, e.message); } if (first) console.warn('sound: no tool has car and cable car at the seconds of this film; they are heard where route.mjs has them'); return first; }
+
 export async function sceneOf(film, given = null) {
-  const F = filmOf(film, () => 0), T = F.length, N = round(T * RATE); let stands = null; if (film.name === 'As the Parrot Flies') try { ({ stands } = await import('../route.mjs')); } catch (e) { console.warn('sound: the route cannot be asked where the cast stands:', e.message); }
+  const F = filmOf(film, () => 0), T = F.length, N = round(T * RATE); const stands = film.name === 'As the Parrot Flies' ? await standsOf(film) : null;
   // ---- the lens, HZ times a second: place, right, up, ahead, focal length, distance of what is sharp, speed of the city, its seconds, its hour
   const n = Math.ceil(T * HZ) + 2, stage = w => on => stands?.[on.split('.')[0]]?.(w, F) ?? null; let C = given; if (!C) {
     C = new Float64Array(new SharedArrayBuffer(n * WIDE * 8)); let last = null; for (let i = 0; i < n; i++) { const t = min(T - 1e-6, i / HZ), q = F.at(t), s = t - q.start, w = F.world(t); let v; try { v = view(F, q, s, stage(w)); } catch { v = last ?? { at: [0, 0, 0], look: [0, 0, -1], lens: 35, focus: 10, speed: 1, hour: 12 }; } last = v; const d = sub(v.look, v.at), l = hypot(...d) || 1, a = d.map(c => c / l); let r = [-a[2], 0, a[0]]; const k = hypot(...r) || 1; r = r.map(c => c / k); const u = [r[1] * a[2] - r[2] * a[1], r[2] * a[0] - r[0] * a[2], r[0] * a[1] - r[1] * a[0]]; C.set([...v.at, ...r, ...u, ...a, v.lens, v.focus, v.speed, w, v.hour ?? q.hour], i * WIDE); }
