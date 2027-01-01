@@ -1,0 +1,36 @@
+// Things of the family in the flat over Lombard Street (tools/film/family.mjs): the bridge a boy builds out of small toy bricks, and the bricks for it. Nobody else in the city has them in hand. Frames as in goods.table.js.
+import { Shape, M, tools, PAINT } from './shapes.js'; const { lathe } = tools, make = f => fine => { const s = new Shape(); f(s, fine, fine ? 1 : 0); return s; }, paint = (n, c, r, more = {}) => { M[n] = PAINT.length; PAINT.push({ c, r, ...more }); };
+// Plastic that has been played with for years: a soft shine.
+paint('TOYRED', [.462, .021, .013], .34); paint('TOYGREY', [.105, .114, .125], .38); paint('TOYPALE', [.366, .381, .371], .38); paint('TOYWHITE', [.791, .768, .701], .36); paint('TOYYELLOW', [.761, .440, .045], .34); paint('TOYBLUE', [.024, .114, .366], .34); paint('TOYGREEN', [.050, .205, .072], .36); paint('TOYBLACK', [.020, .020, .022], .5);
+
+// ---- small bricks: PITCH from stud to stud, COURSE how high one is, THIN a flat one
+export const PITCH = .008, COURSE = .0096, THIN = .0032; const STUD = [.0024, .0017], GAP = .0001;
+// A box from a to b with bevelled edges; without `f` a plain one.
+const face = (s, L, n, m) => { const [a, b, c] = L, u = b.map((x, k) => x - a[k]), v = c.map((x, k) => x - a[k]), w = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2], l = 1 / Math.hypot(...n), q = (w < 0 ? L.slice().reverse() : L).map(p => s.v(...p, n[0] * l, n[1] * l, n[2] * l, m)); for (let k = 2; k < q.length; k++) s.tri(q[0], q[k - 1], q[k]); };
+const chest = (s, a, b, m, f, e = .0005) => {
+  const c = a.map((x, k) => (x + b[k]) / 2), h = a.map((x, k) => (b[k] - x) / 2), at = (axis, sg) => sg.map((q, k) => c[k] + q * (k === axis || !f ? h[k] : h[k] - e)), two = [-1, 1]; for (let x = 0; x < 3; x++) for (const p of two) { const [y, z] = [(x + 1) % 3, (x + 2) % 3], n = [0, 0, 0]; n[x] = p; face(s, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => { const g = [0, 0, 0]; g[x] = p; g[y] = u; g[z] = v; return at(x, g); }), n, m); }
+  if (!f) return; for (let z = 0; z < 3; z++) { const x = (z + 1) % 3, y = (z + 2) % 3; for (const p of two) for (const q of two) { const n = [0, 0, 0], g = t => { const r = [0, 0, 0]; r[x] = p; r[y] = q; r[z] = t; return r; }; n[x] = p; n[y] = q; face(s, [at(x, g(-1)), at(x, g(1)), at(y, g(1)), at(y, g(-1))], n, m); } } for (const x of two) for (const y of two) for (const z of two) face(s, [0, 1, 2].map(k => at(k, [x, y, z])), [x, y, z], m);
+};
+const studs = (s, x, y, z, nx, nz, m, n) => { for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const cx = x + (i - (nx - 1) / 2) * PITCH, cz = z + (j - (nz - 1) / 2) * PITCH, r = STUD[0], top = y + STUD[1], ring = (yy, ny) => Array.from({ length: n + 1 }, (_, k) => { const a = k / n * 2 * Math.PI, c = Math.cos(a), e = Math.sin(a); return s.v(cx + c * r, yy, cz + e * r, ny ? 0 : c, ny, ny ? 0 : e, m); }), a = ring(y, 0), b = ring(top, 0), t = ring(top, 1); for (let k = 0; k < n; k++) { s.tri(a[k], b[k], b[k + 1]); s.tri(a[k], b[k + 1], a[k + 1]); if (k > 0 && k < n - 1) s.tri(t[0], t[k + 1], t[k]); } } };
+// A brick of nx by nz studs whose middle stands at x, z, its lower side at y. bare: no studs, because another one sits on it.
+const brick = (s, f, x, y, z, nx, nz, m, { h = COURSE, bare = false, n = 7 } = {}) => { chest(s, [x - nx * PITCH / 2 + GAP, y, z - nz * PITCH / 2 + GAP], [x + nx * PITCH / 2 - GAP, y + h - (bare ? .00005 : 0), z + nz * PITCH / 2 - GAP], m, f); if (!bare && f) studs(s, x, y + h, z, nx, nz, m, n); };
+
+// ---- the bridge: its middle on the floor is the origin, x along the road to the left of the boy, z away from him. Two red towers, a grey road between their legs; the tower on his right is still growing.
+export const SPAN = { tower: 19 * PITCH, leg: 3 * PITCH, deck: 8 * COURSE, built: 16, whole: 24 }; // from the middle to a tower; from the middle of a tower to its legs; height of the road; courses of the right tower that stand already, and of the left one
+const bridge = make((s, f) => {
+  const H = COURSE, R = M.TOYRED, odd = { '1:5:0': M.TOYYELLOW, '-1:3:1': M.TOYWHITE, '1:10:1': M.TOYBLUE }; // where the red ones had run out
+  for (const q of [1, -1]) {
+    const X = q * SPAN.tower, top = q > 0 ? SPAN.whole : SPAN.built, beams = [7, 12, 17, 22], level = n => beams.includes(n); brick(s, f, X, 0, 0, 6, 10, M.TOYPALE, { n: 6 });
+    for (let n = 1; n < top; n++) { const y = n * H, last = n === top - 1, above = n + 1; if (level(n)) { for (const e of [-1, 1]) { brick(s, f, X + e * PITCH, y, 0, 2, 8, R, { bare: !f || n === 7, n: 6 }); } continue; } for (const e of [0, 1]) { const z = (e ? 1 : -1) * SPAN.leg, m = odd[`${q}:${n}:${e}`] ?? R; if (last && q > 0) brick(s, f, X, y, z, 2, 2, R); else if (n % 2) brick(s, f, X, y, z, 4, 2, m, { bare: !last }); else for (const a of [-1, 1]) brick(s, f, X + a * PITCH, y, z, 2, 2, a > 0 ? m : R, { bare: !(last || (q > 0 && above === top - 1)) }); } }
+  }
+  // The road: flat pieces in two layers, a strip of white ones along the middle. On the boy's right its end is still to come.
+  const y = SPAN.deck, plate = (x, y, nx, nz, m, bare, n) => brick(s, f, x * PITCH, y, 0, nx, nz, m, { h: THIN, bare, n }); for (const [x, n, m] of [[32, 14, M.TOYPALE], [17, 16, M.TOYGREY], [1, 16, M.TOYPALE], [-14, 14, M.TOYPALE], [-26, 10, M.TOYGREY]]) plate(x, y, n, 4, m, true); for (const [x, n, m] of [[35, 8, M.TOYGREY], [25, 12, M.TOYGREY], [11, 16, M.TOYGREY], [-5, 16, M.TOYGREY], [-19, 12, M.TOYGREY]]) plate(x, y + THIN, n, 4, m, !f, 6);
+  for (const x of [37, 32, 27, 13, 8, 3, -2, -7]) for (const e of f ? [0] : []) chest(s, [(x - 1) * PITCH, y + 2 * THIN + STUD[1] * .1, -.0016 + e], [(x + 1) * PITCH, y + 2 * THIN + STUD[1] + .0012, .0016 + e], M.TOYWHITE, false);
+  // What carries its ends, of whatever was at hand.
+  for (const [x, L] of [[35, [M.TOYPALE, M.TOYPALE, M.TOYBLUE, M.TOYPALE, M.TOYWHITE, M.TOYPALE, M.TOYGREY, M.TOYPALE]], [-29, [M.TOYPALE, M.TOYGREY, M.TOYPALE, M.TOYGREEN, M.TOYPALE, M.TOYPALE, M.TOYWHITE, M.TOYPALE]]]) L.forEach((m, n) => brick(s, f, x * PITCH, n * H, 0, 2, 4, m, { bare: true }));
+  // A car waits on the road.
+  const cx = 6 * PITCH, cy = y + 2 * THIN + STUD[1]; chest(s, [cx - .016, cy + .0026, -.0078], [cx + .016, cy + .0060, .0078], M.TOYBLACK, f); brick(s, f, cx - .004, cy + .0060, 0, 3, 2, M.TOYYELLOW, { h: .0064 }); chest(s, [cx + .0082, cy + .0060, -.0078], [cx + .0158, cy + .0094, .0078], M.TOYYELLOW, f); chest(s, [cx - .0080, cy + .0124, -.0070], [cx + .0040, cy + .0172, .0070], M.TOYBLUE, f); for (const a of [-.0098, .0098]) for (const e of [-1, 1]) { const n = f ? 10 : 6, k = s.M.length; lathe(s, n, [[0, 0, M.TOYBLACK], [.0040, .0002, M.TOYBLACK], [.0040, .0038, M.TOYBLACK], [0, .0040, M.TOYPALE]]); for (let v = k; v < s.M.length; v++) { const p = v * 3, x = s.P[p], yy = s.P[p + 1], z = s.P[p + 2], nx = s.N[p], ny = s.N[p + 1], nz = s.N[p + 2]; s.P[p] = cx + a + x; s.P[p + 1] = cy + .0040 - z; s.P[p + 2] = e * .0072 + yy - .0020; s.N[p] = nx; s.N[p + 1] = -nz; s.N[p + 2] = ny; } }
+});
+// One brick on its own, its middle the origin, its long side along x.
+const loose = (nx, nz, m) => make((s, f) => brick(s, f, 0, -COURSE / 2, 0, nx, nz, m, { n: f ? 8 : 5 }));
+export const FLAT = { bridge, brick24: loose(4, 2, M.TOYRED), brick28: loose(8, 2, M.TOYRED) };
