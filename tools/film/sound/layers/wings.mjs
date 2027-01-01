@@ -24,7 +24,7 @@ export function sail(n, gust, flurry, seed, R = 1) {
 }
 
 export async function wings(S) {
-  const out = stereo(S.N), { M, T, cast } = S, trips = [['hero', 2.4, cast.hero?.to], ['chase', cast.chase?.from, (M.landing ?? 0) + 3.2], ['guest', cast.guest?.from, cast.guest?.to], ['homeward', cast.homeward?.from, cast.homeward?.to], ['home', cast.home?.from, (M.roost ?? 0) + 1.6]], room = new Hall(S.N, { size: 4.2, time: 0.55, high: 0.5, bright: 3800, low: 0.8, seed: 61 }), front = [];
+  const out = stereo(S.N), { M, T, cast } = S, trips = [['hero', (M.leap ?? 0) - 0.9, cast.hero?.to], ['chase', cast.chase?.from, (M.landing ?? 0) + 3.2], ['guest', cast.guest?.from, cast.guest?.to], ['homeward', cast.homeward?.from, cast.homeward?.to], ['home', cast.home?.from, (M.roost ?? 0) + 1.6]], room = new Hall(S.N, { size: 4.2, time: 0.55, high: 0.5, bright: 3800, low: 0.8, seed: 61 }), front = [];
   // the brick front it flutters down: it stands behind the panes and gives every beat back at once
   if (M.panes?.length) { const m = S.lensAt(M.panes[0].t), n = [m[9], 0, m[11]], l = Math.hypot(...n) || 1; front.push({ at: M.panes[0].at, n: n.map(v => v / l), keep: 0.5, dull: 4200 }); }
   // before a window it makes room for the evening behind it, on the way to the next one it leads
