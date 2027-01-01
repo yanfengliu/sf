@@ -7,6 +7,7 @@
 // A house the camera flies through or looks into: { kind: 'home', house: 77, from: 30, to: 36, open: [{ no: 18, t: 30 }], homes: [...] }, see home() below.
 import { CLOCK, curve, pacer, rail, view, when } from './plan.js';
 import { onRoad, sizeOf } from './road.js';
+import { hillside } from './ways.js';
 
 const { hypot, atan, max, min } = Math, norm = v => { const l = hypot(...v) || 1; return v.map(c => c / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 // What turns a place in somebody's own metres into a place in the city.
@@ -67,12 +68,13 @@ function home(sf, F, o, frames, no) {
 // Somebody who is there for the film only, between the seconds from and to. Either at a place, at: [x, 0, z], busy with something (does: a word of DOING in ../../world/assets/folk/reel.js or a pose of poses.js, faces: degrees from north to the east), or on foot along walk: [[x, z], …], started metres along it at the beginning of the film's second t (t: the one they are seen at), at their own pace times `pace`.
 // gaze: somebody of the cast, or a place [x, y, z]: eyes and head follow it, a seventh of a second late.
 // sees, turns, laughs, dips, cue, leans: what they do besides, by the film's own seconds, in the same words as those at home (gaze() in ../../world/life/athome.js).
+// slope: for who sits or lies on a hillside: the share of its steepness (0 to 1) with which they are tipped along with it.
 // Where a walker is follows from the second of the film alone, so that a film recorded in pieces fits together (exact: no run-up as for those who live in the city, which would bring them twelve metres too far).
 const ACTS = ['sees', 'turns', 'laughs', 'dips', 'cue', 'leans'];
 function extra(sf, F, o, ground, frames) {
-  const C = sf.dress.people, { from = 0, to = F.length } = o, { kind, at, walk, who, does, faces = 0, t = from, started = 0, pace = 1, gaze, from: _f, to: _t, ...more } = o, a = faces * Math.PI / 180; let p = null, last = null; const quit = () => { if (p) C.remove(p); p = null; last = null; }, far = w => max(0, started + p.w.st.speed * (w - F.world(t)));
+  const C = sf.dress.people, { from = 0, to = F.length } = o, { kind, at, walk, who, does, faces = 0, t = from, started = 0, pace = 1, gaze, slope, from: _f, to: _t, ...more } = o, a = faces * Math.PI / 180; let p = null, last = null; const quit = () => { if (p) C.remove(p); p = null; last = null; }, far = w => max(0, started + p.w.st.speed * (w - F.world(t)));
   return { get it() { return p; }, frame: () => { const [x, y, z] = p ? [p.x, p.y, p.z] : walk ? spot([walk[0][0], '~0', walk[0][1]], ground) : spot(at, ground); return frameOf({ at: [x, y, z], ahead: [Math.sin(a), 0, -Math.cos(a)] }); }, leave: quit, set: w => {
-    const s = when(F, w); if (s < from - 1.5 || s > to + .5) return quit(); if (!p) { if (walk) p = C.addWalker({ ...more, variant: who, path: walk.map(([x, z]) => [x, ground(x, z), z]), speedScale: pace, pause: 1e6, exact: true }); else { const [x, y, z] = spot(at, ground); p = C.addStanding({ ...more, variant: who, clip: does ?? 'idle', x, y, z, heading: -a, ground: null }); } }
+    const s = when(F, w); if (s < from - 1.5 || s > to + .5) return quit(); if (!p) { if (walk) p = C.addWalker({ ...more, variant: who, path: walk.map(([x, z]) => [x, ground(x, z), z]), speedScale: pace, pause: 1e6, exact: true }); else { const [x, y, z] = spot(at, ground), how = { ...more, variant: who, clip: does ?? 'idle', heading: -a }; p = slope ? C.addPassenger({ ...how, matrix: hillside([x, y, z], ground, slope) }) : C.addStanding({ ...how, x, y, z, ground: null }); } }
     if (walk) { p.startAt = far(w); if (last === null || w < last - .01 || w > last + 1) p.w.start(p.startAt); } last = w;
   }, gaze: ACTS.some(k => o[k]) ? w => { if (p) sf.athome?.gaze?.(p, o, when(F, w), frames(w)('camera')([0, 0, 0]), who => frames(F.world(max(0, when(F, w) - .1)))(who)?.([0, 0, 0]) ?? null); } : gaze && (w => { if (!p) return; const at = Array.isArray(gaze) ? gaze : frames(F.world(max(0, when(F, w) - .14)))(gaze)?.([0, 0, 0]); p.look = at ? { v: 1, head: at } : null; }) };
 }
@@ -104,6 +106,7 @@ async function make(sf, F, name, o, ground, frames, no) {
   if (kind === 'flower') { const f = (await small(sf, 'garden')).flower(o); return { it: f, frame: w => frameOf(f.frame(CLOCK + w)), leave: () => f.remove?.() }; } // a flower that nods in the wind; its axes stay those of the city
   if (BEES[kind]) { const S = await small(sf, 'garden'), fly = course(o.path, t => CLOCK + F.world(t), c => c - CLOCK, ground, frames), { sit, ...how } = beeOf(F, o), b = S.bee({ ...how, sit, path: fly }); return { it: b, frame: w => frameOf({ at: sit && CLOCK + w < sit.until && CLOCK + w >= (sit.from ?? -Infinity) ? sit.at : fly(CLOCK + w), ahead: [0, 0, -1] }), set: w => b.set(CLOCK + w), leave: () => b.remove() }; }
   if (kind === 'person') return extra(sf, F, o, ground, frames);
+  if (kind === 'picnic' || kind === 'dogs') { const M = await only(import.meta.glob('./outing.js')); return kind === 'dogs' ? M.dogs(sf, o, w => when(F, w), ground) : M.blankets(sf, o, w => when(F, w), ground); } // what lies on a lawn around people who sit there, and dogs
   if (kind === 'cat') { const { open } = await only(import.meta.glob('../../world/assets/cats.js')), q = cat(F, o, w => frames(w)('camera')([0, 0, 0])), c = await (await open(sf)).cat(q), ahead = [Math.sin(q.dir), 0, Math.cos(q.dir)]; return { it: c, frame: (w, part = 'face') => frameOf({ at: c.place(part, CLOCK + w), ahead }), set: w => c.set(CLOCK + w), leave: () => c.remove() }; }
   throw new Error(`the cast of the film: nobody knows what "${name}" is (${kind})`);
 }

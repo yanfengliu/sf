@@ -2,7 +2,7 @@
 // node tools/film/flight.mjs [out.json]     writes films/showcase-flight.json. Its light has to be measured again then: node tools/film.mjs showcase-flight --meter
 // A place of the camera is [second, x, y, z, room, far]: room: metres the way may pass from it, far: metres to what is looked at there, from which follows how much hurry is calm (smooth.mjs). The city's time and the film's are the same here.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { curve } from '../../src/app/film/plan.js'; import { frameOf, rolls } from '../../src/app/film/cast.js'; import { bow, THROUGH } from '../../src/world/assets/cars/through.js'; import { crowd, climbs } from './crowd.mjs'; import { family } from './family.mjs'; import { calmest } from './smooth.mjs'; import { tour } from './tour.mjs';
+import { curve } from '../../src/app/film/plan.js'; import { frameOf, rolls } from '../../src/app/film/cast.js'; import { bow, THROUGH } from '../../src/world/assets/cars/through.js'; import { crowd, climbs } from './crowd.mjs'; import { family } from './family.mjs'; import { park } from './park.mjs'; import { calmest } from './smooth.mjs'; import { tour } from './tour.mjs';
 const { sin, cos, PI, hypot, atan2, asin, min, max, floor } = Math, D = PI / 180, add = (a, ...b) => a.map((v, i) => v + b.reduce((s, q) => s + q[i], 0)), mul = (a, k) => a.map(v => v * k), sub = (a, b) => a.map((v, i) => v - b[i]), r4 = L => L.map(v => +v.toFixed(4)), r2 = v => +v.toFixed(2);
 const dir = (h, p = 0) => [sin(h * D) * cos(p * D), sin(p * D), -cos(h * D) * cos(p * D)], facing = d => [atan2(d[0], -d[2]) / D, asin(d[1] / hypot(...d)) / D]; // degrees from north to the east, degrees upwards
 const line = (L, tame = true) => { const c = L[0].slice(1).map((_, k) => curve(L.map(r => r[0]), L.map(r => r[k + 1]), false, tame)); return t => c.map(f => f(t)); }; // rows [second, numbers...] -> numbers at a second
@@ -85,6 +85,7 @@ const cast = {
   terrace: { kind: 'person', who: 'Business_Male_07', does: 'coffee', at: [-265.842, 55.22, -84.92], faces: 178.9, drop: .51, on: { table: .74, reach: .5, back: .17 }, from: KITCHEN - 2, to: 16, seed: 92 },
   stairs: { kind: 'person', who: 'Sports_Male_04', at: [-278.67, 49.74, -79.83], faces: 80.6, does: 'drink', from: KITCHEN - 2, to: 15, seed: 91 },
   ...crowd({ ...BLOCK, gap: [2.3, 4.2] }),
+  ...park({ at, from: OUT, to: END }),
   climber1: climbs('Business_Female_04', 'south', 41, false, { ...BLOCK, t: r2(CROSS + 3.2), carry: 'bag', seed: 81 }), climber2: climbs('Wood_Male_01', 'south', 60, true, { ...BLOCK, t: r2(CROSS + 3.2), seed: 82 }), climber3: climbs('Delivery_Male_01', 'north', 28, true, { ...BLOCK, t: r2(CROSS + 3.2), seed: 83 }), climber4: climbs('Business_Female_01', 'north', 66, false, { ...BLOCK, t: r2(CROSS + 3.2), pace: .8, seed: 84 }), climber5: climbs('Business_Male_06', 'north', 112, true, { ...BLOCK, t: r2(CROSS + 3.2), carry: 'cup', seed: 85 }),
 };
 [['suv', 6.6, { tint: 'silver' }, 2], ['sedan', 13.4, {}, 2], ['sedan', -7.2, {}, 3], ['suv', -14.6, {}, 1]].forEach(([kind, s, how, riders], i) => { cast['queue' + (i + 1)] = { kind, ...how, path: 'crooked', t: IN_CAR.t, from: r2(IN_CAR.from + s), seed: 31 + i, crew: { riders } }; });
