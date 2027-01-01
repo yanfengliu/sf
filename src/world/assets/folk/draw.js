@@ -71,7 +71,7 @@ uniform vec4 uPane[${SLOTS * 3}];
 vec3 pane(vec3 N) {
   if (vK.z < 0) return vec3(0.0); vec4 a = uPane[vK.z * 3], b = uPane[vK.z * 3 + 1]; if (a.w <= 0.0) return vec3(0.0); vec3 V = normalize(-fromCam()), R = reflect(-V, N), U = vec3(b.x, 0.0, b.y), F = vec3(-U.z, 0.0, U.x); float o = dot(R, F), m = dot(a.xyz, F), t = m / (abs(o) < 1e-4 ? 1e-4 : o); if (t <= 0.0) return vec3(0.0);
   vec3 h = R * t - a.xyz; vec2 q = vec2(dot(h, U), h.y), s = min(fwidth(q) * 0.8, 9.0) + 0.012 * t, d = smoothstep(-s, s, vec2(a.w, b.z) - abs(q)); float bar = b.z > 0.30 ? 1.0 - 0.9 * (1.0 - smoothstep(0.018 - s.y * 0.5, 0.030 + s.y, abs(q.y))) * sat(0.06 / s.y) : 1.0;
-  return uPane[vK.z * 3 + 2].rgb * (d.x * d.y * bar * (0.026 + 0.974 * pow(1.0 - sat(dot(N, V)), 5.0))); }
+  return uPane[vK.z * 3 + 2].rgb * (d.x * d.y * bar * min(0.18, 0.026 + 0.974 * pow(1.0 - sat(dot(N, V)), 5.0))); } // at most so much of it: from the side a whole eye beside a window was a white spot, for no lash stands before the ball here
 bool indoor(vec3 c, vec3 N, float rough, float ao, float glow) { if (vL.r < 0.0) return false; inRoom(c, N, rough, vL * (fall(N, vK.z) * ao), c * glow); return true; }
 bool faded(float f) { float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * f, vec2(0.06711056, 0.00583715)))); return vD.y > 0.0 ? n > vD.y : n < -vD.y; }
 ${STUFF_GLSL}
@@ -92,7 +92,7 @@ void eye(vec3 Ng, vec2 r, vec3 paint) {
   // Lids: their edges stand about two millimetres proud of the ball and shade it from the sky and from a high sun.
   float bl = (s == 0 ? mod(vE.w, 256.0) : floor(vE.w / 256.0)) / 255.0, yl = lo.x + lo.y * h.x + lo.z * h.x * h.x, yu = mix(up.x + up.y * h.x + up.z * h.x * h.x, yl, bl), gu = max(yu - h.y, 0.0), gl = max(h.y - yl, 0.0), end = min(abs(h.x - up.w), abs(h.x - lo.w)); float ao = (1.0 - 0.78 * exp(-gu / 0.17)) * (1.0 - 0.42 * exp(-gl / 0.10)) * (1.0 - 0.45 * exp(-end / 0.16)), sh = smoothstep(-0.03, 0.05, gu - 0.17 * max(S.y, 0.0) / max(S.z, 0.25)) * smoothstep(-0.03, 0.05, end - 0.10 * abs(S.x) / max(S.z, 0.3));
   vec3 R = H * transpose(E) * reflect(-V, n); float occ = smoothstep(0.62, 0.30, R.y) * smoothstep(-0.75, -0.35, R.y) * (1.0 - 0.6 * exp(-gu / 0.10)); float wet = smoothstep(0.075, 0.02, gl) * (1.0 - white * 0.3); c = mix(c, vec3(0.42, 0.24, 0.20), wet * 0.45); n = normalize(n + vec3(0.0, 0.55, 0.15) * wet); mat3 W = transpose(E); vec3 nd = mix(W * vec3(0.0, 0.0, 1.0), W * e, max(white, 0.35));
-  if (vL.r >= 0.0) { vec3 N = normalize(W * n); inRoom(c, N, 0.16, vL * (fall(N, vK.z) * ao), pane(N) * (1.0 - 0.8 * exp(-gu / 0.06))); return; }
+  if (vL.r >= 0.0) { vec3 N = normalize(W * n); inRoom(c, N, 0.16, vL * (fall(N, vK.z) * ao), pane(N) * ((1.0 - 0.8 * exp(-gu / 0.06)) * mix(1.0, 0.45, white))); return; }
   writeX(c, normalize(W * n), mix(0.075, 0.16, white), ${FLAG.EYE}.0, pack8(normalize(nd), r) | uint(sh * 15.0 + 0.5) << 16 | uint(occ * 15.0 + 0.5) << 20, ao); }
 void main() {
   if (abs(vD.y) < 0.999 && faded(uFrameNo)) discard; int kind = vK.x; float on = vE.z, nz = ign(gl_FragCoord.xy, uFrameNo); vec2 rn = vec2(nz, fract(nz * 7.31 + 0.37));
