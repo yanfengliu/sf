@@ -30,7 +30,7 @@ Its concrete is a kind of the shared material (`cast` in `landmarks/styles.js`):
 
 Behind the tall windows lies a passage whose lamps burn day and night: the material follows the line of sight through the glass to a painted wall, a red floor that mirrors it and a ceiling with lamps. The painting is made of plain bodies, faces and tools, not a copy of the murals. A window style asks for it with `passage`, never with `lit`; for a while both shared one number, and a fountain on Market Street showed the murals in its lantern.
 
-The things of the park are the second entry, `pioneer-park`: `places.js` says where they stand, `props.js` builds bench, bin, lamp, notice board, cup and pipe rails, `plants.js` the plants, `litter.js` leaves and bark, `park.js` puts them up with the shrubs, the railing of the deck, grass that the mower misses and crumbs that soften the edges of worn places. `level.js` works out the height of the ground from the same numbers as the page, so everything stands on it before the ground is loaded. 237,000 triangles near by, 2,600 from afar, nothing elsewhere.
+The things of the park are the second entry, `pioneer-park`: `places.js` says where they stand, `props.js` builds bench, bin, lamp, notice board, cup and pipe rails, `plants.js` the plants, `litter.js` leaves and bark, `park.js` puts them up with the shrubs, the railing of the deck, grass that the mower misses and crumbs of soil and bark at the edges of bare places (grass on grass gets none: flat crumbs without blades look like spots of paint). `level.js` works out the height of the ground from the same numbers as the page, so everything stands on it before the ground is loaded. 237,000 triangles near by, 2,600 from afar, nothing elsewhere.
 
 Shrubs are lumpy mounds covered by two coats: broad dark sprays that hide the body, and small leaves on top with a few shoots that stand out of the outline. Leaves of a hand's length look like gold maple leaves in the low sun; half of that reads as a hedge.
 
@@ -80,7 +80,7 @@ The lines of all 1,093 courts of the city are part of the surface now (`src/worl
 
 ## Still open
 
-Not seen on a graphics card yet: the church from the square, at night and in rain, the car park, the two forms of park and car park as one walks towards them, the hilltop at night and in rain, and what they cost in milliseconds.
+Not seen on a graphics card yet: the church at night and in rain, the car park, the two forms of park and car park as one walks towards them, the hilltop at night and in rain, and what they cost in milliseconds.
 
 Hard edges between soft kinds of ground, in every park and back yard: where lawn meets soil, mulch or lawn of another tone, the map of looks (`src/world/ground/yards.card.js`) draws a sharp line along spots of 65 cm. The cure is written but not put in, because it touches every park and nobody has seen it on a graphics card.
 
