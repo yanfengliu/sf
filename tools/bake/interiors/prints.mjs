@@ -20,10 +20,10 @@ const photo = (name, W, H, old, bw = false) => item(name, 1, W, H, 2000, async (
   p.each((x, y, c) => { const i = x - rim, j = y - rim; if (i < 0 || j < 0 || i >= w || j >= h) return; let r = 0.47, g = 0.42, b = 0.36; if (D) { const k = (j * w + i) * 3; r = D[k] / 255; g = D[k + 1] / 255; b = D[k + 2] / 255; } else { const t = j / h; r += 0.14 * (1 - t) - 0.06; g += 0.13 * (1 - t) - 0.06; b += 0.11 * (1 - t) - 0.06; }
     const l = 0.3 * r + 0.59 * g + 0.11 * b; if (bw) { const v = 0.10 + 0.76 * Math.pow(l, 0.95); r = v * 1.0; g = v * 0.955; b = v * 0.87; } else { const s = 1 - 0.38 * old; r = l + (r - l) * s; g = l + (g - l) * s; b = l + (b - l) * s; r = 0.07 * old + 0.02 + r * (0.93 - 0.05 * old); g = 0.055 * old + 0.02 + g * (0.91 - 0.09 * old); b = 0.06 * old + 0.02 + b * (0.88 - 0.16 * old); } c[0] = r; c[1] = g; c[2] = b; });
 });
-photo('photo01', 0.20, 0.25, 1); photo('photo02', 0.13, 0.18, 0.15); photo('photo03', 0.25, 0.20, 0.25); photo('photo04', 0.15, 0.20, 1, true); for (const [i, flat, old] of [[5, 0, 0.1], [6, 1, 0.2], [7, 0, 0.9], [8, 1, 0.9], [9, 0, 0.5], [10, 1, 0.1], [11, 0, 0.7], [12, 1, 0.4]]) photo('photo' + String(i).padStart(2, '0'), flat ? 0.15 : 0.10, flat ? 0.10 : 0.15, old);
+photo('photo01', 0.20, 0.25, 1); photo('photo02', 0.13, 0.18, 0.15); photo('photo03', 0.25, 0.20, 0.25); photo('photo04', 0.15, 0.20, 1, true); for (const [i, flat, old] of [[5, 0, 0.1], [6, 1, 0.2], [7, 0, 0.9], [8, 1, 0.9], [9, 0, 0.5], [10, 1, 0.1], [11, 0, 0.7], [12, 1, 0.4], [13, 1, 0.3], [14, 0, 0.8], [15, 1, 0.6], [16, 0, 0.1]]) photo('photo' + String(i).padStart(2, '0'), flat ? 0.15 : 0.10, flat ? 0.10 : 0.15, old);
 SPINES.forEach((s, i) => item('spine' + String(i + 1).padStart(2, '0'), 0, s.w / 1000, s.h / 1000, 1600, (p, q) => spine(p, q, s, i)));
 for (let i = 0; i < 8; i++) { const [W, H, ppm] = cover.sizes[i]; item('cover0' + (i + 1), 0, W, H, ppm, (p, q) => cover(p, q, i)); }
-for (const [name, W, H, ppm, draw] of THINGS) item(name, 0, W, H, ppm, draw);
+for (const [name, W, H, ppm, draw, sheet = 0] of THINGS) item(name, sheet, W, H, ppm, draw);
 
 // The colour a back has at its sides, in the middle of its height: that of the boards beside it
 const rimOf = p => { const v = [[], [], []]; for (let y = Math.round(p.h * 0.35); y < p.h * 0.85; y++) for (const x of [2, 3, p.w - 4, p.w - 3]) for (let j = 0; j < 3; j++) v[j].push(p.p[(y * p.w + x) * 3 + j]); return v.map(a => a.sort((m, n) => m - n)[a.length >> 1]); };
