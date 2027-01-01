@@ -23,6 +23,8 @@ export class Way {
     }
     const seen = new Set([...k.through, ...k.past]); let from = [...k.through]; for (const second of [false, true]) { const next = []; for (const r of from) for (const o of it.through(r)) if (!seen.has(o) && (!second || this.off(o.parts[0].ball) < DEEP)) { seen.add(o); next.push(o); } from = next; } for (const r of h.rooms.values()) r.film = seen.has(r); const open = h.sides.map(s => this.opens(s)); for (const r of h.rooms.values()) r.due = r.film ? 2 : r.sides.some(k => open[k]) ? 1 : 0;
   }
+  // Does this way lead through room r of house h (2), or at least through the home that it belongs to (1)? Lamps burn there as for a guest all the time (guest() in index.js). 0: neither, or not known before the house is planned
+  enters(h, r) { const k = this.known.get(h); if (!k) return 0; if (k.through.has(r)) return 2; if (!(r.home >= 0)) return 0; for (const o of k.through) if (o.home === r.home) return 1; return 0; }
   // What the lens will see and what is not there yet, in words. busy: something of it is being made just now; sign: changes whenever anything of it gets on
   missing(it) {
     const list = [], sign = [], waits = new Set(it.queue.map(q => q[0])), eye = it.engine.camera.position; let busy = false; const short = p => it.old(p) || p.lod !== max(0, it.want(p, eye)); if (!it.close.whole()) { list.push('something that hangs outside'); busy = true; }
@@ -30,7 +32,7 @@ export class Way {
     for (const i of this.houses) {
       const h = it.houses.get(i); if (!h?.rooms) { list.push(`house ${i}`); sign.push(i); busy ||= h ? h.w.line.includes(h.plan) : it.jobs > 0 || it.stock.known(i) === undefined; continue; } this.mark(h, it); /* every time: a room that has just come may have opened the view into the next one, and what a room needs has to be known before one can say that it has it */ const sides = new Set();
       for (const r of h.rooms.values()) {
-        if (!r.film || r.dead) continue; for (const k of r.sides) sides.add(h.sides[k]); const why = r.slot < 0 ? (r.parts.some(p => waits.has(p)) ? 'no place left for it' : 'not built') : r.parts.some(p => short(p) || p.asked >= 0 || it.busy(p)) ? 'not in full detail' : !r.live || !it.light.lit[r.slot] ? 'not lit' : !it.close.there(r) ? 'without what is seen from close by' : ''; if (!why) continue;
+        if (!r.film || r.dead) continue; for (const k of r.sides) sides.add(h.sides[k]); const why = r.slot < 0 ? (r.parts.some(p => waits.has(p)) ? 'no place left for it' : 'not built') : r.parts.some(p => short(p) || p.asked >= 0 || it.busy(p)) ? 'not in full detail' : !r.live || !it.light.lit[r.slot] || !it.light.calm(r.slot) ? 'not lit' : !it.close.there(r) ? 'without what is seen from close by' : ''; if (!why) continue;
         list.push(`room ${r.id} (${r.name}) of house ${i}: ${why}`); making(r); if (why.startsWith('without')) busy = true;
       }
       for (const s of sides) if (!(s.open && it.time >= s.since + FADE) && s.rooms.some(r => !r.dead)) { const late = s.rooms.filter(r => !r.live && !r.dead); list.push(`the panes on side ${s.k} of house ${i}${late.length ? `, which wait for rooms ${late.map(r => r.id).join(', ')}` : ''}`); sign.push(s.open ? 1 : 0); for (const r of late) making(r); }
