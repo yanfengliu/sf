@@ -52,7 +52,7 @@ export async function sceneOf(film, given = null) {
   const frame = name => t => stands?.[name]?.(city(t), F) ?? null; // of a vehicle: metres in its own frame → the city
   const own = (f, p) => { const o = f([0, 0, 0]), d = sub(p, o); return [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(a => dot(sub(f(a), o), d)); }; // the other way round
   // The path of a bee, as cast.js reads it
-  const way = name => { const o = cast[name]; if (!o?.path) return null; const P = [...o.path].sort((a, b) => a.t - b.t), Q = rail(P.map(p => F.world(p.t)), P.map(p => ({ on: p.on ?? null, v: p.at })), true); return t => { const w = city(t); if (o.sit && t < o.sit.t) return o.sit.at; return Q(w, frames(w)); }; };
+  const way = name => { const o = cast[name]; if (!o?.path) return null; const P = [...o.path].sort((a, b) => a.t - b.t), Q = rail(P.map(p => F.world(p.t)), P.map(p => ({ on: p.on ?? null, v: p.at })), true); return t => { const w = city(t); if (o.sit && t < o.sit.t && t >= (o.sit.from ?? -Infinity)) return o.sit.at; return Q(w, frames(w)); }; };
 
   // The stretch of time round second t during which the lens stays within r metres of p: a place, or where something is at a second. A sound begins and ends with it, however slowly the lens comes and goes
   const around = (p, r, t, most = 30) => { const d = u => { const q = typeof p === 'function' ? p(u) : p, m = lensAt(u); return hypot(q[0] - m[0], q[1] - m[1], q[2] - m[2]); }; let a = t, b = t; while (a > max(0, t - most) && d(a) < r) a -= 1 / 60; while (b < min(T, t + most) && d(b) < r) b += 1 / 60; return [max(0, a), min(T, b)]; };
