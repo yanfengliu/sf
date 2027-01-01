@@ -8,6 +8,7 @@ import { PIECES } from '../pieces.js';
 import { LIVING } from './plan.js';
 import { inkOf, print, printed, sizeOf, uvOf } from './prints.js';
 import { LIST } from './prints.list.js';
+import { quilt } from './quilt.js';
 const { PI, abs, cos, max, min, sin } = Math, nameOf = n => 'spine' + String(n).padStart(2, '0'), PAGES = ['#d8ccb0', '#cdbf9f', '#dfd5bd', '#c6b690', '#e2dac6'], COVER = { 1: 1, 4: 2, 39: 3, 25: 4, 42: 5, 30: 6, 9: 7, 37: 8 };
 const bound = n => LIST[nameOf(n)]?.[8] ?? 'b', vols = (k, n) => Array.from({ length: n }, (_, i) => k + (i + 1)), nums = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i); // how a book is bound: l limp, b in boards, c in linen, a an album, f a folder for papers
 
@@ -139,6 +140,7 @@ const CASES = {
     [['t', 0.25, (x, y) => T.heap(b, x, y, 0.0, 26, 0.215, 0.24, ['#cfc8b6', '#9fb0a8', '#d8b98a', '#e0d9c8'])], ['g', 0.02], ['t', 0.31, (x, y) => T.box(b, x, y, 0.0, 0.28, 0.15, 0.22, '#8d7a5c', 0.02, -1)], ['o', 2, 0.024, 0.22, '#4c5a66', 0], ['o', 2, 0.019, 0.208, '#8a5a40', 0, 0], ['o', 3, 0.016, 0.198, '#b8ad95', 0]] ] , extra: () => {} },
 };
 export const BOOKS = {
+  flatquilt: quilt, // what hangs on the wall between the case beside the heater and the front windows
   flatshelf(b) { const { pen, w, R } = b; if (pen.lod) return void PIECES.bookcase(b); const C = CASES[b.p.what] ?? CASES.a, at = carcass(b, C), T = THING; C.fill(b, T).forEach((l, i) => { const end = row(b, l, -w / 2 + 0.0195, at[i], b.d / 2 - 0.040, R); if (end > w / 2 - 0.019) console.warn('bookcase', b.p.what, 'row', i, 'is too long by', Math.round((end - w / 2 + 0.019) * 1000), 'mm'); }); C.extra(b, T); },
 };
 export function furnish(h) {

@@ -6,6 +6,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { createRequire }
 import { scroll, calligraphy } from './prints/brush.mjs';
 import { Pic, css, hex, paper } from './prints/raster.mjs';
 import { OLD, SPINES, boundOf, cover, spine } from './prints/books.mjs';
+import { CLOTH } from './prints/cloth.mjs';
 import { THINGS } from './prints/things.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..'), OUT = path.join(ROOT, 'src/world/interiors/lombard'), SEE = path.join(ROOT, '.cache/film/living/sheets'), PHOTOS = path.join(ROOT, '.cache/film/living/photos'), sharp = createRequire(ROOT + '/package.json')('sharp');
@@ -25,6 +26,7 @@ SPINES.forEach((s, i) => item('spine' + String(i + 1).padStart(2, '0'), s.sheet 
 for (const [name, W, H, ppm, sheet, draw] of OLD) item(name, sheet, W, H, ppm, draw);
 for (let i = 0; i < 8; i++) { const [W, H, ppm] = cover.sizes[i]; item('cover0' + (i + 1), 0, W, H, ppm, (p, q) => cover(p, q, i)); }
 for (const [name, W, H, ppm, draw, sheet = 0] of THINGS) item(name, sheet, W, H, ppm, draw);
+for (const [name, W, H, ppm, draw] of CLOTH) item(name, 1, W, H, ppm, draw);
 
 // The colour a back has at its sides, in the middle of its height: that of the boards beside it
 const rimOf = p => { const v = [[], [], []]; for (let y = Math.round(p.h * 0.35); y < p.h * 0.85; y++) for (const x of [2, 3, p.w - 4, p.w - 3]) for (let j = 0; j < 3; j++) v[j].push(p.p[(y * p.w + x) * 3 + j]); return v.map(a => a.sort((m, n) => m - n)[a.length >> 1]); };
