@@ -6,7 +6,7 @@ import { GROUND as M } from './heights.js';
 import { NAIP, naip, roads } from './city.js';
 import { SURF, SURF_GLSL, surfaces } from './surfaces.js';
 import { FREE_HOLE } from './freeways/hole.js';
-import { YARD, paving } from './ground/yards.card.js';
+import { YARD, paving } from './ground/yards.card.js'; import { LAWN, SWARD } from './ground/lawn.js';
 import { UNDER_ROOMS, underRooms } from './interiors/under.js'; import { masonry } from './ground/masonry.js';
 
 // Ground of the detailed area: one material, in pieces of 64 m that are drawn together.
@@ -28,12 +28,14 @@ uniform sampler2D tHyde, tTone, tGRoad, tGWalk, tGKind; uniform vec3 uHyde;
 #ifdef GROWN
 flat in float vAxis; float TC, TS; vec3 ACROSS, ALONG; // every street has its own direction
 #define STREETN(n) (ACROSS * (n).x + ALONG * (n).y)
+#define TILT tilt
 #define PAVE0 vec3(0.50, 0.503, 0.505)
 #define PAVE1 vec3(0.88, 0.886, 0.89)
 uniform sampler2D tSoft, tHole; uniform vec4 uRoads, uHole;
-${FREE_HOLE}${YARD}#else
+${FREE_HOLE}${YARD}${LAWN}${SWARD}#else
 const float TC = 0.986564, TS = 0.163374; // the hill's street grid is turned 9.4 degrees
 #define STREETN(n) gridN(n)
+#define TILT near
 #define PAVE0 vec3(0.46, 0.448, 0.428)
 #define PAVE1 vec3(0.86, 0.85, 0.825)
 #endif
@@ -66,8 +68,8 @@ void main() {
   float n1 = vnoise(p * 0.6 + 3.0), n2 = vnoise(p * 2.9), n3 = vnoise(p * 9.0), n4 = vnoise(p * 38.0);
 
 #ifdef GROWN
-  Q = vG; QX = gX; QY = gY; QF = gF;
-  bool steep = false; if (m == ${M.LOT}) { int r = sub == 1 ? yardRow(p, int(vT.z + 0.5), yt) : yardAt(p, vec2(n2 - 0.5, vnoise(p * 2.9 + 31.0) - 0.5) * 0.9 + vec2(n3 - 0.5, n4 - 0.5) * (0.5 + 0.9 * near), yt); if (r >= 0) { yard = pave = true; if (banked(r, p, N.y)) { steep = true; r |= 255; yt = 1.0; }
+  Q = vG; QX = gX; QY = gY; QF = gF; int lies = -1; vec2 wob = vec2(0.0); float tilt = near; /* the look of a yard here, how ragged its edge is, and how much of the relief a pixel still shows */
+  bool steep = false; if (m == ${M.LOT}) { wob = vec2(n2 - 0.5, vnoise(p * 2.9 + 31.0) - 0.5) * 0.9 + vec2(n3 - 0.5, n4 - 0.5) * (0.5 + 0.9 * near); int r = sub == 1 ? yardRow(p, int(vT.z + 0.5), yt) : yardAt(p, wob, yt); if (r >= 0) { if (sub != 1) lies = r; yard = pave = true; if (banked(r, p, N.y)) { steep = true; r |= 255; yt = 1.0; }
     P0 = texelFetch(tPave, ivec2(0, r), 0); P1 = texelFetch(tPave, ivec2(1, r), 0); P2 = texelFetch(tPave, ivec2(2, r), 0); P3 = texelFetch(tPave, ivec2(3, r), 0); P4 = texelFetch(tPave, ivec2(4, r), 0); P5 = texelFetch(tPave, ivec2(5, r), 0);
     vec2 u = vec2(cos(P5.w), sin(P5.w)); mat2 R = mat2(u.x, -u.y, u.y, u.x); Q.xy = R * p; QX.xy = R * pX; QY.xy = R * pY; QF.xy = abs(QX.xy) + abs(QY.xy) + 1e-5;
     if (int(P3.w + 0.5) >> 3 == 6) { parking = true; yard = pave = false; m = ${M.ASPHALT}; sub = 0; } /* asphalt is the same stuff as on the streets */ } }
@@ -216,8 +218,11 @@ void main() {
     col *= (1.0 + P4.x * (n - 0.5)) * mix(vec3(1.0), mix(vec3(1.05, 1.0, 0.94), vec3(0.95, 1.0, 1.06), m2), P4.x * 0.6 * (1.0 - far));
     if (kind == 1) { float a = vnoise(q * 230.0 + m2 * 40.0), b = vnoise(q * 410.0 + 7.0); tx *= mix(1.0, (0.76 + 0.60 * a) * (1.0 - 0.62 * smoothstep(0.64, 0.78, b)), sat(1.5 - px * 240.0)); } // feldspar, quartz and black mica
     else if (kind == 12) { vec2 r = sz.y >= sz.x ? q : q.yx; tx *= mix(1.0, 0.68 + 0.36 * vnoise(vec2(r.x * 170.0, r.y * 2.2 + m2 * 50.0)) + 0.28 * vnoise(vec2(r.x * 44.0, r.y * 0.7 + m2 * 90.0)), sat(1.4 - px * 50.0)); }
-    bool soft = kind > 8 && kind < 12 || kind > 13; c = col * tx * (soft ? 0.78 + 0.44 * f1 : 0.86 + 0.28 * f1); if (kind == 11) { float dry = dryness(vnoise(p * 0.11 + 60.0), n1, n2) * unparched(col), dc_ = distance(vWorld, uCam); c = col * tx * (0.80 + 0.40 * f1); c = mix(c * mix(vec3(1.10, 1.0, 0.84), vec3(0.90, 1.0, 1.05), n2), c * vec3(1.42, 1.10, 0.92), dry * 0.55); c *= mix(0.76, 1.0, smoothstep(1.5, 15.0, dc_)); /* the blades of turf.js shade it */ flag = 1.0; metal = 0.5; aux = 0.30; } else if (kind > 13) { float cv = wildAt(kind, p, n1, n2); vec3 lf = wildCol(kind, p, col, n1, n2) * (0.72 + 0.56 * f1) * mix(0.66, 1.0, smoothstep(3.0, 18.0, distance(vWorld, uCam))); if (kind == 15) c *= 0.62; if (cv > 0.45) { c = (c + 0.028) / vec3(1.06, 0.97, 0.97); flag = 1.0; metal = 0.5; aux = 0.30 * cv; } c = mix(c, lf, cv * 0.92); } else if (kind > 8) { float cv = coverAt(kind, n1, n2); if (bond == 1) cv *= 0.35; /* bare rock and earth of a natural place */ else if (steep) cv = max(cv, 0.92); /* a steep bank in the city is grown over */ bool weeds = kind == 9 && cv < 0.7; if (weeds) cv *= smoothstep(0.34, 0.66, n3 * 0.6 + n4 * 0.4 + (cv - 0.3) * 0.7); /* weeds on bare soil stand in tufts and thin out to the edge */ if (cv > 0.0) { vec3 lf = mix(vec3(0.022, 0.036, 0.013), vec3(0.039, 0.057, 0.020), n3) * (0.55 + 0.9 * lum(s.col) / lum(mean * mean + 1e-3)) * mix(0.55, 1.0, smoothstep(3.0, 18.0, distance(vWorld, uCam))); if (weeds) lf = lf * vec3(1.75, 1.45, 1.6) + 0.12 * c; if (kind == 10) c = (c + 0.028) / vec3(1.06, 0.97, 0.97); c = mix(c, lf, cv * 0.85); if (kind == 10 || cv > 0.7) { flag = 1.0; metal = 0.5; aux = 0.25 * cv; } /* a bed is lit as one, the earth between its leaves like the leaves themselves: else it turns black in the shade */ } }
+    bool soft = kind > 8 && kind < 12 || kind > 13; c = col * tx * (soft ? 0.78 + 0.44 * f1 : 0.86 + 0.28 * f1); bool green = false; vec3 gc = c; vec2 lean = vec2(0.0); float grown = 0.0, deep = 0.0, share = 0.0; if (kind > 8 && kind < 12 && !steep) { vec3 bed = P0.rgb; vec4 G = lies >= 0 ? lawns(p, wob, lies, bed) : vec4(P0.rgb, float(kind == 11)); share = G.w; green = kind == 11 || share > 0.02; /* a lawn, or earth beside one: both look the same where they meet */
+      if (green) { gc = sward(p, G, bed, sqrt(length(pX) * length(pY)), n1, n2, n3, n4, bond == 1, grown, lean, deep) * yt * tx * (0.80 + 0.40 * f1) * mix(0.76, 1.0, smoothstep(1.5, 15.0, distance(vWorld, uCam))); /* close by the blades of turf.js shade it */ } }
+    if (kind == 11) { c = gc; flag = 1.0; metal = 0.5; aux = 0.30 * grown; } else if (kind > 13) { float cv = wildAt(kind, p, n1, n2); vec3 lf = wildCol(kind, p, col, n1, n2) * (0.72 + 0.56 * f1) * mix(0.66, 1.0, smoothstep(3.0, 18.0, distance(vWorld, uCam))); if (kind == 15) c *= 0.62; if (cv > 0.45) { c = (c + 0.028) / vec3(1.06, 0.97, 0.97); flag = 1.0; metal = 0.5; aux = 0.30 * cv; } c = mix(c, lf, cv * 0.92); } else if (kind > 8) { float cv = coverAt(kind, n1, n2); if (bond == 1) cv *= 0.35; /* bare rock and earth of a natural place */ else if (steep) cv = max(cv, 0.92); /* a steep bank in the city is grown over */ bool weeds = kind == 9 && cv < 0.7; if (weeds) cv *= smoothstep(0.34, 0.66, n3 * 0.6 + n4 * 0.4 + (cv - 0.3) * 0.7); /* weeds on bare soil stand in tufts and thin out to the edge */ if (cv > 0.0) { vec3 lf = mix(vec3(0.022, 0.036, 0.013), vec3(0.039, 0.057, 0.020), n3) * (0.55 + 0.9 * lum(s.col) / lum(mean * mean + 1e-3)) * mix(0.55, 1.0, smoothstep(3.0, 18.0, distance(vWorld, uCam))); if (weeds) lf = lf * vec3(1.75, 1.45, 1.6) + 0.12 * c; if (kind == 10) c = (c + 0.028) / vec3(1.06, 0.97, 0.97); c = mix(c, lf, cv * 0.85); if (kind == 10 || cv > 0.7) { flag = 1.0; metal = 0.5; aux = 0.25 * cv; } /* a bed is lit as one, the earth between its leaves like the leaves themselves: else it turns black in the shade */ } }
     if (kind == 8) { vec2 b8 = p.y > 1800.0 ? p : p.x > -5000.0 ? vec2(p.y + 0.16 * p.x + 0.00125 * sq(max(0.0, -3950.0 - p.x)), p.x) : p.x > -6050.0 ? vec2(p.x + 0.43 * p.y, p.y) : vec2(p.y + 0.67 * p.x, p.x); /* across the shore and along it: the ocean's, Crissy Field's, Baker Beach's, China Beach's */ float hv = 0.50 * vnoise(vec2(b8.x * 0.052, b8.y * 0.0065) + 5.0 + 0.9 * vnoise(p * 0.017)) + 0.26 * vnoise(vec2(b8.x * 0.24, b8.y * 0.031) + 3.0) + 0.14 * n1 + 0.10 * n3; c = mix(vec3(lum(c)), c, 0.80) * mix(vec3(1.04), vec3(0.60, 0.59, 0.60), smoothstep(0.38, 0.76, hv)); } /* the wind sorts the sand: long patches of heavy dark grains along the shore */ c = mix(c, P5.rgb * (0.7 + 0.6 * n2), jo * 0.92); c *= 1.0 - 0.6 * k * crk; rough = mix(rough, 0.24, P4.y); cav = mix(cav, 0.5, jo * (1.0 - far)); nn = vec3((s.n.xy * (kind == 1 || kind == 5 ? 0.35 : 1.0) * (1.0 - 0.8 * P4.y) + (vec2(n, m2) - 0.5) * 0.04 * P4.x + e) * (1.0 - 0.7 * jo), 0.0);
+    if (green) { float at = kind == 11 ? 1.0 : smoothstep(0.02, 0.48, share); if (kind != 11) { if (flag == 0.0) c = (c + 0.028) / vec3(1.06, 0.97, 0.97); c = mix(c, gc, at); flag = 1.0; metal = 0.5; aux = 0.30 * grown * at; } cav *= 1.0 + 0.5 * at * min(deep, 0.0); nn = vec3(nn.x * near + lean.x * at, 0.0, nn.y * near + lean.y * at + 1e-5); tilt = 1.0; }
     if (frm == 2) { float down = vG.w - vG.z, run = smoothstep(0.52, 0.86, 0.72 * vnoise(vec2(vG.x * 6.5, 2.0)) + 0.28 * vnoise(vec2(vG.x * 21.0, vG.y * 2.5))), len = 0.10 + 0.55 * vnoise(vec2(vG.x * 2.3, 9.0)); c *= 1.0 - 0.30 * run * smoothstep(len, 0.0, down); c = mix(c, vec3(0.085, 0.074, 0.056), smoothstep(0.20, 0.0, vG.z + 0.05 * (n3 - 0.5)) * 0.45); } // rain draws dark runs from the top, soil splashes the foot
     else if (!soft && kind < 7) { float gr = 0.014 + 0.042 * fract(spot.w * 23.0) * fract(spot.w * 23.0), gum = smoothstep(gr, gr * 0.62, spot.x) * step(0.92 - 0.62 * vnoise(p * 0.13 + 17.0), spot.z) * sat(1.5 - px * 60.0); c = mix(c, vec3(0.085, 0.082, 0.078), gum * (0.20 + 0.40 * fract(spot.z * 41.0))); c = mix(c, c * vec3(0.86, 0.80, 0.70), smoothstep(0.7, 0.1, vG.z) * 0.5); if (sub == 1) c *= 0.92 - 0.10 * n1; } }
   else if (m == ${M.LOT}) {
@@ -280,7 +285,7 @@ void main() {
 #endif
   // surface normal: flat surfaces tilt in the ground plane, upright ones in their own face
   vec3 d3; if (frm == 2) { vec3 T = normalize(cross(vec3(0, 1, 0), vec3(N.x, 0.0, N.z) + vec3(1e-4, 0, 0))); d3 = T * nn.x + vec3(0, 1, 0) * nn.y * (1.0 - N.y); } else if (frm == 0) d3 = vec3(nn.x, 0.0, nn.z == 0.0 ? nn.y : nn.z); else d3 = nn.z == 0.0 && m != ${M.WALK} && m != ${M.DRIVE} && !road && m != ${M.TILE} ? gridN(nn.xy) : vec3(nn.x, 0.0, nn.z);
-  writeG(max(c, vec3(0.002)), normalize(N + d3 * 0.9 * near), sat(rough + 0.06 * (1.0 - near)), metal, flag, aux, mix(1.0, cav, 0.35 + 0.65 * near));
+  writeG(max(c, vec3(0.002)), normalize(N + d3 * 0.9 * TILT), sat(rough + 0.06 * (1.0 - near)), metal, flag, aux, mix(1.0, cav, 0.35 + 0.65 * near));
 }`;
 
 // grown: for streets grown from facts (ground/sheets.js) instead of measured ones: tHole and uHole of the terrain; the fourth byte of the normal then turns the pattern of joints into the street's own direction.
