@@ -6,6 +6,8 @@ import { lay } from '../laid.js';
 import { fork, teacup, wedge } from './feast.js';
 import { M, byte } from '../looks.js';
 import { blend } from '../pen.js';
+import { PRINTED, label } from './paper.js';
+import { has, print } from './prints.js';
 
 const { PI, sin, cos, min, max, abs, hypot } = Math, TAU = 2 * PI, clamp = (v, a = 0, b = 1) => max(a, min(b, v));
 const stuff = (b, c, g = 120) => b.pen.mat(M.PLASTIC, c, byte(b.R()), g), china = (b, c, s = 24) => b.pen.mat(M.CHINA, c, byte(b.R()), s), steel = (b, c = '#c6c8c6', r = 60) => b.pen.mat(M.METAL, c, byte(b.R()), r), enamel = (b, c, g = 190) => b.pen.mat(M.PAINT, c, byte(b.R()), g), oval = (y, w, d, e = 2.6) => ({ y, w, d, e });
@@ -19,7 +21,7 @@ export const STOCK = {
     const { pen } = b, n = pen.lod ? 24 : 72; stuff(b, '#3a3633', 40); pen.loft([oval(0, 0.104, 0.130, 3), oval(0.010, 0.108, 0.134, 3)], { n }); stuff(b, '#ebe5d6', 130); pen.loft([oval(0.008, 0.108, 0.136, 3), oval(0.014, 0.118, 0.148, 3), oval(0.050, 0.1255, 0.1565, 3), oval(0.124, 0.1265, 0.1575, 3), oval(0.136, 0.1250, 0.1560, 3)], { n }); steel(b, '#c9cac8', 55); pen.loft([oval(0.1355, 0.1265, 0.1575, 3), oval(0.1375, 0.1285, 0.1595, 3), oval(0.1485, 0.1285, 0.1595, 3), oval(0.1505, 0.1265, 0.1575, 3)], { n });
     stuff(b, '#efe9db', 150); pen.loft([oval(0.1505, 0.1260, 0.1570, 3), oval(0.1620, 0.1255, 0.1560, 3), oval(0.1800, 0.1180, 0.1480, 2.9), oval(0.1960, 0.0980, 0.1260, 2.8), oval(0.2045, 0.0680, 0.0900, 2.6), oval(0.2080, 0.0300, 0.0420, 2.3), oval(0.2085, 0.0010, 0.0010, 2)], { n }); if (pen.lod > 1) return;
     stuff(b, '#8c8a84', 110); pen.lathe(0, -0.052, [[0.021, 0.200], [0.021, 0.2085], [0.0185, 0.2115], [0.006, 0.2125], [0.0055, 0.2105], [0, 0.2105]], { n: 30 }); stuff(b, '#d5cfbf', 120); strap(pen, through([[-0.131, 0.150, -0.010], [-0.136, 0.176, -0.020], [-0.128, 0.214, -0.040], [-0.070, 0.232, -0.050], [0, 0.236, -0.052], [0.070, 0.232, -0.050], [0.128, 0.214, -0.040], [0.136, 0.176, -0.020], [0.131, 0.150, -0.010]], 6), [0, 0.45, 0.9], 0.0100, 0.0036, { n: 14, e: 3 });
-    pen.at({ p: [0, 0.088, 0.1545], tilt: -0.06 }, () => { stuff(b, '#bdb9ae', 130); pen.soft(-0.050, -0.040, -0.006, 0.050, 0.040, 0.0055, { r: 0.006, n: 3 }); stuff(b, '#1d2320', 200); pen.box(-0.030, 0.006, 0.004, 0.030, 0.028, 0.0062, { r: 0.0008 }); stuff(b, '#d9d4c6', 120); for (const x of [-0.028, 0, 0.028]) pen.box(x - 0.009, -0.026, 0.004, x + 0.009, -0.014, 0.0076, { r: 0.0015 }); pen.mat(M.GLOW, '#ff8a2a', 3, 0, 255, 1); pen.box(0.034, -0.002, 0.004, 0.040, 0.002, 0.0066, { skip: 'B' }); }); pen.can([0, 0, 0], [0, 0.18, 0], 0.12, 2); pen.block(-0.12, 0, -0.14, 0.12, 0.19, 0.14);
+    pen.at({ p: [0, 0.088, 0.1545], tilt: -0.06 }, () => { stuff(b, '#bdb9ae', 130); pen.soft(-0.050, -0.040, -0.006, 0.050, 0.040, 0.0055, { r: 0.006, n: 3 }); if (!pen.lod) print(b, 'cooker', [-0.040, -0.025, 0.0060], [0.080, 0, 0], [0, 0.050, 0], [0, 0, 1], { gloss: 0.6 }); }); pen.can([0, 0, 0], [0, 0.18, 0], 0.12, 2); pen.block(-0.12, 0, -0.14, 0.12, 0.19, 0.14);
   },
   // Hot water all day long: a tall pot with a nose, a window for how much is left in it, a handle to carry it by
   waterpot(b) {
@@ -60,7 +62,7 @@ export const STOCK = {
   // A bottle with a paper label. kind: see SAUCES
   bottle(b, kind = 'soy') {
     const { pen } = b, [r, h, glass, lid, paper, band, shape] = SAUCES[kind], n = pen.lod ? 14 : 46, q = r * (shape === 'flask' ? 0.30 : 0.36), s = h * (shape === 'flask' ? 0.50 : 0.62); china(b, glass, 14); pen.lathe(0, 0, through([[0, 0.001], [r * 0.90, 0], [r, 0.005], [r, s * 0.5], [r, s], [r * 0.90, s + r * 0.45], [r * 0.58, s + r * 1.05], [q * 1.05, s + r * 1.55], [q, s + r * 2.0], [q, h - 0.020]], 3), { n }); stuff(b, lid, 150); pen.lathe(0, 0, [[q * 1.25, h - 0.024], [q * 1.32, h - 0.022], [q * 1.32, h - 0.002], [q * 1.15, h], [0, h + 0.0004]], { n: pen.lod ? 10 : 30 }); if (pen.lod > 1) return;
-    pen.mat(M.PAPERS, paper, byte(b.R()), 0, 0); pen.lathe(0, 0, [[r + 0.0004, h * 0.13], [r + 0.0004, h * 0.50]], { n }); pen.mat(M.PAPERS, band, byte(b.R()), 0, 0); for (const [u, v] of [[0.145, 0.165], [0.395, 0.475]]) pen.lathe(0, 0, [[r + 0.0007, h * u], [r + 0.0007, h * v]], { n }); pen.can([0, 0, 0], [0, h * 0.7, 0], r * 0.95, 2);
+    pen.mat(M.PAPERS, paper, byte(b.R()), 0, 0); pen.lathe(0, 0, [[r + 0.0004, h * 0.13], [r + 0.0004, h * 0.50]], { n }); if (has('label-' + kind)) label(b, 'label-' + kind, r + 0.0008, h * 0.13, h * 0.50, h * 0.37 * 0.8 / r); else { pen.mat(M.PAPERS, band, byte(b.R()), 0, 0); for (const [u, v] of [[0.145, 0.165], [0.395, 0.475]]) pen.lathe(0, 0, [[r + 0.0007, h * u], [r + 0.0007, h * v]], { n }); } pen.can([0, 0, 0], [0, h * 0.7, 0], r * 0.95, 2);
   },
   // A colander of enamel full of washed greens: white stalks, dark leaves with light veins
   greens(b) {
@@ -120,6 +122,7 @@ function hood(b) {
   pen.block(-W, 0.01, -D, W, rim, D).block(-W * 0.6, rim, -D, W * 0.6, top, 0).block(-0.07, top, -D + 0.03, 0.07, up, -D + 0.17); pen.small(-W, 0, D - 0.004, W, rim, D); for (const s of [-1, 1]) pen.small(s * W - 0.003, 0, -D, s * W + 0.003, rim, D);
 }
 
+Object.assign(STOCK, PRINTED);
 export const PANTRY = {
   // Things in a row on a worktop or a shelf; its height is the y of the piece. list: [[name, x, z millimetres, turned by, ...whatever that thing wants to know], …]
   pantry(b) { if (b.pen.lod > 1 && !b.p.always) return; for (const [name, x, z, a = 0, ...more] of b.p.list) b.pen.at({ p: [x / 1000, 0, z / 1000], yaw: a }, () => (STOCK[name] ? STOCK[name](b, ...more) : GOODS[name](b, 0, 0, 0, ...more))); for (const q of b.p.cables ?? []) cable(b, q.map(v => v.map(m => m / 1000))); },
