@@ -42,5 +42,5 @@
   "bridge": ["docs/work/bridge.md", "src/world/assets/landmarks/bridges.js", "src/world/assets/landmarks/bridge/**", "tools/bridgetest.mjs"],
   "hill": ["docs/work/hill.md", "src/world/assets/landmarks/coit.js", "src/world/assets/landmarks/coit/**", "src/world/assets/hill.js", "src/world/assets/hill/**", "tools/hilltest.mjs"],
   "roofs": ["docs/work/roofs.md", "src/world/assets/roofs.js", "src/world/assets/roofs/**", "src/world/assets/furniture/roof.js", "tools/rooftest.mjs"],
-  "sound": ["docs/work/sound.md", "tools/film/sound.mjs", "tools/film/sound/**", "tools/film/beaks.json", "tools/soundtest.mjs", "tools/film/join.mjs", "src/app/film/mp4.js"]
+  "sound": ["docs/work/sound.md", "tools/film/sound.mjs", "tools/film/sound/**", "tools/film/beaks.json", "tools/film/beaks-calm.json", "tools/soundtest.mjs", "tools/film/join.mjs", "src/app/film/mp4.js"]
 }
