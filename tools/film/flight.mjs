@@ -97,7 +97,7 @@ const cast = {
   climber1: climbs('Business_Female_04', 'south', 41, false, { ...BLOCK, t: 31, carry: 'bag', seed: 81 }), climber2: climbs('Wood_Male_01', 'south', 60, true, { ...BLOCK, t: 31, seed: 82 }), climber3: climbs('Delivery_Male_01', 'north', 28, true, { ...BLOCK, t: 31, seed: 83 }), climber4: climbs('Business_Female_01', 'north', 66, false, { ...BLOCK, t: 31, pace: .8, seed: 84 }), climber5: climbs('Business_Male_06', 'north', 112, true, { ...BLOCK, t: 31, carry: 'cup', seed: 85 }),
 };
 [['suv', 6.6, { tint: 'silver' }, 2], ['sedan', 13.4, {}, 2], ['sedan', -7.2, {}, 3], ['suv', -14.6, {}, 1]].forEach(([kind, s, how, riders], i) => { cast['queue' + (i + 1)] = { kind, ...how, path: 'crooked', t: IN_CAR.t, from: r2(IN_CAR.from + s), seed: 31 + i, crew: { riders } }; });
-const shots = [{ name: 'From one window', length: END, day: DAY, hour: HOUR, through: true, fade: { in: .3, out: .6 }, events: [{ t: 55.2, say: '© OpenStreetMap contributors, City and County of San Francisco, USGS', place: 'corner', for: 4, size: .5, ink: .8 }] }];
+const shots = [{ name: 'From one window', length: END, day: DAY, hour: HOUR, through: true, fade: { in: .3, out: .6 }, events: [{ t: 55.2, say: '© OpenStreetMap contributors, City and County of San Francisco, USGS', place: 'corner', for: 4.2, size: .62, ink: .95 }] }];
 // Where those stand who carry the lens, at second w of the city since the film began: good enough to judge the way without the city (look.mjs)
 export const stands = { car, cab };
 export const track = { legs, at, gaze, points: P, car, cab, inside };
