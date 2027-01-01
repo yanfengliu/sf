@@ -28,14 +28,16 @@ On 31 December the owner said: "Overall I need the camera movement to be smooth.
 
 ### After the owner's word
 
-Seen on the prototype of 31 December, in the order of weight. Nothing of it is begun before the owner has said that idea and pace are right.
+The owner was sent the prototype on 31 December at 23:44. Seen on it, in the order of weight. Nothing of it is begun before the owner has said that idea and pace are right.
 
 1. Hard stripes of morning sun lie on the driver's face like paint (16.4 to 17.4 s). Turn the car or the sun by a few degrees, or give the edges of the shade their width.
 2. The way off the flower (21.8 to 22.8 s) is the hastiest second of the film: 31 degrees a second with a long lens. Begin to withdraw while the bee still drinks.
 3. Pieces of a recording need the same past: each one begins its world at the last cut of the city's time (0, 9, 46.9 or 51.1 s), or cars pop up at the seams. The home is recorded in one piece, 33 to 43 s: rooms come out about three hundredths brighter in a piece that begins indoors, and why is not known yet.
 4. Leaves pass very close to the lens at 8.6, 23.3 and 33.3 s.
 5. The tiled wall beside the kitchen door (37.5 to 38.5 s) is empty.
-6. Nobody has listened to the sound yet. What only an ear can judge stands at the end of [sound.md](sound.md).
+6. The window mirrored in the glass of the picture with the boats shows as a field of dots (40.7 to 41.6 s).
+7. The cat's hind paws lie on each other like one long white slipper, and its back runs nearly straight from shoulder to hip. The prototype still has the cat of 5351f86: eyes and whiskers were finished after it, in 6fc34aa.
+8. Nobody has listened to the sound yet. What only an ear can judge stands at the end of [sound.md](sound.md).
 
 ## The idea
 
