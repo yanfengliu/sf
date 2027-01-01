@@ -34,14 +34,14 @@ const CREST = [776, 777, 780.5, 784.5, 789, 791, 791].map(v => v - 776), crest =
 export const chairTop = (x, y, z) => { const top = crest(z) - abs(x) * 0.1, X = x - 17, r = 50, qx = abs(X) - (103 - r), qy = y - top + r; return qx > 0 && qy > 0 ? hypot(qx, qy) - r : max(qx, qy) - r; };
 // Along the top of the back of an armchair, seen from behind it: the chest on the top, the chin laid on one arm over the edge to the left, the other arm hanging down, the hips rolled over so that the hind paws look the same way, the tail hanging with its tip lifted.
 export const drape = {
-  bed: { at: chairTop, gap: 2.5, sag: 8, spread: { ribF: [1.06, 1, 1], ribB: [1.12, 0.98, 1], loinF: [1.2, 0.94, 1], loinB: [1.16, 0.97, 1], pelvis: [1.08, 1, 1] } },
-  hips: { at: [-14, 54, -69], turn: [-6, 4, 50] }, chest: { turn: [10, 7, 16] }, arch: [-7, -10], // the chest looks ahead: turned to the left it would bury the cheek in the shoulder
+  bed: { at: chairTop, gap: 2.5, sag: 8, spread: { ribF: [1.1, 1.02, 1], ribB: [1.24, 1.03, 1, 2, -4, 0], loinF: [1.46, 1.1, 1.08, 4, -13, 3], loinB: [1.36, 1.1, 1.05, 3, -9, 0], pelvis: [1.12, 1.04, 1] }, legs: { femL: [1.5, 1.22, 1.3, 4, 2, 8] } }, // the belly sinks to the side it lies on, the thigh is one round form from the back to the knee
+  hips: { at: [-12, 78, -72], turn: [-6, -4, 54] }, chest: { turn: [10, -2, 30] }, arch: [3, -10], // the trunk is 1.3 times as high as the head, measured on photographs of cats that lie on walls, sills and chairs; the chest looks ahead: turned to the left it would bury the cheek in the shoulder
   head: { at: [98, 44, 202], turn: [82, 15, -7] }, neck: [-0.1, 0.35, 0.25], // no farther than the neck reaches, or the head slips back into the shoulder
-  foreL: { paw: [144, -50, 118], way: [0.22, -0.97, 0.1], up: [1, 0.24, 0.12], bend: [0.1, 0.35, -1], toes: 16, swing: [-50, 6, 4], slide: [0, 2, -12] },
-  foreR: { paw: [108, -1, 212], way: [0.9, -0.72, 0.04], up: [0.62, 1, 0], bend: [-0.62, 0.2, 0.78], toes: 24, swing: [-14, 4, 0], slide: [0, 0, -10] },
-  hindL: { paw: [74, 25, -109], way: [0.44, -0.36, 0.82], up: [0.1, 0.9, 0.36], bend: [0.35, 0.25, 1], toes: 14 },
+  foreL: { paw: [140, -62, 124], way: [0.22, -0.97, 0.1], up: [1, 0.24, 0.12], bend: [0.05, 0.4, -0.9], toes: 16, swing: [-8, 0, 0] }, // its elbow lies on the edge, the forearm hangs
+  foreR: { paw: [108, -1, 212], way: [0.9, -0.72, 0.04], up: [0.62, 1, 0], bend: [0.3, 0.1, -0.95], toes: 24 }, // the elbow under the neck
+  hindL: { paw: [74, 25, -109], way: [0.44, -0.36, 0.82], up: [0.1, 0.9, 0.36], bend: [0.55, -0.35, 0.76], toes: 14 },
   hindR: { paw: [52, 9, -140], way: [0.72, -0.2, 0.62], up: [-0.3, 0.9, 0.3], bend: [0.5, 0, 1], toes: 10 },
-  tail: [[26, 38, -149], [66, 18, -171], [104, 4, -184], [130, -30, -187], [135, -74, -181], [140, -108, -169], [152, -112, -149], [160, -96, -139]],
+  tail: [[24, 67, -152], [62, 35, -174], [101, 9, -186], [129, -28, -187], [135, -74, -181], [140, -108, -169], [152, -112, -149], [160, -96, -139]],
   earL: [0, 0, 0], earR: [0, 0, 0] };
 // Standing still, as the skeleton is laid out
 export const stand = { hips: { at: [0, 215, -97], turn: [0, 0, 0] }, chest: { turn: [0, 0, 0] }, head: { at: [0, 235.5, 231.5], turn: [0, 11.459, 0] } };
