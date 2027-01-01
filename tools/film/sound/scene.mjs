@@ -10,7 +10,7 @@ export const PLACES = {
   spires: [church(-11, 54, -5.35), church(11, 54, -5.35)], bell: church(11, 54.5, -5.35), // the towers of Saints Peter and Paul and their bell openings
   tower: [-5144.5, 150, -1358.2], tower2: [-5269.8, 150, -2632.2], midspan: [-5207, 62, -1995], pier: [-5144.5, 10, -1358.2], deck: [[-5065, 67, -550], [-5395, 67, -3905]], // the Golden Gate Bridge (bridges.js), and its roadway from one end to the other
   harbour: [[-1760, 2, -470], [-2230, 2, -560]], // the yacht harbour of the Marina, from one end of its jetties to the other
-  rotunda: [-2522, 12, -145.6], square: [1000, 30, 1560], lawn: [-1196, 72, 2830], // the middle under the dome of the Palace of Fine Arts, Union Square, the lawn of Alamo Square before the Painted Ladies
+  rotunda: [-2522, 12, -145.6], square: [1000, 30, 1560], // the middle under the dome of the Palace of Fine Arts, Union Square
   lane: [1100, 590, 1235, 945], // Grant Avenue in Chinatown, from Broadway to Old St. Mary's: x and z of two corners; shops and kitchens on both sides
   windows: [[-281.41, 47.20, -70.45], [-293.13, 47.29, -62.91]], tree: [-273.75, 49.3, -69.31], crown: 7.6, // the two windows of the flat, and the tree behind the house: the middle of its crown and how far its twigs reach
   teapot: [-281.93, 47.02, -69.92], stove: [-281.65, 47.0, -66.2], clock: [-279.7, 47.6, -66.7], // the kitchen of the flat (src/world/interiors/lombard/kitchen.js): where hot water is poured, the soup on the range, the clock on the long wall
@@ -51,7 +51,7 @@ export async function sceneOf(film, given = null) {
   { const q = pass(PLACES.bell); M.church = q.d < 260 ? q.t : null; } { const q = pass(PLACES.midspan); M.bridge = q.d < 900 ? q.t : null; }
   { const [x0, z0, x1, z1] = PLACES.lane; let a = null, b = null; for (let t = 0; t < T; t += 1 / 30) { const [x, , z] = lensAt(t); if (x > x0 && x < x1 && z > z0 && z < z1 && pace(t) < 60) { a ??= t; b = t; } } M.lane = a !== null && b - a > 2 ? [a, b] : null; } // low between the houses of Chinatown
   { const round = t => { const [x, y, z] = lensAt(t); return y < 34 ? hypot(x - PLACES.rotunda[0], z - PLACES.rotunda[2]) : 1e3; }, q = find(round); M.dome = q.d < 10 ? { from: find(t => abs(round(t) - 20), q.t - 6, q.t).t, to: find(t => abs(round(t) - 20), q.t, q.t + 6).t, mid: q.t, round } : null; } // in under one arch of the rotunda and out under the opposite one
-  for (const [k, p, r] of [['square', PLACES.square, 130], ['lawn', PLACES.lawn, 60]]) { const q = pass(p); M[k] = q.d < r ? q.t : null; }
+  { const q = pass(PLACES.square); M.square = q.d < 130 ? q.t : null; }
   // ---- how far the lens is inside something: 0 outside, 1 in the middle of it
   const inCar = t => !M.car || t < M.car.from - 1 || t > M.car.to + 1 ? 0 : ramp(abs(M.car.side(t)[0]), 1.9, 0.3), inCab = t => !M.cab || t < M.cab.from - 1.5 || t > M.cab.to + 1.5 ? 0 : ramp(abs(M.cab.side(t)[0]), 1.9, 0.7), inDome = t => !M.dome || t < M.dome.from - 3 || t > M.dome.to + 3 ? 0 : ramp(M.dome.round(t), 25, 11), inFlat = t => !M.flat || t <= M.flat.from || t >= M.flat.to ? 0 : soft(min(far(at(t), M.flat.ins), far(at(t), M.flat.out)) / 2.2);
   // what comes from outside is quieter and duller in there: [strength, cut-off in hertz]
