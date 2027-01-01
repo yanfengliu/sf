@@ -29,7 +29,7 @@ export function gap(room, p, skip = null) {
 export function away(q, p) { const v = [p[0] - q.at[0], p[1] - q.at[1]], a = Math.abs(dot(v, q.n)) - q.d / 2, b = Math.abs(dot(v, side(q.n))) - q.w / 2; return a > 0 && b > 0 ? Math.hypot(a, b) : Math.max(a, b); }
 
 // Which size of the pose is the height of the work before somebody.
-const TOP = { cook: 'stove', chop: 'counter', pour: 'counter', serve: 'counter', dishes: 'sink', sink: 'sink', teeth: 'sink' }, SEATED = new Set(['chair', 'desk', 'sofa', 'arm', 'windowseat', 'tvsofa', 'tvarm', 'edge', 'piano', 'stool']);
+const TOP = { cook: 'stove', chop: 'counter', pour: 'counter', tea: 'counter', serve: 'counter', dishes: 'sink', sink: 'sink', teeth: 'sink' }, SEATED = new Set(['chair', 'desk', 'sofa', 'arm', 'windowseat', 'tvsofa', 'tvarm', 'edge', 'piano', 'stool']);
 // What lies on a table or stands on a range that somebody has furnished by hand (lay, pots in ../../interiors/byhand.js): nobody brings that along once more. The exercise book a child writes in is its own, wherever others lie.
 const READY = { cards: 'cards', fold: 'linen' };
 export function sizes(clip, q) {
