@@ -2,7 +2,7 @@
 // Whoever sits on it relies on three numbers: the top of the seat is 45 cm above the floor in the middle, the cushions of the back begin 5 cm behind the middle of the piece, the seat ends 43 cm before it
 import { draped } from '../draped.js';
 import { tube } from '../forms.js';
-import { M, byte } from '../looks.js';
+import { M, byte, pack } from '../looks.js';
 import { cloth } from '../pieces.js';
 import { cord, seam, skinOf, uneven } from '../upholstery.js';
 import { LIVING } from './plan.js';
@@ -10,12 +10,14 @@ import { LIVING } from './plan.js';
 const { PI, sin, cos, tan, abs, min, max, hypot, exp, sqrt, round, atan2 } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); }, bump = (x, w) => exp(-((x / w) ** 2));
 const COVER = '#857a5c', THREAD = '#b69255', KIND = 7; // tweed: olive brown with a lighter, yellower yarn in it
 
+// The lighter yarn where less light gets to: it has a colour of its own and would glow in the gaps if only the ground of the cloth grew darker
+const YARN = [[0.90, THREAD], [0.72, '#926d55'], [0.52, '#6d6d55'], [0.36, '#494955'], [0, '#242400']].map(([d, c]) => [d, pack(c)]), yarn = d => YARN.find(q => d >= q[0])?.[1] ?? YARN[4][1];
 // A piece of padding like stuffed() in ../upholstery.js, but only the sides somebody can see, and each as fine as it needs to be. sides: 0 to 5, left, right, below, above, behind, before; cell: metres between two corners; dim(x, y, z): how light the cloth is there, from the middle of the piece; cut: nothing reaches further to the front, where another piece is sewn on
 function pad(pen, [x0, y0, z0, x1, y1, z1], { r = 0.04, sides = [0, 1, 3, 5], cell = 0.02, dim = null, cut = Infinity, ...more } = {}) {
-  const h = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], f = skinOf(h, r, more), R = min(r, ...h) * 0.999, m = pen.lod > 1 ? 1 : pen.lod ? 2 : pen.fine ? 6 : 3, step = pen.lod > 1 ? 1 : pen.lod ? 0.12 : pen.fine ? cell : 0.05, C = pen.c;
+  const h = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], f = skinOf(h, r, more), R = min(r, ...h) * 0.999, m = pen.lod > 1 ? 1 : pen.lod ? 2 : pen.fine ? 6 : 3, step = pen.lod > 1 ? 1 : pen.lod ? 0.12 : pen.fine ? cell : 0.05, C = pen.c, S0 = pen.s;
   const line = k => { const L = [], a = (h[k] - R) / h[k], n = max(1, round(2 * a * h[k] / step)); for (let i = m; i > 0; i--) L.push(-(a + R / h[k] * tan(i / m * PI / 4))); for (let i = 0; i <= n; i++) L.push(-a + 2 * a * i / n); for (let i = 1; i <= m; i++) L.push(a + R / h[k] * tan(i / m * PI / 4)); return L; }, X = [0, 1, 2].map(line);
-  for (const k of sides) { const a = k >> 1, S = X[a === 0 ? 2 : 0], Q = X[a === 1 ? 2 : 1], B = pen.n; for (const t of Q) for (const s of S) { const p = f(k, s, t); if (p[2] + c[2] > cut) p.splice(2, 4, cut - c[2], 0, 0, 1); const l = hypot(p[3], p[4], p[5]) || 1; if (dim) { const d = dim(p[0], p[1], p[2]); pen.c = C.map(v => min(255, v * d)); } pen.v(p[0] + c[0], p[1] + c[1], p[2] + c[2], p[3] / l, p[4] / l, p[5] / l, a === 0 ? p[2] : p[0] + 0.37 * k, a === 1 ? p[2] : p[1]); } for (let j = 0; j + 1 < Q.length; j++) for (let i = 0; i + 1 < S.length; i++) { const v = B + j * S.length + i; pen.four(v, v + 1, v + S.length + 1, v + S.length); } }
-  pen.c = C; return { f, c, h };
+  for (const k of sides) { const a = k >> 1, S = X[a === 0 ? 2 : 0], Q = X[a === 1 ? 2 : 1], B = pen.n; for (const t of Q) for (const s of S) { const p = f(k, s, t); if (p[2] + c[2] > cut) p.splice(2, 4, cut - c[2], 0, 0, 1); const l = hypot(p[3], p[4], p[5]) || 1; if (dim) { const d = dim(p[0], p[1], p[2]); pen.c = C.map(v => min(255, v * d)); pen.s = [S0[0], S0[1], yarn(d + 0.05 * sin(p[0] * 211 + p[1] * 173 + p[2] * 157)), S0[3]]; } pen.v(p[0] + c[0], p[1] + c[1], p[2] + c[2], p[3] / l, p[4] / l, p[5] / l, a === 0 ? p[2] : p[0] + 0.37 * k, a === 1 ? p[2] : p[1]); } for (let j = 0; j + 1 < Q.length; j++) for (let i = 0; i + 1 < S.length; i++) { const v = B + j * S.length + i; pen.four(v, v + 1, v + S.length + 1, v + S.length); } }
+  pen.c = C; pen.s = S0; return { f, c, h };
 }
 // The creases of a seat that has been sat on for thirty years: from the hollow in its middle towards the corners, each with a low ridge on both sides
 const creases = (hx, hz, seed, much) => (x, z) => { let v = 0; for (const [a, b, i] of [[-1, -1, 0], [1, -1, 1], [1, 1, 2], [-1, 1, 3]]) for (const k of [0, 1]) { const q = atan2(b * hz, a * hx) + (k ? 0.24 : -0.05) * sin(seed * 3.1 + i * 2.3), c = cos(q), s = sin(q), l = x * c + z * s; if (l < 0) continue; const e = abs(x * s - z * c + 0.007 * sin(l * 26 + seed + i)), L = hypot(hx, hz); v -= (k ? 0.55 : 1) * ease(0.10, 0.19, l) * (1 - ease(L * 0.66, L * 0.90, l)) * (bump(e, 0.0085) - 0.42 * bump(e - 0.023, 0.012)); } return v * much; };
