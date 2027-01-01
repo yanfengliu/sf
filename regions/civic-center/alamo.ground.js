@@ -19,6 +19,7 @@ const worn = [[-1190.6, 2802.5, 5.2, 2.0, 76], [-1186.2, 2818.5, 3.4, 1.5, 74], 
 // Hollows that stay green: the foot of the slope along Steiner Street, the dip between the paths, places below the trees' roots on the south lawn
 const green = [[-1174.2, 2822, 15, 2.6, 78], [-1178.6, 2797, 9, 2.8, 80], [-1206.8, 2842.6, 6.4, 2.8, 32], [-1213.4, 2829.5, 3.8, 2.2, 45], [-1234, 2857.4, 7.2, 3.6, 150], [-1211.6, 2866.2, 8.4, 3.2, 12], [-1253.5, 2874.2, 9.5, 3.4, -10], [-1246, 2845.4, 4.6, 2.4, 20], [-1282, 2878.6, 8, 3, -8], [-1275.5, 2860.5, 5.4, 2.8, 35], [-1195.6, 2836.5, 3.6, 1.6, 72], [-1200.5, 2735, 9, 3, 80], [-1194, 2760, 7, 2.6, 82]];
 const pale = [[-1196.4, 2822.5, 4.4, 1.7, 72], [-1227.5, 2842.4, 5.5, 2.3, 30], [-1219, 2857.5, 4.6, 2.5, 10], [-1244.5, 2866.5, 4.2, 2.2, -30], [-1268.5, 2872.5, 5.2, 2.2, -6], [-1183.4, 2807.5, 3.2, 1.8, 70], [-1202.6, 2854.6, 3.6, 2.0, 30], [-1260.5, 2850.5, 4.2, 2.4, 24], [-1290, 2871.5, 5, 2.6, 60], [-1205.5, 2768, 4, 2, 70]];
+const SLOPE = [[-1170, 2716], [-1128, 2716], [-1128, 2743.5], [-1170, 2743.5]];
 const on = (ring, look) => ({ name: 'Alamo Square, lawn', grown: true, ring, pave: look });
 export const yards = [
   { name: 'Alamo Square, watered', water: 0.74, paths: 1.9 /* bleached by the sun: in the aerial picture a quarter lighter than Steiner Street */, ring: [[-1472, 2719], [-1400, 2707.5], [-1300, 2689], [-1193, 2675], [-1160, 2866], [-1166, 2877], [-1300, 2899], [-1400, 2916], [-1472, 2927]] },
@@ -27,4 +28,6 @@ export const yards = [
   on(along(HAYES, 3.6, 7), lawn(MEADOW)), ...paths.map((p, i) => on(along(p, 6.2, 100 + i * 9, 0.34), lawn(MEADOW))), ...paths.map((p, i) => on(along(p, 3.9, 200 + i * 9, 0.3), lawn(PALE))), ...paths.map((p, i) => on(along(p, 2.9, 300 + i * 9, 0.34), lawn(THIN))),
   ...cuts.map((p, i) => on(along(p, 3.4, 400 + i * 9), lawn(MEADOW))), ...worn.map(([x, z, a, b, t], i) => on(patch(x, z, a * 1.5, b * 1.9, t, 500 + i), lawn(PALE))), ...cuts.map((p, i) => on(along(p, 1.9, 420 + i * 9), lawn(THIN))), ...worn.map(([x, z, a, b, t], i) => on(patch(x, z, a * 1.15, b * 1.3, t, 520 + i), lawn(THIN))),
   ...cuts.map((p, i) => on(along(p, 1.0, 440 + i * 9, 0.4), lawn(EARTH))), ...worn.map(([x, z, a, b, t], i) => on(patch(x, z, a * 0.82, b * 0.82, t, 540 + i), lawn(EARTH))),
+  // The open slope beside the grey corner house at Grove and Steiner Street, which the film sees behind the Ladies: dry grass with some green left in its dips, no smooth sand
+  { name: 'Slope at Grove and Steiner Street', grown: true, ring: SLOPE, pave: lawn(PALE) }, ...[[-1154, 2729, 7, 2.6, 12], [-1142, 2734, 6, 2.2, -8], [-1137, 2726, 4.5, 2, 30], [-1161, 2736, 5, 1.8, 4]].map(([x, z, a, b, t], i) => on(patch(x, z, a, b, t, 600 + i), lawn(i % 2 ? MEADOW : MOWN, 1))), ...[[-1147, 2738, 3.6, 1.1, -6], [-1150.5, 2724, 3, 1, 20]].map(([x, z, a, b, t], i) => on(patch(x, z, a, b, t, 620 + i), lawn(THIN))),
 ];
