@@ -1,9 +1,12 @@
 // What only the flat over Lombard Street has: builders like those in ../pieces.js, each in a file of its own beside this one.
 import { BOOKS } from './books.js';
 import { ENTRY } from './entry.js';
+import { FRIDGE } from './fridge.js';
+import { RANGE } from './range.js';
 import { SEATS } from './seats.js';
 import { SOFA } from './sofa.js';
 import { SUPPER } from './supper.js';
 import { TEATIME } from './teatime.js';
+import { TILES } from './tiles.js';
 
-export const FLAT = { ...BOOKS, ...ENTRY, ...SEATS, ...SOFA, ...SUPPER, ...TEATIME };
+export const FLAT = { ...BOOKS, ...ENTRY, ...FRIDGE, ...RANGE, ...SEATS, ...SOFA, ...SUPPER, ...TEATIME, ...TILES };
