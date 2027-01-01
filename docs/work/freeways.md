@@ -78,7 +78,7 @@ An ordinary visit by day begins on Hyde Street and looks at the bay. Measured on
 - Nothing pops: `trickle(engine)` sends 3 MB with every frame, `turns(engine).hurry(tiles.soft)` builds the shaders of one dissolve ahead of all others, then the pieces dissolve in. Then `afar.again()` measures heights and shade of far away once more, a step with every frame.
 - Everything before the first picture, as it used to be: `?all`, still pictures, films, another `?view=`, visits at night.
 
-Two pages built side by side, old and new, with processor time per process: `.cache/freeways-load/pair.sh`, `lab.mjs`, `air.mjs` (not in git). Compare processor time, not seconds, while others work on this computer. A picture taken with the browser's own screenshot at `sf.ready` shows the poster, not the page: take it right after `pFinal` has drawn.
+Two pages built side by side, old and new, with processor time per process: `.cache/old-notes/freeways-load/pair.sh`, `lab.mjs`, `air.mjs` (not in git). Compare processor time, not seconds, while others work on this computer. A picture taken with the browser's own screenshot at `sf.ready` shows the poster, not the page: take it right after `pFinal` has drawn.
 
 **What is left on the way to the first picture:** the shader of the ground (1.8 s alone, up to 7.6 s when crowded) now decides when it comes; `house` is so far the only one with a light version (`#ifndef LITE`).
 
