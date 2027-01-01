@@ -26,6 +26,17 @@ On 31 December the owner said: "Overall I need the camera movement to be smooth.
 | 51 to 55 | Back over the whole city while its lights come on |
 | 55 to 60 | Down to the park by the Ferry Building, where the parrots sleep. It lands, and its eye closes |
 
+### After the owner's word
+
+Seen on the prototype of 31 December, in the order of weight. Nothing of it is begun before the owner has said that idea and pace are right.
+
+1. Hard stripes of morning sun lie on the driver's face like paint (16.4 to 17.4 s). Turn the car or the sun by a few degrees, or give the edges of the shade their width.
+2. The way off the flower (21.8 to 22.8 s) is the hastiest second of the film: 31 degrees a second with a long lens. Begin to withdraw while the bee still drinks.
+3. Pieces of a recording need the same past: each one begins its world at the last cut of the city's time (0, 9, 46.9 or 51.1 s), or cars pop up and rooms change their brightness at the seams.
+4. Leaves pass very close to the lens at 8.6, 23.3 and 33.3 s.
+5. The tiled wall beside the kitchen door (37.5 to 38.5 s) is empty.
+6. Nobody has listened to the sound yet. What only an ear can judge stands at the end of [sound.md](sound.md).
+
 ## The idea
 
 A wild parrot of the Telegraph Hill flock wakes at dawn, flies across Russian Hill, and is back on its roost by the Ferry Building when the city lights are on. The camera goes with it. Where the bird goes over, the camera goes through.
