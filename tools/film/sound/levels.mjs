@@ -7,6 +7,7 @@ export const LEVELS = {
   close: 0,       // feathers and breath of the parrot, its claws, its lids
   wings: 0,       // the wings of the parrot that leads us
   flock: 0,       // the wings of all others
+  pigeons: 0,     // pigeons that go up from a roof before us: their wings clap
   calls: 0,       // the voices of the parrots
   bee: 0,         // the bee, and others in the bed before it takes off
   car: 0,         // the electric car: motor, tyres on brick, indicator, leather
@@ -30,6 +31,6 @@ export const LEVELS = {
   baybridge: 0,   // the hum of the Bay Bridge at the roost
 };
 // Which file of layers/ a thing is made in, where it is not the one of its own name
-export const FILES = { rush: 'wind', carbell: 'cable', riders: 'voices', street: 'voices', crowd: 'voices', evenings: 'voices', laugh: 'voices', flock: 'wings', church: 'bells', horns: 'bells', gulls: 'calls', crickets: 'air', cat: 'home', baybridge: 'bridge', hooks: 'bridge' };
+export const FILES = { rush: 'wind', carbell: 'cable', riders: 'voices', street: 'voices', crowd: 'voices', evenings: 'voices', laugh: 'voices', flock: 'wings', pigeons: 'wings', church: 'bells', horns: 'bells', gulls: 'calls', crickets: 'air', cat: 'home', baybridge: 'bridge', hooks: 'bridge' };
 export const VOICES = 1; // how far slow motion pulls down the people on the stairs, on the cable car and in the street. 1: as built (at a quarter of the speed five semitones lower and about half as fast), 0.5: half of that, 0: they talk as in life, however slow everything round them is
 export const LOUD = -16, TOP = -1.5; // how loud the whole film is (LUFS), and what its peaks stay below (decibels, true peak)
