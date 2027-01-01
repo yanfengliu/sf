@@ -1,0 +1,8 @@
+// What lies where in the table of rooms. In a file of its own, without imports: whoever only reads the table (the faces of people near the lens, before the city stands) would else pull in everything that builds rooms.
+// The table of rooms: one line for each room, texels of four numbers. All places are in the plan of the house, metres, heights above the floor of the room.
+//   0 plan's origin in the world, height of the room   1 the plan's x axis and z axis in the world (x, z)   2 box of the room: x, z, width, depth   3 floor colour, number of lights   4 wall colour, number of lamps   5 ceiling colour, number of walls
+//   from LIGHT, five for each window or door: middle of its open part, kind (0 window, 1 door, 3 light shaft) | half its width (x, z), half its height, line of the room behind it (or -1) | way into the room (x, z), share of light passing straight, share the cloth scatters | colour of the cloth, seed | width and height of the whole opening over that of the open part, depth of the reveal, share of it that stands open
+//   from LAMP, two for each lamp: middle, radius | colour times strength, on or off   from EDGE: the walls, x0 z0 x1 z1
+//   STATE: how far the glass of the four sides of the house is there, 0 to 1   from SHUT, four a texel: how far each way out of the room is open, 0 as long as the next room is not there
+//   STACK, of a stairwell and of a hall it goes up from: lines of the rooms above and below, how far each of them counts, 0 to 1   HOLE: the part of the plan where the ceiling is open to the room above, x0 z0 x1 z1
+export const TABLE = { W: 103, LIGHT: 6, LIGHTS: 6, LAMP: 36, LAMPS: 6, EDGE: 48, EDGES: 48, STATE: 96, SHUT: 97, SHUTS: 16, STACK: 101, HOLE: 102 };
