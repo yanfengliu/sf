@@ -9,7 +9,7 @@ The user asked for much more realistic people: cloth physics, bones and muscles,
 - Close people go through a deform pass on the graphics card, one texel per point: face shapes, muscle bulge, skinning, then cloth simulation, then normals. All drawing passes read the result.
 - My own footstep planner stays (`people/walk.js`): feet never slide and land on real treads. Motion capture drives everything above the feet.
 - Hair is built from strips that follow the hair direction found in the photographs.
-- ICT-FaceKit (MIT) and MakeHuman (CC0) were fetched as alternatives and are not needed so far.
+- ICT-FaceKit (MIT) was fetched as an alternative and is not needed so far. MakeHuman (CC0) gives the two old people of the film's flat the shape and the skin of age.
 
 ## Where things are
 
@@ -69,10 +69,12 @@ Still weak: painted hair keeps its painted folds, a bun has a spiky edge, fair h
 
 Four people who are in no street and in no list: a grandmother, a grandfather, a daughter and a boy of seven (`Family_Grandmother`, `Family_Grandfather`, `Family_Daughter`, `Family_Boy`). They come only to who asks: `await crowd.invite([names])` gives back the names that are still missing. Until then nothing of them is loaded and nobody else changes.
 
-- `tools/bake/folk/family.mjs` makes them out of heads and bodies of the old cast, by rule and without new photographs: `--only id,id` bakes some of them, `--look` only puts them together, `--pack` only writes the two common files (`family.bin` bodies, `family.wear.bin` small pictures; close pictures are `<id>.big`). Who they are stands in `family/who.mjs`, ageing of a head by shape in `age.mjs`, skin and lines in `paint.mjs`, hair in `hair.mjs`, apron, glasses, collar, bangle in `dress.mjs`.
+- `tools/bake/folk/family.mjs` makes them out of heads and bodies of the old cast, by rule and without new photographs: `--only id,id` bakes some of them, `--look` only puts them together, `--pack` only writes the two common files (`family.bin` bodies, `family.wear.bin` small pictures; close pictures are `<id>.big`). Who they are stands in `family/who.mjs`, ageing of a head by shape in `age.mjs` (the difference between MakeHuman's old and young heads, laid on ours), skin and lines in `paint.mjs`, hair in `hair.mjs`, apron, glasses, collar, bangle in `dress.mjs`.
 - A body near the lens may have 5120 points (`WIDE` times `TALL` in `deform.js`). With more of them the rest flies about in shards, so the bake refuses it; the grandmother is thinned to 4951, her hands are left alone, and what lies well behind the apron is taken away.
 - The permanent wave is grown strand by strand near the lens (`face/curls.js`): centres about 1.65 cm apart, each with an axis of its own, strands of one curl turning side by side. A strand whose bend is longer than `TURN` is a curl, and the length of its bend is the angle it turns by. Deep between the others it is dark. From afar the body draws a cap with the mean grey of these strands; near the lens the cap lies in their shade, or her hair would change its colour on the way.
-- Weak: the hair of the grandfather is a painted cap with a hard line at the temple, the ponytail of the daughter is jagged from behind within a metre.
+- Layers that lie hidden under clothes come through when somebody bends over, and then they look like a half transparent patch: the tail of the blouse under the cardigan and the thigh behind the apron did. Take away or push in what nobody sees.
+- Pictures of a collar or a patch lie in the middle of their place with the colour of the cloth around it: triangles of the neighbourhood reach over its edge, and what is dark there is a dagger on the shoulder.
+- Weak: the hair of the grandfather is a painted cap with a hard line at the temple, the ponytail of the daughter is jagged from behind within a metre. Her neckline is low for a T-shirt at home. What the curls cost on the card is not measured.
 
 # Hands at work, and the light of a room
 
