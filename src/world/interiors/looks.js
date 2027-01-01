@@ -7,6 +7,8 @@ import { ceilingOf } from './trades.js';
 export const M = { PAINT: 0, PAPER: 1, TILE: 2, STRIP: 3, CARPET: 4, LINO: 5, CONCRETE: 6, WOOD: 7, CLOTH: 8, RUG: 9, LEATHER: 10, METAL: 11, CHINA: 12, PLASTIC: 13, BOOKS: 14, ART: 15, SCREEN: 16, MIRROR: 17, GLOW: 18, LEAF: 19, GLASSY: 20, STONE: 21, VEIL: 22, BRICK: 23, GOODS: 24, BOARD: 25, PAPERS: 26, WICKER: 27, OUTER: 28, SHUT: 29 }; // OUTER: painted parts seen only from the street, lit by it. SHUT: closes the way into a room that is not there yet
 // The shader of the rooms comes as four smaller ones, each for some of the materials: as a single one it took the graphics driver 17 seconds to build. sortOf[material]: which of the four draws it.
 export const SORTS = { plain: 'PAINT WOOD METAL CHINA PLASTIC SCREEN MIRROR GLOW LEAF GLASSY VEIL OUTER SHUT', laid: 'PAPER TILE STRIP CARPET LINO CONCRETE STONE BRICK', things: 'CLOTH LEATHER WICKER RUG BOOKS ART BOARD PAPERS', goods: 'GOODS' };
+// Glass one sees through clearly (GLASSY with more than 100 in its second byte) has a shader of its own after these, drawn over everything solid (clear.js).
+export const CLEAR = Object.keys(SORTS).length, isClear = (id, b) => id === M.GLASSY && b > 100;
 export const sortOf = new Uint8Array(Object.keys(M).length); Object.values(SORTS).forEach((l, i) => l.split(' ').forEach(k => { sortOf[M[k]] = i; }));
 export const pick = (R, list) => list[Math.min(list.length - 1, Math.floor(R() * list.length))], pack = c => { c = rgb(c); return (c[0] >> 5) << 5 | (c[1] >> 5) << 2 | c[2] >> 6; }, byte = v => Math.max(0, Math.min(255, Math.round(v * 255)));
 // A chance number both the pane outside and the curtain inside can work out from the seed of a window (0..255) without rounding differences.

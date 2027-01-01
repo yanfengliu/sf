@@ -219,7 +219,7 @@ const LOOKS = /* glsl */`
   else c *= 0.95 + 0.1 * vnoise(p * 300.0) * fine; }
   else if (m == BRICK) { float ch = 0.068, cw = 0.21, r = floor(p.y / ch), x = p.x + 0.5 * cw * mod(r, 2.0), i = floor(x / cw), t = h1(i * 7.7 + r * 13.1 + seed), in1 = row(x, cw, 0.005, cw - 0.005, px.x) * row(p.y, ch, 0.005, ch - 0.005, px.y); c *= 0.72 + 0.5 * t; if (S.y > 0.5) c *= 0.25 + 0.5 * sat(p.y); c = mix(vec3(0.30, 0.28, 0.25) * (S.y > 0.5 ? 0.15 : 1.0), c * (0.85 + 0.3 * vnoise(p * 130.0)), in1); k.cav = 0.75 + 0.25 * in1; }
   else if (m == MIRROR) { k.metal = c; c = vec3(0.0); k.rough = 0.0; k.gloss = 1.0; }
-  else if (m == GLASSY) { k.gloss = 1.0; if (S.y > 100.0) { k.metal = vec3(0.92); c = vec3(0.0); k.rough = 0.0; } else { c *= 0.35; k.rough = 0.04; } } // clear panes show what they mirror and nothing else
+  else if (m == GLASSY) { k.gloss = 1.0; c *= 0.35; k.rough = 0.04; }
   else if (m == LEAF) { c *= 0.75 + 0.5 * vnoise(p * 90.0 + seed * 40.0); k.gloss = 0.35; k.rough = 0.5; }
 `;
 const some = names => LOOKS.trim().split(/\n  else (?=if \(m == )/).filter(t => [...t.slice(0, t.indexOf(') ')).matchAll(/m == (\w+)/g)].some(q => names.includes(q[1]))).join('\n  else ');
@@ -280,7 +280,7 @@ void main() {
   vec4 r0 = rT(s, 0), r1 = rT(s, 1), bx = rT(s, 2), fl = rT(s, 3); int nw = int(fl.a + 0.5), nl = int(rT(s, 4).a + 0.5); vec3 N = normalize(vN), w = vWorld - r0.xyz, V = normalize(uCam - vWorld); if (LEAFY && dot(N, V) < 0.0) N = -N; vec2 p = vUv.xy, gx = dFdx(p), gy = dFdy(p); gGx = gx; gGy = gy; vec3 wx = dFdx(vWorld), wy = dFdy(vWorld), q1 = cross(wy, N), q2 = cross(N, wx), Tg = q1 * gx.x + q2 * gy.x, Bt = q1 * gx.y + q2 * gy.y; float ik = inversesqrt(max(dot(Tg, Tg), dot(Bt, Bt)) + 1e-20); Tg *= ik; Bt *= ik; vec2 px = vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))); float nz = ign(gl_FragCoord.xy, uFrameNo);
   vec3 P = vec3(dot(w.xz, r1.xy), w.y, dot(w.xz, r1.zw)), glow = vec3(0.0);
 #ifdef PLAIN
-  if (m == GLASSY && !drawn(vS.y > 100.0 ? 0.06 + 0.94 * pow(1.0 - min(abs(dot(N, V)), 1.0), 5.0) : 0.45, nz, 1.0, 0.5)) discard; // of clear glass one sees as many points as it mirrors light
+  if (m == GLASSY && !drawn(0.45, nz, 1.0, 0.5)) discard; // tinted glass; clear glass has a shader of its own (clear.js)
   if (m == VEIL && vS.y < 1.5) { float keep = 0.72, r = 0.5; for (int i = 0; i < ${NETS}; i++) if (abs(uNets[i].x - float(s)) < 0.5 && abs(uNets[i].y - vS.w) < 0.5 && abs(uNets[i].w - vS.z) < 0.5) { vec4 R = uRails[i * 2], Y = uRails[i * 2 + 1]; vec2 d = vWorld.xz - R.xy; float z = (d.y * R.z - d.x * R.w) / length(R.zw); if (abs(dot(d, R.zw)) < 1.0 && z > Y.z && z < Y.w && vWorld.y > Y.x && vWorld.y < Y.y) { keep *= uNets[i].z; r = ign(gl_FragCoord.yx, 7.0); } } if (!drawn(keep, nz, 0.0, r)) discard; } else if (m == VEIL && vS.y > 3.5 && vS.y < 4.5 && vUv.w == 0.0 && px.y > 0.004 && nz > 0.92) discard;
   bool odd = m == VEIL || m == GLOW || m == SCREEN; Look k = looks(odd ? PAINT : m, lin(vCol), odd ? vec4(vS.x, 0.0, 0.0, 0.0) : vS, vUv, px);
 #else

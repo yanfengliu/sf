@@ -2,7 +2,7 @@
 import { rng } from '../buildings/geo.js';
 import { lampOf, shopLampOf } from '../buildings/lights.js';
 import { Pen, rgb } from './pen.js';
-import { chanceOf, finish, lin, sortOf } from './looks.js';
+import { CLEAR, chanceOf, finish, isClear, lin, sortOf } from './looks.js';
 import { shell, stairs } from './solids.js';
 import { BLIND, NET, drapeColour, netBehind, rollerColour } from './fittings.js';
 import { ALL } from './wares.js';
@@ -159,7 +159,7 @@ function shift2(a, b, at, n) { for (let v = 0, p = 0; v < n; v++, p += 2) { cons
 function shift3(a, b, at, n) { for (let v = 0, p = 0; v < n; v++, p += 3) { const q = at[v] * 3; b[q] = a[p]; b[q + 1] = a[p + 1]; b[q + 2] = a[p + 2]; } }
 function shift(a, at) { const b = new a.constructor(a.length), n = at.length, w = a.byteLength / n / 4; if (w < 1) { for (let v = 0; v < n; v++) b[at[v]] = a[v]; return b; } (w === 1 ? shift1 : w === 2 ? shift2 : shift3)(new Uint32Array(a.buffer, a.byteOffset, n * w), new Uint32Array(b.buffer), at, n); return b; } // moved in words of four bytes, whatever they hold: loops that meet one type of array only are ten times as fast
 function sorted(c) {
-  const { n, m, index, aCol } = c, of = new Uint8Array(n), N = [0, 0, 0, 0], I = [0, 0, 0, 0]; for (let v = 0; v < n; v++) N[of[v] = sortOf[aCol[v * 4 + 3]]]++; for (let t = 0; t < m; t += 3) I[of[index[t]]] += 3;
+  const { n, m, index, aCol, aSd } = c, of = new Uint8Array(n), N = new Array(CLEAR + 1).fill(0), I = N.slice(); for (let v = 0; v < n; v++) N[of[v] = isClear(aCol[v * 4 + 3], aSd[v * 4 + 1]) ? CLEAR : sortOf[aCol[v * 4 + 3]]]++; for (let t = 0; t < m; t += 3) I[of[index[t]]] += 3;
   const from = l => l.map((_, k) => l.slice(0, k).reduce((a, b) => a + b, 0)), V = from(N), J = from(I); c.sets = N.map((q, s) => ({ s, v: V[s], n: q, i: J[s], m: I[s] })).filter(q => q.m); if (N.includes(n)) return c;
   const at = new Uint32Array(n), v0 = V.slice(), i0 = J.slice(), out = new Uint32Array(m); for (let v = 0; v < n; v++) at[v] = v0[of[v]]++; for (let t = 0; t < m; t += 3) { const k = of[index[t]], q = i0[k]; out[q] = at[index[t]]; out[q + 1] = at[index[t + 1]]; out[q + 2] = at[index[t + 2]]; i0[k] += 3; }
   c.index = out; for (const k of ['position', 'aN', 'aCol', 'aUv', 'aSd', 'aVis', 'lampSeen']) c[k] = shift(c[k], at); return c;

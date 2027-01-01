@@ -6,6 +6,7 @@ import { TABLE } from './cell.js';
 import { Light, shadeOf } from './light.js';
 import { programmes, roomMaterials } from './material.js';
 import { PANE, glassOf, paneMaterials } from './panes.js';
+import { clearGlass } from './clear.js';
 import { dig } from './under.js';
 import { Hinges } from './hinges.js';
 import { Ways } from './ways.js';
@@ -48,19 +49,19 @@ export class Interiors {
       }
       return p.opaque;
     };
-    this.light = new Light(engine); this.close = new Close(this); this.mats = roomMaterials(engine, this.light); this.glass = paneMaterials(engine, this.light); const L = this.light, G = this.glass;
+    this.light = new Light(engine); this.close = new Close(this); this.glass = paneMaterials(engine, this.light); this.mats = [...roomMaterials(engine, this.light), clearGlass(engine, this.light, this.glass.out.shadow)]; const L = this.light, G = this.glass;
     // quiet: resolves when the page has finished its own shaders. Built at the same time, those of the rooms cost it a third of its pictures for 14 seconds, afterwards none. hurry(): somebody wants to go in now.
-    this.ready = Promise.race([quiet, new Promise(ok => { this.hurry = ok; })]).then(() => compiled(engine.r, ...this.mats.flatMap(m => [m.main, m.shadow]), G.out.main, G.within.main, L.pOut, L.pAir, L.pBack, L.pGets)).then(() => Promise.all([this.paged(G), programmes(engine.r)])).then(() => { this.open = true; this.fast ??= this.hire(); });
+    this.ready = Promise.race([quiet, new Promise(ok => { this.hurry = ok; })]).then(() => compiled(engine.r, ...this.mats.flatMap(m => m.through ? m.main : [m.main, m.shadow]), G.out.main, G.within.main, L.pOut, L.pAir, L.pBack, L.pGets)).then(() => Promise.all([this.paged(G), programmes(engine.r)])).then(() => { this.open = true; this.fast ??= this.hire(); });
     this.helpers = Array.from({ length: helpers }, () => this.hire()); this.slow = this.fast = null;
   }
   // The buffers. What goes into a page that was made just now appears at once instead of dissolving into view, so the first page of every kind is ready before the first room, and the next one before the last is full (spare).
   // And the driver translates a shader when something is drawn with it for the first time, which stops the picture: so each of them draws a triangle without any area now, dissolving in, standing and dissolving out, before anybody is inside.
   async paged(G) {
-    const E = this.engine, wait = (ms = 30) => new Promise(ok => setTimeout(ok, ms)), page = (m, layout, opt) => new Pages(E, m, layout, opt); this.pages = [this.mats.map((m, s) => page(m, LAYOUT, { verts: 1 << (s ? 17 : 18), slots: 512, name: 'rooms' })), this.mats.map((m, s) => page({ main: m.main, shadow: G.out.shadow }, LAYOUT, { verts: 1 << (s ? 15 : 18), slots: 512, name: 'rooms far' }))]; this.sheets = [G.out, G.within].map(m => page(m, PANE, { verts: 1 << 13, slots: 1024, name: m.main.name, blend: false }));
-    for (const t of this.pages.flat()) { t.page(); await wait(); } while (!turns(E).wait && !this.pages.flat().every(t => t.list[0].tiles.soft.ready)) await wait();
+    const E = this.engine, wait = (ms = 30) => new Promise(ok => setTimeout(ok, ms)), page = (m, layout, opt) => new Pages(E, m, layout, opt), glass = { verts: 1 << 13, indices: 1 << 15, slots: 512, name: 'rooms clear', blend: false }; this.pages = [this.mats.map((m, s) => page(m, LAYOUT, m.through ? glass : { verts: 1 << (s ? 17 : 18), slots: 512, name: 'rooms' })), this.mats.map((m, s) => page({ ...m, shadow: G.out.shadow }, LAYOUT, m.through ? glass : { verts: 1 << (s ? 15 : 18), slots: 512, name: 'rooms far' }))]; this.sheets = [G.out, G.within].map(m => page(m, PANE, { verts: 1 << 13, slots: 1024, name: m.main.name, blend: false }));
+    for (const t of this.pages.flat()) { t.page(); await wait(); } while (!turns(E).wait && !this.pages.flat().every(t => !t.blend || t.list[0].tiles.soft.ready)) await wait();
     const { x, y, z } = E.camera.position, done = []; for (const t of [...this.pages.flat(), ...this.sheets]) { const h = t.put({ ...Object.fromEntries(Object.entries(t.layout).map(([k, [T, n]]) => [k, new T(n * 3)])), index: new Uint32Array([0, 1, 2]) }, 3, [x, y, z, 1e6]); done.push(wait(700).then(() => t.drop(h))); await wait(160); } await Promise.all(done);
   }
-  spare() { for (const t of this.pages.flat()) { if (t.list.some(p => !p.tiles.soft.ready || p.spare.length > 24 && p.v.free.some(f => f[1] > t.verts * 0.35))) continue; t.page(); return; } }
+  spare() { for (const t of this.pages.flat()) { if (t.list.some(p => t.blend && !p.tiles.soft.ready || p.spare.length > 24 && p.v.free.some(f => f[1] > t.verts * 0.35))) continue; t.page(); return; } }
   hire() {
     const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
     w.jobs = 0; w.line = [];
@@ -188,7 +189,7 @@ export class Interiors {
     const way = this.path = points?.length ? new Way(points, this.stock) : null, t0 = performance.now(), eye = this.engine.camera.position; this.lack = 0; for (const h of this.houses.values()) for (const r of h.rooms?.values() ?? []) { r.film = false; r.due = 0; } if (!way) return true;
     this.hurry?.(); await this.ready; for (;;) {
       if (this.path !== way) return false; if (this.there()) return true; if (performance.now() - t0 > most) return false;
-      this.time += 0.1; this.plan(eye); this.take(eye, 2e5); for (const t of this.pages.flat()) for (const p of t.list) p.tiles.soft.advance(1e9); this.ripen(); this.light.peek(); this.guest(eye); this.light.update(null, 0.1); await new Promise(ok => setTimeout(ok, 4));
+      this.time += 0.1; this.plan(eye); this.take(eye, 2e5); for (const t of this.pages.flat()) for (const p of t.list) p.tiles.soft?.advance(1e9); this.ripen(); this.light.peek(); this.guest(eye); this.light.update(null, 0.1); await new Promise(ok => setTimeout(ok, 4));
     }
   }
   // Does everything the lens sees along that way stand, or will it not get any further? True as well while there is none. now: milliseconds, for tests
