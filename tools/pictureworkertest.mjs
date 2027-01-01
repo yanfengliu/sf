@@ -120,7 +120,7 @@ async function openingSheet(kind, compressed) {
     createTexture() { return {}; }, texStorage3D() {}, texParameteri() {}, pixelStorei() {},
     compressedTexSubImage3D: write, texSubImage3D: write
   };
-  const pic = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } } });
+  const pic = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {}, pixelStorei() {} } } });
   const array = pic.array(16, 3, kind, 4);
   assert.deepEqual(writes.map(a => a[0]), compressed ? [1, 0] : [4, 3, 2, 1, 0]);
   writes.length = 0;
@@ -143,7 +143,7 @@ async function detailGroups(compressed) {
     texStorage3D(target, levels, format, w, h, n) { created.push([w, n]); },
     compressedTexSubImage3D(t, l) { touched.push(l); }, texSubImage3D(t, l) { touched.push(l); }
   };
-  const pic = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } } });
+  const pic = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {}, pixelStorei() {} } } });
   const small = { C: pic.array(512, 3, 'rgba'), N: pic.array(512, 4, 'xy') };
   const { groups, H } = details(pic, small);
   assert.equal(H.info.layers, 14);
@@ -190,7 +190,7 @@ async function bands(stop) {
       rows[l] += h;
     }
   };
-  const pic = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } } });
+  const pic = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {}, pixelStorei() {} } } });
   const small = { sourceTexture: {} }, a = pic.array(2048, 4, 'rgb', 0, small);
   pic.opening = [a];
   const levels = Array.from(rows, (_, l) => new Uint8Array(Math.max(4, 2048 >> l) ** 2).fill(l + 1));
@@ -210,7 +210,7 @@ async function bands(stop) {
 async function pending(mode) {
   failure = 'hold';
   const out = [], detail = [], gl = { getExtension() {}, pixelStorei() {}, compressedTexSubImage3D(...a) { out.push(a[4]); if (a[4] === 9) detail.push([a[3], a[6]]); } };
-  const p = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } } });
+  const p = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {}, pixelStorei() {} } } });
   p.rush = true;
   const start = (id, size) => p.put({ info: { size, kind: 'rgb', block: true } }, id, Uint8Array.of(id), id === 9);
   const batch = Array.from({ length: 9 }, (_, i) => start(i, 512));
@@ -257,7 +257,7 @@ async function overlap(count) {
   failure = 'hold';
   const make = size => ({ info: { size, block: true, kind: 'rgb' } });
   const gl = { getExtension() {}, compressedTexSubImage3D() {}, pixelStorei() {} };
-  const pic = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } } });
+  const pic = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {}, pixelStorei() {} } } });
   const group = { first: 0, end: count, C: make(2048), N: make(2048), started: true };
   const L = { pic, big: { groups: [group], H: make(1024) }, rush: true, slots: Array.from({ length: count }, () => ({ k: -1 })), items: Array.from({ length: count }, (_, id) => ({ id })) };
   pic.rush = true;
@@ -288,7 +288,7 @@ async function overlap(count) {
 
 async function frame(populated) {
   const calls = [], gl = { getExtension() {}, pixelStorei() {}, compressedTexSubImage3D() { calls.push('upload'); } };
-  const pic = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } } });
+  const pic = new Pictures({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {}, pixelStorei() {} } } });
   const done = pic.hand({ info: { size: 4, block: true } }, 0, 1, job => pic.got({ job, size: 4, levels: [new Uint8Array(16)] }));
   const draw = { L: { pic }, engine: {}, list: populated ? [{}] : [], deform() { calls.push('draw'); } };
   FolkDraw.prototype.flush.call(draw);
@@ -310,7 +310,7 @@ async function maps(mode) {
     },
     deleteTexture(t) { assert.ok(!released.has(t)); released.add(t); }
   };
-  const photos = new Photos({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {} } } }, b => {
+  const photos = new Photos({ r: { getContext: () => gl, state: { activeTexture() {}, bindTexture() {}, unbindTexture() {}, pixelStorei() {} } } }, b => {
     if (!b.preview) { assert.equal(b.width, 256); plain++; }
     return { preview: b.preview, dispose() { disposed++; } };
   });
