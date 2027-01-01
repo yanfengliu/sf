@@ -75,8 +75,8 @@ function skull(egg, rod, two, jowl, group) {
   e(8, [0, -31, 0], [13.5, 8, 18], { hair: 7, comb: [0, -0.4, -1] }); // lower jaw
   group(1.6); e(0, [0, -30.6, 17], [8.2, 6.4, 7.6], { bone: 'jaw', hair: 5, comb: [0, -0.7, -0.6], low: 1 }); two(m => d(3, [m * 3, -29.6, 18], [m * 13.5, -27, 4], 5.6, 6, { bone: 'jaw', hair: 5, comb: [m * 0.3, -0.6, -0.8], low: 1 })); // chin and lower lip: a clear line where they meet the upper lip
   group(2.2); two(m => { e(0.6, [m * 6.5, -19.6, 22.6], [7.5, 7.7, 9], { hair: 4, comb: [m * 0.9, -0.35, -0.7], upper: m }); e(4, [m * 11, -20.2, 14.5], [7.2, 7.8, 10.5], { hair: 4.5, comb: [m * 0.9, -0.3, -0.8], upper: m }); }); // cushions the whiskers stand in, over the lips
-  group(1.1); e(0, [0, -11.4, 29.6], [5.9, 4, 4.9], { hair: 0, nose: 1, q: ax(1, 0, 0, 0.35) }); two(m => e(2, [m * 4.4, -12.8, 28.6], [2.9, 2.9, 4], { hair: 0, nose: 1 })); e(2, [0, -15.6, 29.4], [2.7, 3.4, 3.6], { hair: 0, nose: 1 }); // leather of the nose with its two wings
-  two(m => { e(0.7, [m * 3.5, -13.6, 33.4], [1.45, 1.55, 3], { cut: 1 }); d(0.5, [m * 4, -13.2, 32.8], [m * 7.6, -11.4, 28.6], 0.75, 0.5, { cut: 1 }); }); d(0.6, [0, -14.6, 34.4], [0, -19, 32.6], 0.45, 0.5, { cut: 1 }); // nostrils with their slits, the groove between them
+  group(1.1); e(0, [0, -11.4, 29.5], [5.2, 3.7, 4.8], { hair: 0, nose: 1, q: ax(1, 0, 0, 0.35) }); two(m => e(1.7, [m * 4, -13, 28.6], [2.7, 2.7, 4], { hair: 0, nose: 1 })); e(1.8, [0, -15.8, 29.3], [2.2, 3.3, 3.6], { hair: 0, nose: 1 }); // leather of the nose with its two wings
+  two(m => { e(0.5, [m * 3.2, -13.9, 33.3], [1.35, 1.7, 3], { cut: 1 }); d(0.4, [m * 3.9, -13.4, 32.7], [m * 7, -11.6, 28.4], 0.85, 0.55, { cut: 1 }); }); d(0.6, [0, -14.6, 34.4], [0, -19, 32.6], 0.45, 0.5, { cut: 1 }); // nostrils with their slits, the groove between them
 }
 const EYE_X = 21.3, NOSE = ofHead(0, -15.5, 29); // the hair of a cat's face runs away from the nose on all sides
 
