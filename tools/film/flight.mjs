@@ -70,8 +70,8 @@ const from = (a, b, step, on, f) => { for (let i = 0; a + i * step < b - 1e-6; i
 const INTO = { car }, LEGS = [[0, null], [CAR, 'car'], [OUT, null], [END]], EDGE = [.002, .004, .007, .012, .02, .03, .045, .065, .09, .12, .16];
 for (let i = 0; i + 1 < LEGS.length; i++) { const [a, on] = LEGS[i], b = LEGS[i + 1][0], f = INTO[on]; if (i) for (const e of [0, ...EDGE]) point(a + e, on, f); from(i ? a + .2 : a, b < END ? b - .2 : b, .1, on, f); if (b < END) for (const e of [...EDGE, .2].reverse()) point(b - e, on, f); } point(END);
 Object.assign(P[0], { lens: LENS, speed: 1, f: 0, shutter: 180 });
-dial('hold', [[0, .45], [KITCHEN - 1, .5], [KITCHEN, .4], [KITCHEN + 1.2, .12], [CROSS - 2.2, .1], [CROSS - .3, .3], [CROSS + .2, .3], [CROSS + 1.6, .1], [CAR - .2, .1], [CAR + 1.2, .45], [OUT - .8, .45], [OUT + .8, .1]]);
-dial('lift', [[0, .2], [2.6, .25], [6.6, .3], [KITCHEN - 1, .25], [KITCHEN, .15], [KITCHEN + 1.2, .08], [CROSS - 2.2, .08], [CROSS - .3, .24], [CROSS + .2, .24], [CROSS + 1.6, .08], [CAR - .2, .08], [CAR + 1.2, .28], [OUT - .8, .28], [OUT + .8, .08]]);
+dial('hold', [[0, .6], [1.3, .6], [2.4, .5], [KITCHEN - 1, .5], [KITCHEN, .4], [KITCHEN + 1.2, .12], [CROSS - 2.2, .1], [CROSS - .3, .3], [CROSS + .2, .3], [CROSS + 1.6, .1], [CAR - .2, .1], [CAR + 1.2, .45], [OUT - .8, .45], [OUT + .8, .1]]);
+dial('lift', [[0, .5], [1.2, .5], [2.2, .28], [2.6, .25], [6.6, .3], [KITCHEN - 1, .25], [KITCHEN, .15], [KITCHEN + 1.2, .08], [CROSS - 2.2, .08], [CROSS - .3, .24], [CROSS + .2, .24], [CROSS + 1.6, .08], [CAR - .2, .08], [CAR + 1.2, .28], [OUT - .8, .28], [OUT + .8, .08]]);
 dial('ev', [[0, 0], [5.6, .1], [8.6, .2], [KITCHEN - .6, .1], [KITCHEN + .4, -.2], [KITCHEN + 1.9, -.35], [CROSS - 2.2, -.25], [CROSS - .2, -.05], [CROSS + .2, -.05], [CROSS + 1.8, -.25], [CAR, -.2], [CAR + 1.3, 0], [OUT - .8, 0], [OUT + 1, -.25], [END, -.3]]);
 dial('crisp', [[0, 1], [KITCHEN + .6, 1], [KITCHEN + .9, 0], [CAR + .6, 0], [CAR + .9, 1], [OUT - .2, 1], [OUT + .1, 0]]);
 P.sort((a, b) => a.t - b.t);
@@ -93,6 +93,6 @@ const shots = [{ name: 'From one window', length: END, day: DAY, hour: HOUR, thr
 // Where those stand who carry the lens, at second w of the city since the film began: good enough to judge the way without the city (look.mjs)
 export const stands = { car, cab };
 export const track = { legs, at, gaze, points: P, car, cab, inside, stops: TOUR.stops };
-export const film = { name: 'From one window', size: [1920, 1080], fps: 60, samples: 32, shutter: 180, camera: P, cast, shots };
+export const film = { name: 'From one window', size: [1920, 1080], fps: 60, samples: 32, shutter: 180, grade: { ev: -.12, colour: 1.05, cool: .6, steady: .55 }, camera: P, cast, shots };
 const text = '{\n' + Object.entries(film).map(([k, v]) => '  ' + JSON.stringify(k) + ': ' + (k === 'camera' || k === 'shots' ? '[\n' + v.map(p => '    ' + JSON.stringify(p)).join(',\n') + '\n  ]' : k === 'cast' ? '{\n' + Object.entries(v).map(([n, o]) => '    ' + JSON.stringify(n) + ': ' + JSON.stringify(o)).join(',\n') + '\n  }' : JSON.stringify(v))).join(',\n') + '\n}\n', me = fileURLToPath(import.meta.url);
 if (process.argv[1] && path.resolve(process.argv[1]) === me) { fs.writeFileSync(process.argv[2] ?? path.resolve(me, '../../../films/showcase-flight.json'), text); console.log(P.length, 'points,', END, 's', JSON.stringify(legs)); }
