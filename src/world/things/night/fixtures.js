@@ -1,4 +1,4 @@
-// The lamps at doors and garages as things and not only as light: an opal globe under a cap of metal, on an arm at the wall, or under a round base at the ceiling of a porch. Only around the camera and only after dark; from farther off a point of light says the same (engine/lamps.small.js).
+// The lamps beside garages and at back doors as things and not only as light: an opal globe under a cap of metal, on an arm at the wall. Only around the camera and only after dark; from farther off a point of light says the same (engine/lamps.small.js). The lamp under the ceiling of a porch belongs to the house, which draws it itself (entry() in ../../buildings/parts.js).
 import * as THREE from 'three';
 import { compiled } from '../../../engine/common.js';
 import { SOURCE } from '../../../engine/lamps.small.js';
@@ -6,9 +6,9 @@ import { UP, SPAN, WALL } from '../../../engine/lamps.small.table.js';
 import { GRID } from '../../../engine/lamps.table.js';
 import { gMaterial } from '../../../engine/materials.js';
 
-const MOST = 128, FAR = 30, NEAR = 26, R = 0.098, GLASS = 0, ARM = 1, BASE = 2; // so many of them at once, as far as they are drawn, from where on the point of light takes over, the globe
+const MOST = 128, FAR = 30, NEAR = 26, R = 0.098, GLASS = 0, ARM = 1; // so many of them at once, as far as they are drawn, from where on the point of light takes over, the globe
 
-// One model for both: the globe, the metal of a lamp at a wall, the metal of one under a ceiling. x along the wall, y up, z away from the wall; the middle of the globe is 12 cm before the wall or 10 cm below the ceiling.
+// The globe and the metal that holds it. x along the wall, y up, z away from the wall; the middle of the globe is 12 cm before the wall.
 export function model() {
   const P = [], N = [], part = [], I = [], put = (p, n, k) => (P.push(...p), N.push(...n), part.push(k), part.length - 1);
   // A turned shape. line: radius and height from the middle of its underside outwards, up and back to the middle. round: a ball, smooth all over.
@@ -17,13 +17,12 @@ export function model() {
   turned(Array.from({ length: 11 }, (_, i) => { const a = (i / 10 - 0.5) * Math.PI; return [R * Math.cos(a), R * Math.sin(a)]; }), GLASS, 20, true);
   turned([[0, 0.045], [0.118, 0.045], [0.118, 0.056], [0.075, 0.108], [0.028, 0.128], [0.02, 0.15], [0, 0.15]], ARM, 20); turned([[0, -0.114], [0.013, -0.114], [0.016, -0.094], [0, -0.094]], ARM, 8);
   box([-0.011, 0.137, -0.10], [0.011, 0.157, 0.01], ARM); box([-0.055, 0.005, -0.145], [0.055, 0.185, -0.097], ARM);
-  turned([[0, 0.05], [0.11, 0.05], [0.126, 0.063], [0.126, 0.112], [0, 0.112]], BASE, 20);
   return { P: new Float32Array(P), N: new Float32Array(N), part: new Float32Array(part), I: new Uint16Array(I) };
 }
 
 const VERT = /* glsl */`${SOURCE} uniform float uFix; in vec3 position, normal; in float aPart, iId; flat out vec4 vGlow; flat out float vPart;
-void main() { // everything about the lamp stands in the table of the small lights; aPart: glass, metal of a lamp at a wall, metal of one at a ceiling
-  uvec4 K = sourceOf(int(iId)); vPart = aPart; vGlow = vec4(0.0); if (aPart > 0.5 && (aPart < 1.5) != (int(K.z >> 29) == ${WALL})) { gl_Position = vec4(2, 2, 2, 1); return; }
+void main() { // everything about the lamp stands in the table of the small lights; aPart: glass or metal
+  uvec4 K = sourceOf(int(iId)); vPart = aPart;
   vec3 at = placeOf(K); vec2 f = facing(K); vec3 t = vec3(f.y, 0.0, -f.x), z = vec3(f.x, 0.0, f.y), p = at + t * position.x + z * position.z; p.y += position.y;
   vGlow = vec4(candelas(K) * (burns(K.w) * 0.9 / ${(Math.PI * R * R).toFixed(6)}) * (1.0 - smoothstep(uFix - 5.0, uFix, distance(at, uCam))), float((K.w >> 7) & 255u)); emit(p, p, vec3(t * normal.x + z * normal.z + vec3(0.0, normal.y, 0.0)));
 }`;
@@ -40,15 +39,15 @@ export class Fixtures {
     Object.assign(this, { engine, small, n: 0, at: new THREE.Vector3(1e9, 0, 0), material: gMaterial({ name: 'door-lamps', vert: VERT, frag: FRAG, uniforms: small.u }).main }); const o = this.mesh = new THREE.Mesh(g, this.material); Object.assign(o, { name: 'door lamps', frustumCulled: false, matrixAutoUpdate: false, visible: false }); engine.opaque.add(o);
   }
   async build() { await compiled(this.engine.r, this.material); this.ready = true; return this; }
-  // The numbers of the bare lamps around a place, nearest first.
+  // The numbers of the bare lamps at walls around a place, nearest first.
   around({ x, y, z }) {
     const { spot: S, cell, list, bulbs } = this.small, k = SPAN / 2 ** 20, G = GRID, q = v => Math.max(0, Math.min(G.n - 1, v)), a0 = q(Math.floor((x - FAR - G.x0) / G.cell)), a1 = q(Math.floor((x + FAR - G.x0) / G.cell)), b0 = q(Math.floor((z - FAR - G.z0) / G.cell)), b1 = q(Math.floor((z + FAR - G.z0) / G.cell)), got = new Map();
-    for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) { const e = cell[b * G.n + a], n = e & 127, first = e >>> 7; for (let j = 0; j < n; j++) { const i = list[first + j] & 262143; if (i >= bulbs || got.has(i)) continue; const A = S[i * 4], B = S[i * 4 + 1]; if (!(S[i * 4 + 3] >>> 18 & 15)) continue; /* the small bulbs on roofs */ const dx = (A >>> 12) * k + G.x0 - x, dz = ((A & 4095) << 8 | B >>> 24) * k + G.z0 - z, dy = (B >>> 8 & 65535) / 100 + UP - y, d = dx * dx + dy * dy + dz * dz; if (d < FAR * FAR) got.set(i, d); } }
+    for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) { const e = cell[b * G.n + a], n = e & 127, first = e >>> 7; for (let j = 0; j < n; j++) { const i = list[first + j] & 262143; if (i >= bulbs || got.has(i)) continue; const A = S[i * 4], B = S[i * 4 + 1]; if (S[i * 4 + 2] >>> 29 !== WALL || !(S[i * 4 + 3] >>> 18 & 15)) continue; /* under a porch; the small bulbs on roofs */ const dx = (A >>> 12) * k + G.x0 - x, dz = ((A & 4095) << 8 | B >>> 24) * k + G.z0 - z, dy = (B >>> 8 & 65535) / 100 + UP - y, d = dx * dx + dy * dy + dz * dz; if (d < FAR * FAR) got.set(i, d); } }
     return [...got].sort((p, q) => p[1] - q[1] || p[0] - q[0]);
   }
   // Before the picture is drawn: they are chosen again as soon as the camera has moved by a step.
   prepare() {
     const eye = this.engine.camera.position, on = this.ready && this.small.on; if (on && this.at.distanceToSquared(eye) > 1.5) { this.at.copy(eye); const L = this.around(eye), n = this.n = Math.min(MOST, L.length); for (let i = 0; i < n; i++) this.ids.array[i] = L[i][0]; this.ids.needsUpdate = true; this.mesh.geometry.instanceCount = n; this.fix = L.length > MOST ? Math.min(NEAR, Math.sqrt(L[MOST][1])) : NEAR; }
-    this.mesh.visible = on && this.n > 0; this.small.u.uFix.value = this.mesh.visible ? this.fix : 0;
+    this.mesh.visible = on && this.n > 0; this.small.u.uFix.value = on ? this.fix : 0;
   }
 }
