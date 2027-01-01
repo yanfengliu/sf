@@ -165,7 +165,7 @@ Two reviewers who built none of it read the code part by part; what they found a
 
 ## What one will hear
 
-Begun, `tools/film/sound.mjs`. It can only be measured here, nobody who builds it can hear it, so the last word is the owner's. No music unless the owner chooses some. Every sound is worked out by ourselves, comes from the place where its thing stands, and gets louder, duller and lower with distance and speed like the thing itself. Slow motion pulls the sounds down with it, as a slowed tape does: a wing beat becomes a gust, the hum of the bee a purr. One thing always leads; the rest makes room for it.
+Made by `tools/film/sound.mjs`, for both films; [sound.md](sound.md) tells how. It can only be measured here, nobody who builds it can hear it, so the last word is the owner's. No music unless the owner chooses some. Every sound is worked out by ourselves, comes from the place where its thing stands, and gets louder, duller and lower with distance and speed like the thing itself. Slow motion pulls the sounds down with it, as a slowed tape does: a wing beat becomes a gust, the hum of the bee a purr. One thing always leads; the rest makes room for it.
 
 | Seconds | What leads | Behind it |
 | --- | --- | --- |
