@@ -6,6 +6,7 @@ import { FIGURES } from './hutch.js';
 import { M, byte } from './looks.js';
 import { PARLOUR } from './parlour.js';
 import { INK, Sheet } from './pictures.js';
+import { feast } from './lombard/feast.js';
 
 const { PI, sin, cos, min, max } = Math;
 const shine = (b, col, s = 30) => b.pen.mat(M.CHINA, col, byte(b.R()), s), round_ = (pen, x, z, prof, n, bend = 3, dim = null) => pen.lathe(x, z, pen.lod ? prof : through(prof, bend), { n, dim });
@@ -55,6 +56,8 @@ export const LAID = {
   school(b) { const { h, w } = b, y = h; void w; lay.exercise(b, 0.10, y, 0.02, -PI / 2 + 0.12); lay.exercise(b, -0.16, y, -0.13, -PI / 2 - 0.5, -1); /* to be read from the left end of the table */ lay.pencil(b, 0.19, y, 0.2, 1.1); lay.pencil(b, -0.05, y, 0.16, 0.3, '#3f7f5a'); lay.pencil(b, -0.09, y, 0.19, 0.6, '#b8402f'); lay.cup(b, 0.28, y, -0.17, 0.8, { kind: 'mug', what: 'milk', fill: 0.6, col: '#c9d6d8' }); lay.plate(b, -0.33, y, 0.14, 0.09); lay.apple(b, -0.33, y + 0.006, 0.14); },
   // Breakfast in house 77: the bread and what is plugged in along the wall behind it, what has been eaten at the front. Whoever sits at the wall has the place from x -0.02 to 0.55 for their own plate.
   parlour(b) { PARLOUR.table(b); },
+  // The afternoon of the Mid-Autumn Festival in the same house (lombard/feast.js)
+  feast(b, q) { feast(b, q); },
   breakfast(b, { cover, cloth }) { const { h, w, d, pen } = b, y = h + 0.0098; cloth(b, '#ece7da', 2, '#496daa'); cover(b, -w / 2 - 0.006, w / 2 + 0.006, -d / 2 - 0.006, d / 2 + 0.006, h + 0.008, h - 0.2, 0.001, '', 0.004);
     toaster(b, -0.440, y, -0.170, 0.22, { cable: [[-0.505, y + 0.004, -0.300], [-0.520, y + 0.0035, -0.345], [-0.530, h + 0.004, -0.392], [-0.545, h - 0.06, -0.440], [-0.575, h - 0.10, -0.560], [-0.598, h + 0.02, -0.690], [-0.602, h + 0.22, -0.728], [-0.600, h + 0.332, -0.734]] });
     const t = food.board(b, -0.165, y, -0.205, 0.10, 0.30, 0.18); food.loaf(b, -0.215, y + t, -0.225, -0.35); food.slice(b, -0.085, y + t, -0.185, 0.5); food.slice(b, -0.092, y + t + 0.0118, -0.194, 0.9, { seed: 5, tilt: -0.05 }); food.knife(b, -0.170, y + t, -0.132, 0.12); food.crumbs(b, -0.10, y + t, -0.160, 0.07, 70); food.crumbs(b, -0.05, y, -0.09, 0.10, 40);

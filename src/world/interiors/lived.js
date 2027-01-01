@@ -8,6 +8,7 @@ import { apron, hung as towel } from './cloth.js';
 import { M, byte } from './looks.js';
 import { blend, tone } from './pen.js';
 import { ARTS, INK, KIDS, PAINT, PHOTOS, Sheet } from './pictures.js';
+import { PANTRY } from './lombard/pantry.js';
 
 const { PI, sin, cos, min, max, hypot, abs, atan2, sqrt, floor } = Math, TAU = 2 * PI, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), step = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
 const china = (b, c, s = 34) => b.pen.mat(M.CHINA, c, byte(b.R()), s), iron = (b, c = '#2e2d2c', r = 120) => b.pen.mat(M.METAL, c, byte(b.R()), r), board = (b, c, gloss = 70) => b.pen.mat(M.WOOD, c, byte(b.R()), gloss), stuff = (b, c, gloss = 60) => b.pen.mat(M.PLASTIC, c, byte(b.R()), gloss), linen = (b, c, kind = 0, two = 0) => b.pen.mat(M.CLOTH, c, byte(b.R()), kind, two);
@@ -147,6 +148,8 @@ export const LIVED = {
     // and whatever else a cook wants at hand (cooking.js)
     hang.forEach((q, i) => { if (HANGING[q] && q !== 'copper') HANGING[q](b, tip(i), z); });
   },
+  // What the kitchen of the flat in the film has (lombard/pantry.js)
+  get pantry() { return PANTRY.pantry; }, get hood() { return PANTRY.hood; },
 };
 // A day by the sea: water, sand, and a family from behind
 function beach(s, w, h) {
