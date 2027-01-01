@@ -1,6 +1,7 @@
 // Puts the skeleton of a cat (bones.js) into a pose. A pose is said the way one would tell a cat's keeper: where the hips are and how they are turned, how the chest is turned, where the head lies and looks, where the paws are, how the tail runs. The spine, the neck and the joints between follow. No three.js.
 // Millimetres in the frame of the cat: x to its left, y up, z ahead, y = 0 is what it lies or stands on.
 import { B, REST, Stand, about, blend, frame, inv, mul, turn, unit, ypr } from './bones.js';
+import { nest } from './nest.js';
 
 const { min, max, hypot, abs } = Math, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], jt = n => [REST[B[n] * 3], REST[B[n] * 3 + 1], REST[B[n] * 3 + 2]], NECK = ['neck1', 'neck2', 'neck3', 'head'], TAIL = Array.from({ length: 10 }, (_, i) => 'tail' + i);
 // A row of joints with fixed distances between them is laid from `a` to `z`; `lean` pulls its middle that way.
@@ -93,4 +94,14 @@ export const curl = {
   hindR: { paw: [46, 14, -92], way: [1, 0, 0.5], up: [0, 1, 0.2], bend: [0.2, 0.1, 1], toes: 8 },
   hindL: { paw: [60, 24, -106], way: [1, -0.1, 0.4], up: [0, 1, 0.2], bend: [0.4, 0.4, 1], toes: 8 },
   tail: [[24, 26, -146], [72, 12, -152], [120, 10, -124], [146, 10, -70], [150, 10, -8], [132, 10, 46]] };
-export const POSES = { stand, drape, drapeR, loaf, sit, wash, side, curl };
+// Asleep in a ring on a blanket that gives way (nest.js): on its right side, the back a round arc away from whoever looks from its left, the head on the blanket between the fore paws with the face outwards, the hind feet before the belly, the tail round them with its tip on a foot. y = 0 is the blanket where nobody lies
+export const ring = {
+  bed: { at: (x, y, z) => y + nest(x, z), gap: 2, sag: 7, apart: true },
+  hips: { at: [-20, 38, -66], turn: [-74, 0, 60] }, chest: { turn: [40, 4, 46] }, arch: [10, 0],
+  head: { at: [116, 38, 78], turn: [102, 15, 15] }, neck: [0.4, 0.15, 0.6],
+  foreR: { paw: [104, 11, 124], way: [1, -0.1, 0.25], up: [0, 1, 0], bend: [-0.5, 0.1, -0.8], toes: 12 },
+  foreL: { paw: [108, 15, 28], way: [1, -0.22, -0.1], up: [0, 1, 0.12], bend: [-1, 0.05, 0.1], toes: 20, slide: [-4, -8, 0] },
+  hindR: { paw: [100, 9, -66], way: [0.3, -0.03, 0.95], up: [0, 1, 0.1], bend: [0.5, -0.2, 1], toes: 8 },
+  hindL: { paw: [78, 26, -88], way: [0.3, -0.12, 0.93], up: [0.1, 1, 0.1], bend: [0.4, -0.1, 1], toes: 10 },
+  tail: [[44, 24, -112], [78, 12, -130], [114, 10, -114], [138, 10, -76], [142, 10, -36], [134, 16, -8], [118, 28, 4]] };
+export const POSES = { stand, drape, drapeR, loaf, sit, wash, side, curl, ring };
