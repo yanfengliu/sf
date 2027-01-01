@@ -1,7 +1,7 @@
 // Street lamps: every one of them lights what stands around it, however many there are.
 // The city is divided into squares of 16 m, each with a list of the lamps that reach it, so a pixel only looks at the handful near its own spot. Light is stopped by houses: each lamp knows how far away the first wall is in 64 directions.
 // One more pass over the finished surfaces adds this light at night; by day nothing of it runs. From afar a lamp is a point that keeps its candelas however few pixels it covers.
-// The lists are made by ../world/things/lamps.job.js. small: shop windows, signs and lamps at doors, once they are there (lamps.small.js).
+// The lists are made by ../world/things/lamps.job.js. small: shop windows, signs and lamps at doors, once they are there (lamps.small.js). halos: the glow round each of them in the fog (lamps.halo.js).
 import * as THREE from 'three';
 import { COMMON, GAIN, Pass, compiled } from './common.js';
 import { AO_AT, GBUF, VIEW } from './renderer.js';
@@ -59,7 +59,7 @@ export class Lamps {
   async build() { await compiled(this.engine.r, this.pass, this.points.material); this.ready = true; return this; }
   get on() { return this.ready && frame.uDusk.value < -2.2; }
   // Before the picture is drawn. The shadows are ready a little before the first lamp goes on.
-  prepare(dt, all) { if (this.ready && frame.uDusk.value < -1.2) this.shade.update(dt, all); this.small?.prepare(); }
+  prepare(dt, all) { if (this.ready && frame.uDusk.value < -1.2) this.shade.update(dt, all); this.small?.prepare(); this.halos?.prepare(); }
   // After the light of sky and sun, before everything see-through.
   render(r, to) { this.small?.render(r, to); const e = this.engine, on = this.points.visible = this.on; if (!on) return; this.uPxW.value = 2 / (e.camera.projectionMatrix.elements[5] * e.h); this.pass.uniforms.tAO.value = e.aoB.texture; this.pass.render(r, to); }
 }
