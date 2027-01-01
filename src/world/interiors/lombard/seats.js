@@ -1,9 +1,10 @@
-// The armchair of the cat, the lamp beside the sofa, the rug the boy plays on, and the scroll beside the chimney.
+// The armchair of the cat, the lamp beside the sofa, the rugs, and the scroll beside the chimney.
 import { blanket } from '../../assets/cats/blanket.js';
 import { Draped } from '../draped.js';
 import { through, tube } from '../forms.js';
 import { M, byte, pack } from '../looks.js';
 import { PIECES, cloth } from '../pieces.js';
+import { walked } from '../parlour.js';
 import { LIVING } from './plan.js';
 import { printed, sizeOf } from './prints.js';
 
@@ -19,6 +20,8 @@ export const SEATS = {
     for (const [t, k] of [[0.012, 0.0032], [0.988, 0.0026]]) { cloth(b, '#a58a5a', 0, '#a58a5a'); tube(pen, Array.from({ length: 73 }, (_, i) => f(i / 72 + 0.001, t, 0.0016)), k, 8); }
     pen.mat(M.GLOW, '#fff2d8', 1, L, 255); pen.ball(0, H + 0.045, 0, 0.030, { n: lo ? 8 : 20, ry: 0.042 }); if (lo) return; metal(b, '#8f7440', 85); for (let i = 0; i < 3; i++) { const a = 0.4 + i * 2 * PI / 3; pen.rod([0, y1 - 0.010, 0], [cos(a) * (r(1) - 0.003), y1 - 0.006, sin(a) * (r(1) - 0.003)], 0.0016, { n: 6 }); } pen.ball(0, y1 + 0.004, 0, 0.008, { n: 14 }); tube(pen, through([[0.045, H - 0.03, 0.05], [0.046, H - 0.10, 0.051], [0.045, H - 0.19, 0.052]], 6), 0.0011, 6); pen.ball(0.045, H - 0.196, 0.052, 0.0056, { n: 12 });
   },
+  // The old carpet under the low table: indigo and cream once, faded by forty years of afternoon sun
+  flatcarpet(b) { const { pen, w, d, R } = b, W = w / 2, D = d / 2, c = '#36465c'; pen.mat(M.RUG, c, byte(R()), 5, pack('#dbdbaa'), pack('#b69255')); if (pen.fine) return void walked(b, w, d, c); pen.quad([-W, 0.011, -D], [W, 0.011, -D], [W, 0.011, D], [-W, 0.011, D], [0, 1, 0], [[-W, -D], [W, -D], [W, D], [-W, D]], W, D); },
   // A flat-woven rug, thin, with fringes at both ends: what the boy plays on
   flatkilim(b) {
     const { pen, w, d, R } = b, W = w / 2, D = d / 2, y = (x, z) => 0.0056 + 0.0011 * sin(x * 7.3 + z * 2.1) * sin(z * 5.1 - x), bow = (x, z) => 0.006 * sin(z * 3.7 + 0.4) * (x / W) + 0.004 * sin(x * 4.1); pen.mat(M.RUG, '#80604f', byte(R()), 2, pack('#b6b6aa'), pack('#494955')); if (pen.lod) return void pen.quad([-W, 0.006, -D], [W, 0.006, -D], [W, 0.006, D], [-W, 0.006, D], [0, 1, 0], [[-W, -D], [W, -D], [W, D], [-W, D]], W, D);
@@ -37,5 +40,5 @@ export function furnish({ add, in_, near, seat }) {
   // It stands aslant beside the chimney, where the low sun of the afternoon comes in, and nobody else sits there
   Object.assign(seat(near(in_(LIVING), 'armchair', 2327, 2493), [1796, 2711], [-0.3518, -0.9361]), { kind: 'catchair', w: 780, d: 800, h: 720, cat: true, nest: true });
   Object.assign(near(in_(LIVING), 'floorlamp', 3193, 2384), { kind: 'flatlamp', at: [3500, 2430], lamp: true, tint: [1.44, 0.94, 0.50] }); near(in_(LIVING), 'lamp', 2524, 2990).off = true; // the lamp under the ceiling stays dark by day
-  add(LIVING, 'flatkilim', [3990, 4250], [0, 1], 1350, 1760, 8, { flat: true });
+  near(in_(LIVING), 'rug', 2293, 1349).kind = 'flatcarpet'; add(LIVING, 'flatkilim', [3990, 4250], [0, 1], 1350, 1760, 8, { flat: true });
 }
