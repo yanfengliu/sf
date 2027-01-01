@@ -17,8 +17,8 @@ const mooncake = {
     const face = () => mate ? plus(mate, [R(-.03, .03), R(-.03, .03), 0]) : [R(-.5, .5), me.lips + R(-.05, .1), 1.5];
     let t = R(.6, 1.4); for (let n = 0; n < 8; n++) { yield; if (n === 1) st.key = t;
       H[1].to(t - .75, .7, over); const press = R(1.5, 1.9); H[1].to(t, press, knife(1), { k: 1 }); st.lean.to(t - .1, press, [.55, .07]); H[1].to(t + press + .02, .34, knife(1, .012), { k: 1 }); if (R.chance(.6)) H[1].to(t + press + .40, .34, knife(1, 0), { k: 1 }); let q = t + press + .85; gz.to(t - .6, cake, .62, .9); st.lean.to(q, 1.0, [.2, .04]);
-      H[1].to(q, .62, knife(0, .010, .004), { k: 1 }); H[1].to(q + .62, .65, aside); q += .55; if (n % 3 !== 2) { gz.to(q, face(), .62, 1.6, .7); const e = q + R(1.5, 2.8); gz.to(e, cake, .62, .9, .6); } // a word, a look at each other
-      q += R(.5, 1.0); H[0].to(q, .55, rim(1.72), { lift: [.01, .02, 0] }); for (let j = 1; j <= 3; j++) { H[0].to(q + .72 + (j - 1) * .30, .32, rim(1.72 + STEP * j / 3), { k: 1 }); nudges.push(q + .72 + (j - 1) * .30); } H[0].to(q + 1.95, .6, hold, { lift: [.01, .015, 0] }); t = Math.max(q + 2.4, t + press + 4.2) + R(.9, 2.6); }
+      H[1].to(q, .62, knife(0, .010, .004), { k: 1 }); H[1].to(q + .62, .65, aside); q += .55; if (n % 3 !== 2) { st.lean.to(q - .1, 1.0, [-.05, -.02]); gz.to(q, face(), .46, 1.6, .8); q += n === 1 ? 3.4 : R(1.6, 3.2); gz.to(q, cake, .62, .9, .7); st.lean.to(q, .9, [.25, .04]); q -= .15; } /* a few words, a look at each other, the knife still in her hand */ else q += R(.4, .9);
+      H[0].to(q, .55, rim(1.72), { lift: [.01, .02, 0] }); for (let j = 1; j <= 3; j++) { H[0].to(q + .72 + (j - 1) * .30, .32, rim(1.72 + STEP * j / 3), { k: 1 }); nudges.push(q + .72 + (j - 1) * .30); } H[0].to(q + 1.95, .6, hold, { lift: [.01, .015, 0] }); t = Math.max(q + 2.4, t + press + 4.2) + R(.9, 2.6); }
     st.turned = u => { let a = WAY; for (const e of nudges) a += STEP / 3 * smooth((u - e) / .32); return a; }; return finish(st, t);
   },
   at(me, S, st, t, time) {
