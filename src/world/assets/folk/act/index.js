@@ -9,7 +9,7 @@ export class Acts {
   constructor(crowd, sizes = {}, all = false) { this.C = crowd; this.sizes = sizes; this.all = all; } // sizes: how thick everybody is (tools/bake/folk/moves.mjs, fits). all: also what is not marked as made (for the review stage)
   name(n) { return this.all && POSES[n] && (ACTS[n] || GAITS[n] || LOADS[n]) ? n : shown(n); }
   // Sizes of a body that a pose wants to know, in metres as big as this person is.
-  fits(p) { const f = this.sizes[p.v.it.id], k = p.b.k, by = x => typeof x === 'number' ? x * k : x.map(by), o = {}; for (const n in f) if (n !== 'O') o[n] = by(f[n]); o.belly = Math.max(...o.F.slice(1, 5)); return o; }
+  fits(p) { const f = this.sizes[p.v.it.id] ?? p.v.it.fits /* guests bring theirs */, k = p.b.k, by = x => typeof x === 'number' ? x * k : x.map(by), o = {}; for (const n in f) if (n !== 'O' && n !== 'points') o[n] = by(f[n]); o.belly = Math.max(...o.F.slice(1, 5)); return o; }
   outline(p) { return outline(p, this.sizes, this.C.A.by); }
   still(p, time, out, o) { const b = this.ready(p); if (!b) return false; const d = time - b.then; b.then = time; if (p.far > 50 || d > 1 && p.far > 20) b.cold = true; if (d > 0 && d < .2) b.ahead(time); b.pose(time, out, o); return true; }
   // The plan of somebody's act, made when it is first needed (some milliseconds; with `until`, a moment as performance.now() counts, only a part of it: undefined as long as it isn't done). null: the crowd shows them itself.
