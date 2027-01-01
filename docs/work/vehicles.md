@@ -159,12 +159,12 @@ A window that is down is down at every distance: `carParts(name, { lod, open: ['
 - One sideways step of the seat, or of a head, moves the gap a camera flies through. After any change of posture run the test before the next picture.
 - The two pictures of the street are taken from where the vehicle stands at that moment. For a way of some metres one place in its middle is enough.
 - A vertex shader leaves a triangle out with all its corners or not at all. Where varnish meets rubber a triangle has corners of both. With one of them thrown out of the picture it was a ramp from the skin of the car up to the lens, and where the ramp was just as far away as what stood before it, a white point of gloss lay on lining, head and head restraint: rows of points along every gap on the far side. What does not mirror is now left out point by point.
+- Of two levels that dissolve into each other the farther one wears -a and shows 1 - a of itself. Read the wrong way round, neither of them cast a shade or had panes for half of the way: a car floated without its shadow from 6.6 to 7 m and again at 40, 90 and 280 m, the cable car at 21 and 60 m. The test now asks for exactly one at every distance.
 
 ### Still open
 
 Looked at on the stage page on 31 December from the side the film had not shown: in at the passenger's window with the sun on that side, and through the cable car from the east with the lens looking ahead.
 
-- While two levels dissolve into each other a staged vehicle has neither shadow nor panes for half of the way: a car from 6.6 to 7, 37.6 to 40, 85 to 90 and 263 to 280 m, the cable car from 19.7 to 21 and 56 to 60 m (a lens of 50 degrees). `fade()` in `part.js` asks `a < -0.5` for the farther level; its share of the picture is 1 + a, so it has to be `a < 0 && a > -0.5`. Seen at 7.5 m in a picture of 31 December.
 - Light triangles in the cover above the open window and light wedges in the gap between the doors. In the body one corner of each of these faces has the normal of the next face round the fold, 42 to 57 degrees off; the fold needs corners of its own.
 - At the top of the windscreen pillar beside whoever drives, bare paint shows between cover and lining, near (-0.62, 1.47, -0.26).
 - The lap belt of whoever drives ends as if sawn off on the skirt after a hand's breadth.
