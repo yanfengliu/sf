@@ -11,7 +11,7 @@ node tools/film/sound.mjs films/showcase-flight.json .cache/film/sound/showcase-
 node tools/film/sound.mjs films/showcase-flight.json .cache/film/sound/showcase-flight.wav --into renders/showcase-flight.mp4 --out renders/showcase-flight-sound.mp4
 ```
 
-The first line makes the sound: 48 kHz, 24 bit, two sides, as long as the film, in about half a minute. The second puts it into a finished silent film and leaves every picture as it is. A WAV that exists already is used as it is, so after a change of the film or of a handle make it anew first.
+The first line makes the sound: 48 kHz, 24 bit, two sides, as long as the film, in about half a minute. The second puts it into a finished silent film and leaves every picture as it is. With the second line a WAV that exists already is used again only if it is newer than the film's plan and than every file of the sound; otherwise it is made anew by itself.
 
 `--begin 12.5` says that the film's file is only a part and begins at that second. `--only tea,pot` and `--mute church` choose layers, `--levels air=-3` changes one for this once, `--stems <folder>` writes each layer as a file of its own, `--picture <file.png> --from 12 --to 20` draws what one would hear, `--rows <file.png>` draws how loud each layer is, `--who 60-80` writes down who is heard how loudly.
 
