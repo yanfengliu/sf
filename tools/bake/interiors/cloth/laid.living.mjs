@@ -1,7 +1,10 @@
 // Cloths of the living and dining room in the flat over Lombard Street; drape.mjs says what the words mean.
+import { Box } from '../../../../src/world/assets/yards/weave.js';
+// Folded in n layers over its width and hung over the arm of a sofa like a towel: its inner end lies down on the seat, the other one hangs free. x, top, half: the middle of the arm, its height, half its width; seat: what the inner end lies on; inside: how much of the length lies on that side; at: the middle of the strip along the arm; turn: how far askew
+const overArm = ({ size: [w], n, x, top, half, seat, inside, at, turn, high = 0.012 }) => { const r = high / 2, bow = Math.PI * r, d = (w - (n - 1) * bow) / n; return (u, v) => { const k = Math.min(n - 1, Math.floor(u / (d + bow))), e = u - k * (d + bow), q = e > d ? (e - d) / r : 0, lay = k * high + r * (1 - Math.cos(q)), z = (k % 2 ? d - Math.min(e, d) : Math.min(e, d)) + (k % 2 ? -1 : 1) * r * Math.sin(q) - d / 2, s = inside - v, c = Math.abs(s), a = half + lay, side = Math.sign(s), down = top - seat; let p; if (c < half) p = [x + s, top + lay]; else if (side > 0 || c - half < down) p = [x + side * a, top + lay - (c - half)]; else p = [x - a - (c - half - down), seat + lay]; return [...p, at + z + turn * s + 0.008 * Math.sin(k * 2.1 + 0.6)]; }; };
 export const LAID = {
-  // A knitted throw over the back of the sofa, pulled a little askew. In the frame of the sofa
-  throw: { size: [1.05, 1.55], stuff: 'knit', on: h => [h.piece(9, 'sofa', [3193, 1049])], way: { drop: [-0.52, 0.06], turn: 0.14 }, cell: 0.0125, hem: 0.02, seconds: 4 },
+  // A knitted throw over the arm by the window. The cushions come to lie on its end afterwards, so they are not there yet. In the frame of the sofa
+  throw: { size: [0.96, 1.04], stuff: 'knit', on: h => [h.piece(9, 'flatsofa', [3193, 1049])], more: [new Box([0.905, 0.41, 0.08], [0.026, 0.05, 0.34], { r: 0.012 })], way: { place: overArm({ size: [0.96, 1.04], n: 3, x: 0.995, top: 0.652, half: 0.099, seat: 0.506, inside: 0.53, at: 0.115, turn: 0.09 }) }, cell: 0.0125, hem: 0.02, apart: 0.0095, seconds: 4 },
   // A blanket of wool, folded in four and laid on the seat of the armchair that is not the cat's. In the frame of the armchair
   blanket: { size: [0.34, 1.04], stuff: 'wool', on: h => [h.piece(9, 'armchair', [4060, 1049])], way: { fold: 4, at: [0.0, 0.235], turn: 0.05, high: 0.0125, shift: [0.007, 0.012], skew: 0.02 }, cell: 0.0115, apart: 0.0085, lift: 0.005, thick: 0.0062, seconds: 2.5 },
 };
