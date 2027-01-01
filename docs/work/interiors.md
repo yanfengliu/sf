@@ -71,6 +71,25 @@ On the butcher's table in the kitchen of house 77 a large brown pot is filled fr
 - steam.js: a block of air in 4.8 million cells while a film draws, 0.4 million otherwise. For each of them the way of the air is followed back down to where it left the water; threads and veils are drawn there, so they stay fine, and eddies on the way fold them. Rays then go through the block step by step. Drawn up to 9 m.
 - A film says from when to when the water runs: `pour: [from, to]` in seconds of the film (src/app/film/cast.js), best from long before the lens comes until after it has gone, so that nothing begins or ends in the picture. Without a film it is everyday life: a pot every 36 seconds while somebody is there.
 
+### The kitchen of the flat
+
+House 77, room 12, in lombard/kitchen.js: an afternoon before the dinner of the Mid-Autumn Festival. All of it hangs on this one flat; other homes do not load or build any of it.
+
+- cupboards.js: `cupboard` with `sort: 'base' | 'sink' | 'wall'`, built in when the house was new and painted many times since: soft edges, hinges under the paint, grey round the knobs, chips that show the coat before this one and the wood. `ajar`, `pulled`, `which`, `rail`, `post` say what is particular about one of them.
+- feast.js lays the table (tin of mooncakes, fruit, tea, the boy's drawing, a page of the paper), pantry.js fills worktops and shelves and has the pots of the range and its hood, paper.js has everything that is printed or written: calendar, timetable, menu, tin, labels, sack of rice. Their pictures lie on kitchen.webp, made by tools/bake/interiors/prints.kitchen.mjs: change a text there, run it, look at the sheet. All names are invented; the dates of the Chinese calendar were checked against the sun and the moon of September 2026.
+- `L.worn[room] = (x, z, colour) => colour`: the floor of a room at level 0 may have another colour at every corner of its net, here pale where people stand and dark along the walls.
+- close/hands.js: the hands of the clock show the time of the city and step on every second. A clock whose hands are drawn there says `hands: false`. close/vapour.js: thin steam over pots that simmer (`from` in L.close), 30 steps along the ray, up to 12 m.
+
+### Living room, hall and dining room of the flat
+
+Rooms 9, 8 and 10 of house 77, the same afternoon: a family that has lived here since 1987. lombard/living.js paints them and calls the files that furnish one corner each; every one of those has its builders (joined in lombard/pieces.js) and a `furnish(h)` with the places. h comes from plan.js: lists, `add`, `rm`, `near`, `seat`.
+
+- Walls: old plaster under white paint (`L.paint[room].wall`, M.PAINT; in a flat with `L.way` cell.js gives it the waves of the trowel), a rail for pictures (`rail`, height in metres). Floor: M.STRIP kind 3, oak with unequal gaps, scratches and varnish that has gone in patches.
+- seats.js: the cat's armchair (`catchair`; the middle of its seat and its height, 45.2 cm, are what tools/film/housecat.mjs relies on), the lamp beside the sofa, the flat-woven rug, the ink scroll. sofa.js: the sofa. books.js: three cases, every book a thing of its own. teatime.js, chess.js, plants.js: low table with a game of Chinese chess, tea table, the boy's bricks, school bag and lantern, jade plant, orchid. `BOY` in chess.js says where he kneels and where his bridge stands: change it together with tools/film/family.mjs. entry.js: shoe rack, umbrellas, key shelf, lamp and photographs of the hall. supper.js: round table half laid, cupboard with the good dishes, folding chairs.
+- hangings.js hangs the nets and curtains of the whole flat (see the page on cloth).
+- Pictures, writing and the backs of books lie on two sheets, prints.webp (what lies about) and walls.webp (what hangs), painted by tools/bake/interiors/prints.mjs together with the list that says where each of them is (prints.list.js). `print`, `printed`, `inkOf` in lombard/prints.js put one on a surface (M.ART, b = 8, 9, or 10 for the kitchen's sheet). close/prints.js fetches the sheets when a room asks for them with `L.close.push({ kind: 'prints', room })`, and a film waits for them. Photographs: photo01 to photo16 are pictures of this city and its own people; put .cache/film/living/photos/photoNN.png there and run prints.mjs again.
+- `P.zones[room].awake = true`: lamps of that room burn by day. `off: true` on a lamp keeps that one dark.
+
 ### Seen from a hand's breadth
 
 `L.way` in byhand.js is the way of a lens. Along it a room at level 0 is drawn finer (`pen.fine` in pen.js): round things get as many sides as it takes to miss their circle by less than 0.08 mm, small things throw small shadows of their own. Rooms without such a way are built as before and take no longer.
@@ -86,7 +105,7 @@ On the butcher's table in the kitchen of house 77 a large brown pot is filled fr
 
 ### Toy bricks that fall
 
-On the floor of the living room of house 77, before the wall heater, stands a tower of twenty wooden bricks, 54 cm high, with five more lying about. Once in 40 s of the city's clock somebody touches it in passing. topple.js works out the fall once, beside the page, in a third of a second: rigid bodies that push, rub and spring off each other, 720 steps a second, thirteen of them on their way at once, up to 3.2 m/s. 240 moments a second are kept and looked up with a curve through them, so the same second always shows the same fall and at a twentieth of the speed nothing jumps. After 14 s an unseen hand puts them back one by one. bricks.js draws them: beech with its rings and flecks, stained, rubbed bare at the edges.
+A tower of twenty wooden bricks, 54 cm high, with five more lying about, for whichever home asks for it with `L.close.push({ kind: 'bricks', room, at, n })`; since the boy of house 77 builds a bridge of small bricks (life/athome), no home does. Once in 40 s of the city's clock somebody touches it in passing. topple.js works out the fall once, beside the page, in a third of a second: rigid bodies that push, rub and spring off each other, 720 steps a second, thirteen of them on their way at once, up to 3.2 m/s. 240 moments a second are kept and looked up with a curve through them, so the same second always shows the same fall and at a twentieth of the speed nothing jumps. After 14 s an unseen hand puts them back one by one. bricks.js draws them: beech with its rings and flecks, stained, rubbed bare at the edges.
 
 - U + 0.2 s: it leans; U + 0.22 to 0.40 s: most of the bricks are in the air; U + 1.5 s: everything lies still. It falls to the right of the side it shows to the lens (`n` in `L.close`), away from the heater.
 - `bricktower` in the plan draws nothing: it keeps the place free, so that people walk round it.
@@ -163,12 +182,11 @@ Details worth flying into, kept up to date while rooms are made.
 
 - From the avenue on Treasure Island, enter the double doors at (4007, -2192). The staircase rises opposite the entrance. Follow a guided visit to the kitchen and broad windows of generated home 3 in `c259`.
 - In through a front door: the leaf swings, the hall is dim, the stair climbs to a landing with light from the flat above.
-- Through a kitchen window as coffee is poured, out again over a light well full of laundry.
-- House 77, kitchen, morning: round the stream of coffee at 35 to 45 cm, from (-281.75, 47.22, -70.28) over (-282.10, 47.20, -70.27) to (-282.33, 47.17, -70.08), looking at (-281.93, 47.08, -69.92), 22 cm wide. The beads turn the room upside down; light comes through the paper from behind.
+- Through a kitchen window as tea is poured, out again over a light well full of laundry.
+- House 77, kitchen, 16:42: films/showcase-flight.json, seconds 6.3 to 11: in through the door from the hall, past range and laid table to the tea on the butcher's table, out at the open window. The water runs from before the kitchen is seen until after the lens has left it.
 - The long wall of the same kitchen, behind the table: mugs under the shelf, lentils in their jar, a cable car in crayon under its rainbow, a towel on its hook.
 - Its stove, at arm's length: enamel worn at the edges, five taps, a kettle's ring, the pot with yesterday's stock; beside it the blue row in the tiles and the dresser with its plates in the sun.
-- The living room of the same flat: over the back of the blue armchair, from 45 cm: weave, cord, a cat's hairs.
-- The same room, on the way there: the tower of toy bricks, knocked over just as the lens comes round the corner: `sf.inside.bricks(77, U)`, best from U + 0.22 to U + 0.40 s, seen from (-287.6, 47.2, -66.5), foot of the tower at (-289.37, 45.94, -64.64).
+- The living room and hall of the same flat, 16:42: films/showcase-flight.json, seconds 1.2 to 6.3: in at the front window, past the cat in its armchair in the sun, scroll and sofa, bookcases, through the glass doors to shoe rack and photographs.
 - Grant Avenue after nine, house 11669, three windows one above the other: a child at its homework under a white kitchen light, cards under a low lamp, somebody asleep before the television.
 - The same kitchen from outside: the branch with the dish of seeds before the open window, bark, screws and rust at 50 cm.
 - Up a Romeo stair from landing to landing, a different home behind every door.
