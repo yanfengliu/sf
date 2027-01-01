@@ -9,7 +9,7 @@ On 1 January 2027 the owner said of the calm version: "Actually the zooming in a
 `tools/film/flight.mjs` (the home, the cable car, the crooked street, the car) and `tools/film/tour.mjs` (everything after it) make `films/showcase-flight.json`. Everything below this section describes the first film, and the calm one (`tools/film/calm.mjs`) was turned down. Both leave with their sources once the owner has accepted this one.
 
 - **One lens, the city's own time.** 23 mm from the first picture to the last, nothing blurred by focus. It is Friday, 25 September 2026, a quarter to five in the afternoon, the day of the Mid-Autumn Festival: the low sun reaches deep into the living room and stands behind the lens whenever it looks east over the city.
-- **From one window over the whole city.** A home, its back yard, the hill, a cable car, the crooked street, a car, then North Beach, Chinatown, downtown, the neighbourhoods in the middle of the city, the Marina and the Golden Gate Bridge, which at the end stands in full sun before everything we have crossed. Landmarks and ordinary streets take turns.
+- **From one window over the whole city.** A home, its back yard, the hill, a cable car, the crooked street, a car, then North Beach, Chinatown, Union Square, Market Street and City Hall, the neighbourhoods in the middle of the city, the Marina and the Golden Gate Bridge, which at the end stands in full sun before everything we have crossed. Landmarks and ordinary streets take turns.
 - **As fast as the picture allows.** What one feels is not metres a second but how fast the picture moves. So the speed of every place follows from the distance of roofs and ground there: four fifths of the picture move by less than four tenths of its width in a second, as in the flight the owner liked, more only between the houses of Grant Avenue, where that is the point, and much less before the Painted Ladies and at the end. High up that makes 250 metres a second and looks calm.
 - **Straight through the cable car.** The car rolls to its stop at a quarter of its speed, the lens keeps one line, one height and four metres a second.
 - **Limits, kept by `tools/filmtest.mjs`:** it turns by at most 20 degrees a second (really 14), never leans, gains, loses or bends at most nine tenths of its speed in a second (really 0.73), crosses the cable car within 12 cm of a straight line, and nobody in it flies.
@@ -25,16 +25,17 @@ On 1 January 2027 the owner said of the calm version: "Actually the zooming in a
 | 24 to 26 | Straight through a cable car, between its passengers |
 | 26 to 33 | Down over the flower beds of the crooked street |
 | 33 to 37 | In at the window of a car that drives there, past the woman at the wheel, out at the other side |
-| 37 to 62 | The street falls away, North Beach opens: Washington Square, its church, Columbus Avenue with the pyramid at its end |
-| 62 to 77 | Low through the middle of Grant Avenue in Chinatown, between balconies and lanterns, past Old St. Mary's and the pagoda roofs |
-| 77 to 89 | Up over the roofs, between the towers, and low over Union Square |
-| 89 to 99 | Over Market Street and past the dome of City Hall to Hayes Valley |
-| 99 to 110 | A wide bend over the Duboce Triangle and the Lower Haight, until the skyline stands in the sun |
-| 110 to 124 | Slowly and straight across the lawn of Alamo Square towards the Painted Ladies, with downtown behind them, and close over their gables |
-| 124 to 139 | North over the Western Addition and the crest of Pacific Heights, and the bay opens |
-| 139 to 158 | Down over the Marina to the lagoon of the Palace of Fine Arts, in under one arch of its rotunda, below the painted dome, and out under the opposite one |
-| 158 to 168 | Over the roof behind it the Golden Gate Bridge appears; low over the water off Crissy Field |
-| 168 to 191 | Across the bridge and round, to a last long look back at the city |
+| 37 to 65 | The street falls away, North Beach opens: Washington Square, its church, Columbus Avenue with the pyramid at its end |
+| 65 to 82 | Low through the middle of Grant Avenue in Chinatown, between balconies and lanterns, past Old St. Mary's and the pagoda roofs |
+| 82 to 94 | Up over the roofs, between the towers, and low over Union Square |
+| 94 to 103 | Down along Powell Street with its cable cars to the turntable, and round into Market Street |
+| 103 to 118 | Along Market Street, over United Nations Plaza, straight at City Hall and closely past its dome |
+| 118 to 129 | Over Hayes Valley and in a wide bend over the Duboce Triangle and the Lower Haight, until the skyline stands in the sun |
+| 129 to 142 | Slowly and straight across the lawn of Alamo Square towards the Painted Ladies, with downtown behind them, and close over their gables |
+| 142 to 158 | North over the Western Addition and the crest of Pacific Heights, and the bay opens |
+| 158 to 176 | Down over the Marina to the lagoon of the Palace of Fine Arts, in under one arch of its rotunda, below the painted dome, and out under the opposite one |
+| 176 to 186 | Over the roof behind it the Golden Gate Bridge appears; low over the water off Crissy Field |
+| 186 to 208 | Across the bridge and round, to a last long look back at the city |
 
 ## The idea
 
