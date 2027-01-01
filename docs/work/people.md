@@ -83,6 +83,7 @@ Made for the film (`showcase.md`, part H): somebody's hands and face may fill th
 ## The light of a room
 
 - `crowd.lit(p, light, pane, room)`: `light` is `[r, g, b]` in the unit of the rooms' light, null outdoors. Everybody carries their own, in the row that each draw reads anyway (`draw.js`), and what they hold has it too (`act/kit.js`). Nobody outdoors pays for it. `folkdrawtest` checks that thirty people in thirty rooms each have their own and people outdoors none.
+- How much light a place gets, and from which side, is measured on the graphics card with the same numbers that light the room (`Gauge` in `face/light.js`, 96 places at once: `now` waits for the answer, `ask` does not). Whoever puts people into rooms asks before anybody sees them and hands the answer on as `room.here`; skin, clothes, hands and what they hold are then lit by it from the first picture on (`placed` in `light.js`, `whence` in `draw.js`). It depends on the room, the place and the hour, never on the lens. Until 1 January 2027 the heads near the lens measured it for themselves: from outside a boy on the floor stood in a guess a fifth as bright, and he lit up when the lens came in at the window.
 - `pane`: `{ to, half, shine, across }`, the window or lamp that the eyes mirror: from the head to its middle, half its size, how bright, and which way it is wide. Only within 6 m. `room` is for the heads near the lens (`face/`).
 
 ## Hands

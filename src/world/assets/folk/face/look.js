@@ -4,15 +4,15 @@ import { AMONG, PARTED } from './edge.js';
 import { FLAG } from '../../../../engine/materials.js';
 import { B } from '../rig.js';
 import { POINTS, WIDE, TALL, SLOTS } from '../deform.js';
-import { INDOORS } from '../../../interiors/light.js';
 import { TABLE as T } from '../../../interiors/cell.table.js';
 import { COVERS, STEEP, LEVELS, KIND } from './pores.js';
 import { SIZE } from '../leather.js';
 import { NATURAL } from './tone.js';
 import { FROM } from './from.js';
 import { GROWN } from './who.js';
+import { HALF } from './light.js';
 const f = x => x.toFixed(4);
-export const SEATS = 8, ROWS = 24, LIFT = 9e-5, HALF = { AIR: 0, WAY: 6, WIN: 6 + T.LIGHTS, TO: 6 + T.LIGHTS * 2, LAMP: 6 + T.LIGHTS * 2 + T.LAMPS, W: 6 + (T.LIGHTS + T.LAMPS) * 2 }; // heads at once; lines of the light table, one for each of them and the rest for whoever else is close; metres the skin is moved towards the lens; what lies where in a line of the light table
+export const SEATS = 8, LIFT = 9e-5; // heads at once; metres the skin is moved towards the lens
 
 // Where a corner is now: a point of the body, or the middle of two, bent out as the finest level of the body bends it (draw.js). uHead: close slot, first point of the body, share of the pixels, row in the light table
 export const PLACE = /* glsl */`precision highp int; precision highp usampler2D; uniform highp sampler2D tPos, tOld, tNrm; uniform vec4 uAnchor[${SLOTS * 2}], uHead;${POINTS}
@@ -30,22 +30,6 @@ void main() {
     if (c > 0.0) { point(2, int(aI.z), c); s += P[2] * c; o += O[2] * c; n += N[2] * c; vec3 t02 = bend(0, 2), t20 = bend(2, 0), t12 = bend(1, 2), t21 = bend(2, 1); w += half_(0, 2) * (2.0 * c); r += P[2] * (c * c * c) + t02 * (a * a * c) + t20 * (a * c * c) + t12 * (b * b * c) + t21 * (b * c * c) + ((t01 + t10 + t02 + t20 + t12 + t21) * 0.5 - P[0] - P[1] - P[2]) * (a * b * c); }
     w = mix(w, r, f); }
   vM = normalize(vM); vUv = aUv; vP = vec3(aS.x, aS.z, aZ.x); vQ = vec3(aS.y, aS.w, aZ.y); vRim = aZ.zw; stand(w, o + w - s, normalize(n), ${LIFT}); }`;
-
-// ---- light on somebody in a room, found once for every picture for each head (LIGHT below): 0.. what comes from six sides, then the way to each window and its light, then the way to each lamp and its light. Arriving light divided by pi, as in the rooms
-export const LIGHT = INDOORS + /* glsl */`
-uniform vec4 uAt[${ROWS}]; out vec4 o; // uAt: a head in the city, and the line of its room, -1 for none
-vec3 sideOf(int i) { float s = (i & 1) == 0 ? 1.0 : -1.0; return i < 2 ? vec3(s, 0.0, 0.0) : i < 4 ? vec3(0.0, s, 0.0) : vec3(0.0, 0.0, s); }
-void main() {
-  int x = int(gl_FragCoord.x), s = int(uAt[int(gl_FragCoord.y)].w); o = vec4(0.0); if (s < 0) return; vec4 a = rT(s, 1); vec3 w = uAt[int(gl_FragCoord.y)].xyz - rT(s, 0).xyz, P = vec3(dot(w.xz, a.xy), w.y, dot(w.xz, a.zw));
-  #define planOf(v) vec3(dot((v).xz, a.xy), (v).y, dot((v).xz, a.zw))
-  #define cityOf(v) vec3(a.x * (v).x + a.z * (v).z, (v).y, a.y * (v).x + a.w * (v).z)
-  if (x < 6) { o.rgb = air(s, P, planOf(sideOf(x)), rT(s, 2), rT(s, 0).w); return; }
-  if (x < ${HALF.TO}) { int i = (x - 6) % ${T.LIGHTS}, n = int(rT(s, 3).a + 0.5); if (i >= n) return; vec3 V = vec3(0.0); float all = 0.0; const vec3 Y = vec3(0.2126, 0.7152, 0.0722);
-    for (int k = 0; k < 6; k++) { vec3 m = planOf(sideOf(k)), e = windows(s, i + 1, P, m, vec4(1.0)); if (i > 0) e -= windows(s, i, P, m, vec4(1.0)); float l = dot(e, Y); V += sideOf(k) * l; all += l; }
-    if (dot(V, V) < 1e-12) return; vec3 D = normalize(V); if (x < ${HALF.WIN}) { vec4 c = rT(s, ${T.LIGHT} + i * 5), b = rT(s, ${T.LIGHT + 1} + i * 5); o = vec4(D, min(0.9, sqrt(4.0 * length(b.xy) * b.z / PI) / max(distance(c.xyz, P), 0.2))); return; }
-    vec3 m = planOf(D); o.rgb = windows(s, i + 1, P, m, vec4(1.0)); if (i > 0) o.rgb -= windows(s, i, P, m, vec4(1.0)); o.rgb = max(o.rgb, 0.0); return; }
-  int i = (x - ${HALF.TO}) % ${T.LAMPS}, n = int(rT(s, 4).a + 0.5); if (i >= n) return; vec4 c = rT(s, ${T.LAMP} + i * 2), b = rT(s, ${T.LAMP + 1} + i * 2); if (b.w <= 0.0) return; vec3 d = c.xyz - P; float d2 = dot(d, d);
-  if (x < ${HALF.LAMP}) o = vec4(normalize(cityOf(d)), min(0.9, c.w / sqrt(d2 + 1e-4))); else o.rgb = b.rgb * (b.w * uLampOn * shadeOf(c.w, d.y / sqrt(d2 + 1e-4)) * c.w * c.w / (d2 + c.w * c.w * 0.5)); }`; // shadeOf: a cap or a shade of cloth over the lamp (interiors/light.js)
 
 // Who it is. uWho: how rough the skin is, how old (0 to 1), how oily, how easily it reddens. uMore: freckles, age spots, how dark the skin is (0 light, 1 very dark), a number of their own. uPic: line in the small pictures, layer in the large ones, how far those have come in. uLit: light of the place somebody is in, w 1 where there is one, 2 where the table knows it. uTurn: from the city to the head at rest. uTone, uBright: how the skin is in its pictures, and how bright.
 export const UNIFORMS = /* glsl */`uniform highp sampler2D tLit; uniform float uNear; uniform vec4 uHead, uLit; uniform mat3 uTurn;

@@ -3,7 +3,8 @@
 import { FLAG } from '../../../../engine/materials.js';
 import { TABLE as T } from '../../../interiors/cell.table.js';
 import { SLOTS } from '../deform.js';
-import { PLACE, UNIFORMS, ROOM, HALF } from './look.js';
+import { PLACE, UNIFORMS, ROOM } from './look.js';
+import { HALF } from './light.js';
 import { TURN, PITCH, FLAT, TIGHT } from './curls.js';
 export const RINGS = 6; const num = v => v.toFixed(4);
 export const STRAND_VERT = PLACE + /* glsl */`in vec3 position; in uvec4 aI; in vec4 aD, aB, aC, aK, aP; uniform float uPx, uNear; out vec4 vHair; out vec3 vT; flat out vec3 vCol; flat out vec4 vKind; flat out vec3 vP, vQ; // uPx: size of a dot at one metre. aK: light from behind, how glossy, how much hairs of its kind are gathered into fewer and stronger ones from afar, a number of its own. aP, aC.a, aK.x: how much light from the six sides gets to its root, as for the skin there (shade.js)
