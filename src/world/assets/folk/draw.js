@@ -5,7 +5,7 @@ import { gMaterial, FLAG } from '../../../engine/materials.js';
 import { COMMON } from '../../../engine/common.js';
 import { B, COUNT } from './rig.js';
 import { ROW, exact } from './pose.js';
-import { CLOSE, closeUp, data2, KIND } from './cast.js';
+import { CLOSE, WITHIN, closeUp, data2, reaches, KIND } from './cast.js';
 import { STUFF_GLSL } from './things.js';
 import { INROOM } from './light.js';
 import { Deform, POINTS, SLOTS, WIDE, TALL } from './deform.js';
@@ -166,9 +166,13 @@ export class FolkDraw {
   // Decide who is close enough for the full treatment, keeping places stable.
   choose(cam) {
     const e = cam.position, z = 2.1445 / cam.projectionMatrix.elements[5], far = this.reach[1] * 1.16; for (const p of this.list) { p.far = Math.hypot(p.x - e.x, p.y + p.H * .55 - e.y, p.z - e.z) * z; } const want = this.list.filter(p => p.far < far * (p.slot >= 0 ? 1.1 : 1)).sort((a, b) => a.far * (a.slot >= 0 ? .9 : 1) - b.far * (b.slot >= 0 ? .9 : 1)).slice(0, SLOTS), keep = new Set(want); this.slots.forEach((p, i) => { if (p && (!keep.has(p) || p.slot !== i)) { if (p.slot === i) p.slot = -1; this.slots[i] = null; } }); this.young = []; for (const p of want) if (!(p.slot >= 0)) { const i = this.slots.indexOf(null); if (i < 0) break; this.slots[i] = p; p.slot = i; this.young.push(p); }
-    this.fine.ahead(this.list); const now = performance.now() / 1000; for (const p of this.list) p.pic = null; for (const p of want) if (p.slot >= 0) p.pic = closeUp(this.L, p.v.k, now, p.far < 9); // nearest first
-    if (!this.heads && this.L.sharp && want.length && want[0].far < 9) { const come = import('./face/index.js').then(m => { this.heads = new m.Faces(this); }, e => console.error('[sf] near faces', e)); this.heads = { settle: cam => come.then(() => this.heads.come || this.heads.settle(cam)), come }; } // skin, eyes and hair for a lens at arm's length, once somebody is that near
+    this.fine.ahead(this.list); const now = performance.now() / 1000, edge = reaches(want); for (const p of this.list) p.pic = null; for (const p of want) if (p.slot >= 0) { p.pic = closeUp(this.L, p.v.k, now, p.far < WITHIN); const t = Math.max(0, Math.min(1, edge - p.far)); p.clear = t * t * (3 - 2 * t); } // nearest first
+    if (want.length && want[0].far < WITHIN) this.face();
   }
+  // How much of somebody's large pictures one sees: they come in with distance, and not before they are there
+  sharp(p) { return p.pic ? Math.min(1, (performance.now() - p.pic.t0) / 500) * (p.clear ?? 1) : 0; }
+  // Skin, eyes and hair for a lens at arm's length, once somebody is that near. lost: they did not come.
+  face() { if (this.heads || !this.L.sharp) return; const come = import('./face/index.js').then(m => { this.heads = new m.Faces(this); }, e => { console.error('[sf] near faces', e); this.heads.lost = true; }); this.heads = { settle: cam => come.then(() => this.heads.come || this.heads.settle(cam)), come }; }
   // For stills: waits until everybody near the camera has their large pictures.
   // first: everybody dressed is enough, the close-up pictures may come a moment later.
   async settle(cam, first = false) { const L = this.L; await L.dressed; if (first) return; await L.sharpen(true); await hurried(L, async () => { for (let i = 0; i < 400; i++) { this.choose(cam); L.pic.flush(true); if (!L.slots.some(s => s.busy)) break; await new Promise(r => setTimeout(r, 15)); } }); for (const s of L.slots) if (s.t0 !== undefined) s.t0 = -1e6; await this.fine.settle(this.list); await this.heads?.settle(cam); }
@@ -191,7 +195,7 @@ export class FolkDraw {
   // Goes with draw i of somebody indoors.
   bring(d, i, light) { d[i + 3] += 2; if (light === this.visitor) { d[i + 8] = light.x; d[i + 9] = light.y; d[i + 10] = light.z; } else { d[i + 8] = light[0]; d[i + 9] = light[1]; d[i + 10] = light[2]; } }
   // s: finer hands (fine.js) are drawn besides, so the body leaves its own out at the levels that know how. only: nothing but those hands of its own.
-  put(o, p, l, f, light = null, s = null, only = false) { const k = o._multiDrawCount++, L = p.v.lods[l], d = o.draws, i = k * DRAW, q = p.pic, n = s && L.less ? L.less[s.leaves] : 0; o._multiDrawStarts[k] = only ? L.start + (L.count - n) * 4 : L.start; o._multiDrawCounts[k] = only ? n : L.count - n; d[i] = p.row; d[i + 1] = f; d[i + 2] = p.v.k; d[i + 3] = p.row * .137 % 1 + (p.gloves ? 4 : 0); d[i + 4] = p.slot >= 0 && l < 2 ? p.slot : -1; d[i + 5] = q ? q.z : 0; d[i + 6] = q ? Math.min(1, (performance.now() - q.t0) / 500) : 0; d[i + 7] = p.lids ? Math.round(p.lids[0] * 255) + Math.round(p.lids[1] * 255) * 256 : 0; if (light) this.bring(d, i, light); }
+  put(o, p, l, f, light = null, s = null, only = false) { const k = o._multiDrawCount++, L = p.v.lods[l], d = o.draws, i = k * DRAW, q = p.pic, n = s && L.less ? L.less[s.leaves] : 0; o._multiDrawStarts[k] = only ? L.start + (L.count - n) * 4 : L.start; o._multiDrawCounts[k] = only ? n : L.count - n; d[i] = p.row; d[i + 1] = f; d[i + 2] = p.v.k; d[i + 3] = p.row * .137 % 1 + (p.gloves ? 4 : 0); d[i + 4] = p.slot >= 0 && l < 2 ? p.slot : -1; d[i + 5] = q ? q.z : 0; d[i + 6] = this.sharp(p); d[i + 7] = p.lids ? Math.round(p.lids[0] * 255) + Math.round(p.lids[1] * 255) * 256 : 0; if (light) this.bring(d, i, light); }
   item(o, p, d, light = null) { const h = p.thing; if (!h || !(d < 70)) return; const k = o._multiDrawCount++, L = h.lods[d < 4.5 ? 0 : 1], q = o.draws, i = k * DRAW; o._multiDrawStarts[k] = L.start; o._multiDrawCounts[k] = L.count; q[i] = p.row; q[i + 1] = 1; q[i + 2] = h.k; q[i + 3] = p.row * .137 % 1; q[i + 4] = p.slot >= 0 ? -2 - p.slot : -1; q[i + 5] = q[i + 6] = 0; q[i + 7] = p.thingMode; if (light) this.bring(q, i, light); }
   cull(cam) { _m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _f.setFromProjectionMatrix(_m, cam.coordinateSystem, cam.reversedDepth); }
   seen(p, r = 1.2) { _s.center.set(p.x, p.y + p.H * .5, p.z); _s.radius = r; return _f.intersectsSphere(_s); }

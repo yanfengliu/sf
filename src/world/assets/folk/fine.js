@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { gMaterial } from '../../../engine/materials.js';
 import { compiled } from '../../../engine/common.js';
+import { FILMED } from './cast.js';
 import { ROW } from './pose.js';
 import { SIZE } from './leather.js';
 import * as glove from './fine.glove.js';
@@ -37,8 +38,8 @@ class Hands {
     const it = this.pool[p.slot] ??= this.make(), m = it[kind], o = it.own; m.geometry = s.geo; m.visible = true; o.tSum.value = s.sums; const M = this.draw.out, r = p.row * ROW; o.uMan.value.set(p.row, p.slot, f, Math.hypot(M[r], M[r + 1], M[r + 2])); if (kind === 'shadow') { /* knows no light */ } else if (light) { const l = light.isVector4 ? [light.x, light.y, light.z] : light; o.uLit.value.set(l[0], l[1], l[2], 1); } else o.uLit.value.set(0, 0, 0, 0); o.uHand.value[0].fromArray(s.hands, 0); o.uHand.value[1].fromArray(s.hands, 9); bends(s.turn, M, r, o.uBend.value); this.fill(o, p, s); const tone = p.fair && p.v.it.tone; /* what was packed before there were tones has none: their hands keep the colour of the picture */ o.uTone?.value.set(...(tone || [0, 0, 0]), tone ? p.fair : 0); m.material.uniformsNeedUpdate = true;
   }
   drop(s) { this.sets.delete(s.k); for (const q of this.pool) if (q) for (const m of [q.main, q.shadow]) if (m.geometry === s.geo) { m.geometry = NOTHING; q.own.tSum.value = null; } s.geo.dispose(); s.sums.dispose(); }
-  // Once a second, also when nobody comes: as long as there are too many, those go that nobody near has needed for the longest time, and whatever was not needed for a minute.
-  tidy(now) { if (now < (this.next ?? 0)) return; this.next = now + 1000; let over = this.sets.size - KEPT; for (const s of [...this.sets.values()].filter(s => s.geo && now - s.used > 2000).sort((a, b) => a.used - b.used)) if (over-- > 0 || now - s.used > REST) this.drop(s); }
+  // Once a second, also when nobody comes: as long as there are too many, those go that nobody near has needed for the longest time, and whatever was not needed for a minute. While the pictures of a film are taken (draw.filmed, near.js) FILMED may stay, for as long as it lasts.
+  tidy(now) { if (now < (this.next ?? 0)) return; this.next = now + 1000; const film = now - (this.draw.filmed ?? -1e9) < REST, rest = film ? Infinity : REST; let over = this.sets.size - (film ? FILMED : KEPT); for (const s of [...this.sets.values()].filter(s => s.geo && now - s.used > 2000).sort((a, b) => a.used - b.used)) if (over-- > 0 || now - s.used > rest) this.drop(s); }
   near(p) { const s = this.sets.get(p.v.k); if (s) s.used = performance.now(); }
 }
 // How far each joint is bent beyond what it is in the hand at rest, right angles.
@@ -50,7 +51,7 @@ const GLOVE = { job: 'glove', picture: 'leather', name: 'folk-hands', leaves: 'g
 const PAINTS = [[.36, .010, .016], [.58, .20, .20], [.50, .29, .22], [.055, .006, .016]];
 const kindOf = v => { const child = !!v.it?.child || /Child/.test(v.id), her = (v.it?.sex === 'f' || /Female/.test(v.id)) && !child, n = v.k * .618 % 1; return { her, lines: v.it?.hands ?? (child ? .30 : her ? .65 : 1) /* hands: guests of a film may be old or young whatever the rule says */, red: child ? 1.1 : her ? .8 : 1, paint: her && n < .5 && !v.it?.hands ? [...PAINTS[n * 8 | 0], .97] : [0, 0, 0, 0] }; };
 const SKIN = draw => ({ job: 'bare', picture: 'skin', name: 'folk-skin', leaves: 'hand', vert: bare.VERT, frag: bare.frag(draw.reads.pairs, draw.reads.read), order: v => kindOf(v).her && !v.it?.hands ? { long: .0021 + .0014 * (v.k * .382 % 1), style: 1 } : {}, numbers: () => ({ uTone: u(new THREE.Vector4()), uPic: u(new THREE.Vector4()), uLook: u(new THREE.Vector4()), uPaint: u(new THREE.Vector4()), uJoint: u(new Float32Array(40)), uNail: u(new Float32Array(40)), uPads: u(new Float32Array(40)) }), shared: (S, tiles) => ({ tSkin: tiles, ...Object.fromEntries(Object.entries(S).filter(([k]) => /^(tSC|tSN|uFew|tB[CN]\d)$/.test(k))) }), dress: (put, o) => { put('aI', o.aI, 2, false, true); put('aU', o.aU, 2, true); put('aO', o.aO); put('aP', o.aP); put('aM', o.aM, 4, true); put('aE', o.aE, 4, true); put('aQ', o.aQ); },
-  fill: (o, p, s) => { const q = p.pic, k = s.look ??= kindOf(p.v); o.uOwn.value = s.k * .618 % 1 * 3; o.uPic.value.set(0, q ? q.z : 0, q ? Math.min(1, (performance.now() - q.t0) / 500) : 0, 0); o.uLook.value.set(s.k, k.lines, k.red, 0); o.uPaint.value.fromArray(k.paint); o.uJoint.value = s.joint; o.uNail.value = s.nail; o.uPads.value = s.pads; } });
+  fill: (o, p, s) => { const q = p.pic, k = s.look ??= kindOf(p.v); o.uOwn.value = s.k * .618 % 1 * 3; o.uPic.value.set(0, q ? q.z : 0, draw.sharp(p), 0); o.uLook.value.set(s.k, k.lines, k.red, 0); o.uPaint.value.fromArray(k.paint); o.uJoint.value = s.joint; o.uNail.value = s.nail; o.uPads.value = s.pads; } });
 
 export class Fine {
   constructor(draw) { this.draw = draw; this.glove = new Hands(draw, GLOVE); this.skin = new Hands(draw, SKIN(draw)); this.kinds = [this.glove, this.skin]; }

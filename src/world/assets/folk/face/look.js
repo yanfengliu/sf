@@ -12,7 +12,7 @@ import { FROM } from './from.js';
 import { GROWN } from './who.js';
 import { HALF } from './light.js';
 const f = x => x.toFixed(4);
-export const SEATS = 8, LIFT = 9e-5; // heads at once; metres the skin is moved towards the lens
+export const SEATS = 12, LIFT = 9e-5; // heads at once at most; metres the skin is moved towards the lens
 
 // Where a corner is now: a point of the body, or the middle of two, bent out as the finest level of the body bends it (draw.js). uHead: close slot, first point of the body, share of the pixels, row in the light table
 export const PLACE = /* glsl */`precision highp int; precision highp usampler2D; uniform highp sampler2D tPos, tOld, tNrm; uniform vec4 uAnchor[${SLOTS * 2}], uHead;${POINTS}

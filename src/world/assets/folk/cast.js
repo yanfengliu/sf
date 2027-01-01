@@ -26,7 +26,9 @@ async function open(engine) {
 }
 // Each close slot still holds two large pictures of each kind. Make
 // smaller groups so one arrival needn't clear all 28 layers at once.
-export const CLOSE = [2, 4, 4, 4];
+export const CLOSE = [2, 4, 4, 4], PLACES = CLOSE.reduce((s, n) => s + n, 0), WITHIN = 9, FILMED = 40; // PLACES: for how many bodies there are large pictures at a time; WITHIN: metres of an ordinary lens from which on they are asked for; FILMED: of how many bodies heads and hands of their own are kept during a film
+// From where on large pictures come in. Where more bodies are near than there are places, that is at the first who has none: whoever has the last place has given up all of it by the time somebody else takes it, and nobody's clothes change from one picture to the next.
+export function reaches(list) { const D = new Map(); for (const p of list) if (p.far < WITHIN && !(D.get(p.v.k) <= p.far)) D.set(p.v.k, p.far); return D.size > PLACES ? [...D.values()].sort((a, b) => a - b)[PLACES] : WITHIN; }
 export function details(pic, small) {
   let first = 0;
   const groups = CLOSE.map(n => {
@@ -37,15 +39,16 @@ export function details(pic, small) {
   return { groups, H: pic.array(1024, first, 'rgba', 0, small.C) };
 }
 
-// Large pictures for person k. Returns their layer and how far they have faded in, or null while they are on their way.
+// Large pictures for person k. Returns their layer and how far they have faded in, or null while they are on their way. What did not come is asked for again after ten seconds (L.torn: when it failed).
+export const torn = (L, k, now) => now - (L.torn?.get(k) ?? -1e9) < 10;
 export function closeUp(L, k, now, want) {
   const { groups, H } = L.big;
   if (!groups[0].started) L.pic.approach(groups[0], H);
-  let s = L.slots.find(q => q.k === k); if (s) { if (want) s.used = now; return s.t0 === undefined ? null : s; } if (!want || (!L.rush && L.slots.some(q => q.busy))) return null; s = L.slots.reduce((a, b) => b.k < 0 && a.k >= 0 ? b : a.k < 0 ? a : b.used < a.used ? b : a); if (s.k >= 0 && now - s.used < .5) return null; if (s.busy) return null; const z = L.slots.indexOf(s), it = L.items[k] ?? L.guests[k - L.items.length].it; Object.assign(s, { k, z, used: now, t0: undefined, busy: true });
+  let s = L.slots.find(q => q.k === k); if (s) { if (want) s.used = now; return s.t0 === undefined ? null : s; } if (!want || torn(L, k, now) || (!L.rush && L.slots.some(q => q.busy))) return null; s = L.slots.reduce((a, b) => b.k < 0 && a.k >= 0 ? b : a.k < 0 ? a : b.used < a.used ? b : a); if (s.k >= 0 && now - s.used < .5) return null; if (s.busy) return null; const z = L.slots.indexOf(s), it = L.items[k] ?? L.guests[k - L.items.length].it; Object.assign(s, { k, z, used: now, t0: undefined, busy: true });
   const group = groups.find(g => z < g.end), layer = (z - group.first) * 2;
   L.pic.approach(group, H);
   // Reserve priority once, before network responses can change the order.
   const first = !L.outfitRequested; L.outfitRequested = true;
   const put = (a, layer, image) => L.pic.put(a, layer, image.array, first);
-  load(`folk/${it.id}.big`).then(([{ data: d }]) => Promise.all([put(group.C, layer, d.bodyC), put(group.C, layer + 1, d.headC), put(group.N, layer, d.bodyN), put(group.N, layer + 1, d.headN), ...(d.hair ? [put(H, z, d.hair)] : [])])).then(() => { s.t0 = performance.now(); s.busy = false; }, e => { console.error('[sf] pictures of', it.id, e); s.k = -1; s.busy = false; }); return null;
+  load(`folk/${it.id}.big`).then(([{ data: d }]) => Promise.all([put(group.C, layer, d.bodyC), put(group.C, layer + 1, d.headC), put(group.N, layer, d.bodyN), put(group.N, layer + 1, d.headN), ...(d.hair ? [put(H, z, d.hair)] : [])])).then(() => { s.t0 = performance.now(); s.busy = false; }, e => { console.error('[sf] pictures of', it.id, e); (L.torn ??= new Map()).set(k, performance.now() / 1000); s.k = -1; s.busy = false; }); return null;
 }
