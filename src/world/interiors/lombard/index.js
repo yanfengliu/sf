@@ -1,4 +1,5 @@
 // A home arranged by hand for a film (../byhand.js says how): three floors up over Lombard Street, west of Hyde. A lens comes in at the living room window over the street, flies through living room, hall and kitchen and leaves by the kitchen window over the yard.
+import { hangings } from './hangings.js';
 import { kitchen } from './kitchen.js';
 import { living } from './living.js';
 import { HALL, KITCHEN, LIVING, near, tools } from './plan.js';
@@ -11,7 +12,7 @@ export const LOMBARD = {
     L.way = WAY; L.paint = {}; L.close = []; const h = tools(L), { P, W, in_ } = h;
     // The double door between hall and living room stands a hand's breadth further from the fireplace, clear of that line.
     { const d = P.doors.find(d => d.id === 9), by = 85; for (const q of [d.p, d.q]) q[0] += by; for (const id of [HALL, LIVING]) for (const s of W.get(id).segs) for (const o of s.doors) if (o.door === d) { o.s0 += by * s.t[0]; o.s1 += by * s.t[0]; } near(in_(HALL), 'picture', 4266, 6654).at[0] = 4320; near(in_(LIVING), 'plate', 4017, 6515).at[0] = 4080; }
-    kitchen(h); living(h);
+    kitchen(h); living(h); hangings(h);
   },
   // A branch for the parrots, screwed to the wall between two kitchen windows (close/perch.js). at: on the face of the wall, from the origin and the ground of the record; way: out of the wall.
   outside: [{ kind: 'perch', at: [6.571, 6.13, -2.616], way: [0.9866, 0, -0.1634] }],

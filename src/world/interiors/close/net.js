@@ -20,7 +20,7 @@ float small(float x, float s, float t) { float q = uBlow.z * 40.0, v = s / uCut.
 vec3 place(float x, float s, float t) { float v = 1.0 - s / uCut.z, f = uFold.y * sin(x * uFold.z + uFold.w + sin(x * 11.0 + uFold.w) * 1.3) * (1.0 - 0.45 * v) + uNear * small(x, s, t); vec3 a = blown(max(s, 0.0), uBlow.w, x, uBlow.x, uBlow.z, t, uBlow.y); return vec3(x + 0.006 * sin(v * 5.0 + x * 30.0), sin(a.z) * f - a.y, uFold.x + a.x + cos(a.z) * f); }
 `;
 // The frame of a net: x along the rail, y up, z into the room, its origin in the middle of the rail against the wall.
-const ROOM = INDOORS + /* glsl */`
+export const ROOM = INDOORS + /* glsl */`
 uniform int uSlot, uLight; uniform mat3 uTurn; uniform vec3 uAt;
 vec3 planOf(vec3 v) { vec4 a = rT(uSlot, 1); v = uTurn * v; return vec3(dot(v.xz, a.xy), v.y, dot(v.xz, a.zw)); }
 vec3 roomAt(vec3 p) { vec4 a = rT(uSlot, 1); vec3 w = uTurn * p + (uAt - rT(uSlot, 0).xyz); return vec3(dot(w.xz, a.xy), w.y, dot(w.xz, a.zw)); }
@@ -39,8 +39,8 @@ void main() {
   float k = float(gl_InstanceID); k = k < uOrder.y ? k : uOrder.x - 1.0 - (k - uOrder.y); float x = mix(uCut.x - ${EDGE}, uCut.y + ${EDGE}, (k + position.x) / uOrder.x), s = (uOrder.w > 0.5 ? 1.0 - position.y : position.y) * (uCut.z + ${EDGE}); const float e = 0.0015; vec3 p = place(x, s, uTime), n; vP = p; vT = vec2(x, s); vA = place(x + e, s, uTime) - p; vB = place(x, s + e, uTime) - p; vN = n = normalize(cross(vB, vA)); // into the room
   vec3 P = roomAt(p), m = planOf(n); int nw = int(rT(uSlot, 3).a + 0.5), nl = int(rT(uSlot, 4).a + 0.5); vIn = windows(uSlot, nw, P, m, vec4(1.0)) + lamps(uSlot, nl, P, m, vec2(1.0)) + air(uSlot, P, m, rT(uSlot, 2), rT(uSlot, 0).w); vOut = opening(uSlot, uLight, P, -m);
   gl_Position = uClip * vec4(p, 1.0); vGo = vec2(0.0); if (uShare > 0.0) { vec4 a = uNow * vec4(p, 1.0), b = uWas * vec4(place(x, s, uPrevTime), 1.0); if (min(a.w, b.w) > 0.01) vGo = (a.xy / a.w - b.xy / b.w) * 0.5 * uRes * uShare; } }`;
-const FRAG = COMMON + GAIN + VIEW + ROOM + FINE + /* glsl */`
-in vec3 vP, vN, vA, vB, vOut, vIn; in vec2 vT, vGo; out vec4 o; uniform vec4 uCut, uBlow; uniform vec3 uEye, uSunL, uSunCol, uLightDir, uCloth; uniform float uShow;
+// Threads of a thin cloth and what light does among them. Also for ./hung.js
+export const YARNS = /* glsl */`
 const float P = ${PITCH}, D = ${YARN};
 float bnd(float x, float a, float b, float w) { return sat((min(x + 0.5 * w, b) - max(x - 0.5 * w, a)) / w); }
 // Share of a stretch w long around x that threads cover which lie side by side along x. No two are equally thick, and each is thick and thin by turns. wide: how much of their distance they cover from here
@@ -51,7 +51,10 @@ float threads(float x, float along, float w, float wide, float seed) {
 vec2 yarn(vec3 t, vec3 l, vec3 v) { vec3 a = l - t * dot(l, t), b = v - t * dot(v, t); float s = length(a), c = clamp(dot(a, b) / max(s * length(b), 1e-5), -1.0, 1.0), f = acos(c); return vec2(0.25 * ((PI - f) * c + sin(f)), 0.318) * s; }
 // How much wider a thread along t looks beside the way to the next one when the cloth is seen aslant
 float slant(vec3 t, vec3 n, vec3 v) { vec3 a = v - t * dot(v, t); return 1.0 / max(abs(dot(n, a)) / max(length(a), 1e-4), 0.10); }
-void main() {
+`;
+const FRAG = COMMON + GAIN + VIEW + ROOM + FINE + /* glsl */`
+in vec3 vP, vN, vA, vB, vOut, vIn; in vec2 vT, vGo; out vec4 o; uniform vec4 uCut, uBlow; uniform vec3 uEye, uSunL, uSunCol, uLightDir, uCloth; uniform float uShow;
+${YARNS}void main() {
   if (texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r > gl_FragCoord.z * 1.00002) discard; float x = vT.x, s = vT.y; vec2 gx = dFdx(vT), gy = dFdy(vT), w = sqrt(gx * gx + gy * gy) * 1.15 + abs(gx * vGo.x + gy * vGo.y) + 1e-7;
   vec3 V = normalize(uEye - vP), N = normalize(vN), A = normalize(vA), B = normalize(vB); bool inside = dot(N, V) > 0.0; vec3 F = inside ? N : -N;
   float q = uBlow.z * 97.0, xx = x + 0.0009 * (vnoise(vec2(x * 31.0 + q, s * 17.0)) - 0.5), ss = s + 0.0009 * (vnoise(vec2(x * 19.0, s * 29.0 + q)) - 0.5), wa = min(D / P * slant(B, N, V), 1.0), wb = min(D / P * slant(A, N, V), 1.0), a = threads(xx, s, w.x, wa, 3.0), b = threads(ss, x, w.y, wb, 11.0);
@@ -73,10 +76,12 @@ export const heights = q => [q.at[1] + q.y0 - 0.03, q.at[1] + q.y1 + 0.03];
 export const reaches = q => (q.air > 0.5 ? [-0.1, (q.L || q.y1 - q.y0) + 0.1] : [0.005, 0.055]);
 export const holds = (q, [x, y, z], air) => { const [mx, mz, u, v] = railOf(q), a = x - mx, b = z - mz, [from, to] = reaches(q), far = (b * u - a * v) / Math.hypot(u, v); return q.air === air && Math.abs(a * u + b * v) < 1 && far > from && far < to && y > heights(q)[0] && y < heights(q)[1]; };
 export class Nets {
-  constructor(engine, light) { this.engine = engine; this.light = light; this.parts = new Map(); this.on = false; this.step = 0; }
+  constructor(engine, light) { this.engine = engine; this.light = light; this.parts = new Map(); this.ok = false; this.step = 0; }
+  get on() { return (this.ok || !this.wait) && (!this.coming || !!this.hung?.on); }
   // The nets of a part of a room, as cell.js gives them; null: that part has gone, or is so far away that nobody can tell.
   set(part, list) {
-    if (!list?.length) { this.parts.delete(part); return; }
+    const real = list?.filter(q => q.hung); if (real?.length || this.coming) (this.coming ??= import('./hung.js').then(({ Hung }) => { this.hung = new Hung(this.engine, this.light); })).then(() => { this.hung.set(part, real); }); // cloth whose movement was worked out beforehand
+    if (!list?.length) { this.parts.delete(part); return; } list = list.filter(q => !q.hung); if (!list.length) { this.parts.set(part, []); return; }
     this.parts.set(part, list.filter(q => q.light < T.LIGHTS).map(q => { const [k, u] = unpacked(q.air), len = q.y1 - q.y0, O = M4().makeBasis(new THREE.Vector3(...q.x), new THREE.Vector3(0, 1, 0), new THREE.Vector3(...q.n)); O.setPosition(q.at[0], q.at[1] + q.y1, q.at[2]); return { O, back: O.clone().invert(), turn: new THREE.Matrix3().setFromMatrix4(O), at: new THREE.Vector3().setFromMatrixPosition(O), light: q.light, air: q.air, rail: new THREE.Vector4(...railOf(q)), tall: new THREE.Vector4(...heights(q), ...reaches(q)), cut: new THREE.Vector4(q.x0, q.x1, len, 0), blow: new THREE.Vector4(k, u, q.seed / 255, q.L || len), fold: new THREE.Vector4(q.z, q.a, q.f, q.s), reach: Math.hypot((q.x1 - q.x0) / 2, len) }; }));
     this.open();
   }
@@ -85,12 +90,12 @@ export class Nets {
     const u = this.u = { ...e.view, ...this.light.u, ...e.shadows.uniforms, ...e.nearby, uLightDir: frame.uLightDir, uSunCol: e.plain.uSunCol, uGain: frame.uGain, uTime: frame.uTime, uPrevTime: frame.uPrevTime, uSlot: val(0), uLight: val(0), uTurn: val(new THREE.Matrix3()), uAt: val(new THREE.Vector3()), uEye: val(new THREE.Vector3()), uSunL: val(new THREE.Vector3()), uClip: val(M4()), uNow: val(M4()), uWas: val(M4()), uCut: val(new THREE.Vector4()), uBlow: val(new THREE.Vector4()), uFold: val(new THREE.Vector4()), uOrder: val(new THREE.Vector4()), uNear: val(0), uShow: val(0), uShare: val(0), uCloth: val(lin('#f1efe9')), tNoise };
     const mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'net', side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation, uniforms: u, vertexShader: VERT, fragmentShader: FRAG, defines: { NOISE: 1 } });
     this.list = Array.from({ length: NETS }, () => { const o = new THREE.Mesh(strip[0], mat); o.name = 'net'; o.matrixAutoUpdate = false; o.frustumCulled = false; o.visible = false; o.onBeforeRender = (_, __, cam) => this.tell(o, cam); e.forward.add(o); return o; });
-    return this.wait = compiled(e.r, mat).then(() => { this.on = true; if (!e.sets.includes(this)) e.sets.push(this); });
+    return this.wait = compiled(e.r, mat).then(() => { this.ok = true; if (!e.sets.includes(this)) e.sets.push(this); });
   }
   // How near the cloth comes to a place given in its own frame, as it hangs in this moment.
   away(q, p, t) { const x = Math.max(q.cut.x, Math.min(q.cut.y, p.x)), b = q.blow; let d = 1e9, last = null; for (let i = 0; i <= 8; i++) { const a = blown(q.cut.z * i / 8, b.w, x, b.x, b.z, t, b.y), c = [-a[1], q.fold.x + a[0]]; if (last) { const u = c[0] - last[0], v = c[1] - last[1], k = Math.max(0, Math.min(1, ((p.y - last[0]) * u + (p.z - last[1]) * v) / (u * u + v * v || 1))); d = Math.min(d, Math.hypot(p.x - x, p.y - last[0] - u * k, p.z - last[1] - v * k)); } last = c; } return d; }
   main(cam) {
-    if (!this.on) return; const zoom = Math.tan(cam.fov * Math.PI / 360) / Math.tan(25 * Math.PI / 180), t = frame.uTime.value, dt = t - frame.uPrevTime.value, s = this.engine.shutter, found = [], v = new THREE.Vector3(); for (const [part, list] of this.parts) if (part.r.slot >= 0) for (const q of list) { if ((q.at.distanceTo(cam.position) - q.reach) * zoom > FROM) continue; v.copy(cam.position).applyMatrix4(q.back); const d = this.away(q, v, t) * zoom; if (d < FROM) found.push({ q, d, slot: part.r.slot, room: v.z > q.fold.x - 0.02 }); }
+    if (!this.ok) return; const zoom = Math.tan(cam.fov * Math.PI / 360) / Math.tan(25 * Math.PI / 180), t = frame.uTime.value, dt = t - frame.uPrevTime.value, s = this.engine.shutter, found = [], v = new THREE.Vector3(); for (const [part, list] of this.parts) if (part.r.slot >= 0) for (const q of list) { if ((q.at.distanceTo(cam.position) - q.reach) * zoom > FROM) continue; v.copy(cam.position).applyMatrix4(q.back); const d = this.away(q, v, t) * zoom; if (d < FROM) found.push({ q, d, slot: part.r.slot, room: v.z > q.fold.x - 0.02 }); }
     // a moment of the shutter is short; between two pictures it is shut for longer, and that way does not count
     if (s?.raw) { if (s.i > 0 && dt > 0) this.step = dt; this.share = dt > 0 ? Math.min(1, (this.step || dt / s.n) / dt) : 0; } else this.share = 0;
     found.sort((a, b) => a.d - b.d); this.list.forEach((o, i) => { const f = found[i], m = nets.uNets.value[i]; o.visible = !!f; if (!f) { m.set(-1, -1, 1, 0); return; } const show = 1 - smooth(WHOLE, FROM, f.d); Object.assign(o, { net: f.q, slot: f.slot, show, near: 1 - smooth(SMALL[1], SMALL[0], f.d), geometry: this.strips[f.d < SMALL[0] ? 1 : 0], renderOrder: f.room ? 1 : -3 }); m.set(f.slot, f.q.light, 1 - show, f.q.air); nets.uRails.value[i * 2].copy(f.q.rail); nets.uRails.value[i * 2 + 1].copy(f.q.tall); });

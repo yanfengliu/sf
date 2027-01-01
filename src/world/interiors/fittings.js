@@ -4,6 +4,7 @@ import { blend, tone } from './pen.js';
 import { panelled } from './solids.js';
 import { packed } from './draught.js';
 import { stove } from './cooking.js';
+import { hungUp } from './rods.js';
 import { lampBall, lampCap, pinned, underLamp } from './family.js';
 import { PIECES, cloth, drawers, knob, legs, metal, paint, shelves, small, wood } from './pieces.js';
 
@@ -173,7 +174,7 @@ export const FITTINGS = {
   mailboxes(b) { const { pen, w, d, h } = b, y0 = 0.85, n = Math.max(2, Math.round(w / 0.13)), rows = 3; metal(b, '#a48b52', 90); pen.box(-w / 2, y0, -d / 2, w / 2, h, d / 2, { r: 0.004, skip: 'B' }); if (pen.lod < 2) for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const x = -w / 2 + 0.02 + (w - 0.04) * i / n, W = (w - 0.04) / n - 0.008, y = y0 + 0.02 + (h - y0 - 0.04) * j / rows, H = (h - y0 - 0.04) / rows - 0.008; pen.box(x, y, d / 2, x + W, y + H, d / 2 + 0.006, { r: 0.002, skip: 'B' }); if (!pen.lod) { const c = pen.c; pen.c = tone(c, 0.35); pen.box(x + W * 0.25, y + H * 0.62, d / 2 + 0.006, x + W * 0.75, y + H * 0.72, d / 2 + 0.0065, { skip: 'BUDLR' }); pen.c = c; } } },
   radiator(b) { const { pen, w, d, h, R } = b, n = Math.max(4, Math.round(w / 0.065)); if (R() < 0.6) metal(b, '#a9a695', 120); else paint(b, b.o.white, 110); for (let i = 0; i < n; i++) { const x = -w / 2 + w * (i + 0.5) / n; if (pen.lod > 1) continue; for (const z of [-0.055, 0.055]) { if (pen.lod) pen.box(x - 0.02, 0.07, z - 0.04, x + 0.02, h, z + 0.04); else pen.lathe(x, z, [[0.022, 0.12], [0.022, h - 0.06]], { n: 6 }); } if (!pen.lod) for (const [y, e] of [[h - 0.05, 1], [0.1, 1]]) pen.rod([x, y, -0.06], [x, y, 0.06], 0.027 * e, { n: 7 }).ball(x, y, 0.062, 0.027, { n: 7, rz: 0.02 }); } if (pen.lod > 1) pen.box(-w / 2, 0.06, -d / 2 + 0.02, w / 2, h, d / 2 - 0.02); for (const x of [-w / 2 + 0.03, w / 2 - 0.03]) pen.box(x - 0.015, 0, -0.07, x + 0.015, 0.08, 0.07); if (pen.lod < 2) { chrome(b); pen.rod([w / 2 + 0.05, 0, 0], [w / 2 + 0.05, 0.14, 0], 0.012).rod([w / 2 + 0.05, 0.12, 0], [w / 2 - 0.02, 0.12, 0], 0.012); pen.mat(M.PLASTIC, '#1b1b1c', 4, 90); pen.lathe(w / 2 + 0.05, 0, [[0.024, 0.15], [0.028, 0.165], [0.018, 0.18], [0, 0.182]], { n: 10 }); } pen.block(-w / 2, 0.08, -d / 2 + 0.02, w / 2, h, d / 2 - 0.02, 0.7); },
   // ---- what hangs in front of a window. The open share comes from the seed of the pane, so it is the same seen from the street. sill and head are the edges of the opening.
-  curtain(b) { const { pen, w, h, p, R } = b, s = p.style, seed = p.seed ?? 0, c = chanceOf(seed, 1), air = b.air, open = !!air?.k, pull = open ? air.lift : 0, deep = (p.deep ?? 100) / 1000, zp = -0.06 - deep + 0.095, y0 = 0, y1 = h, W = w / 2; // z of the glass side, just clear of the sashes
+  curtain(b) { if (b.p.style === 'hung') { hungUp(b); return; } const { pen, w, h, p, R } = b, s = p.style, seed = p.seed ?? 0, c = chanceOf(seed, 1), air = b.air, open = !!air?.k, pull = open ? air.lift : 0, deep = (p.deep ?? 100) / 1000, zp = -0.06 - deep + 0.095, y0 = 0, y1 = h, W = w / 2; // z of the glass side, just clear of the sashes
     // Fabric and pull cords over a moving door must clear its top rail.
     if (p.transom && h < 0.12) return; // no room for a rail, a hem and working fabric
     const hem = p.transom ? 0.02 : -Infinity;
