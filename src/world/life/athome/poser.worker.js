@@ -1,5 +1,6 @@
 // Works out the movements of people at home who are too far away for the crowd to pose them anew all the time (../athome.js): a few pictures of what they do, where they do it, which the page then blends into each other. The same code as the crowd's own runs here.
 //   { open: { people: [{ k, it, id }], things } } once, then { id, look, tall, age, seed, clip, on, x, y, z, heading, drop, n, step, at } → { id, n, step, rows: Float32Array of n poses in the world (../../assets/folk/pose.js, ROW), things: [[what they hold, how], …], items: [[{ id, bone, tint, m, narrow }, …], …], place }
+//   { more: [{ k, it, id }] }: people who came later (../../assets/folk/guests.js)
 //   n pictures, step seconds apart, the first one at second `at` of the clock
 import { Vector3 } from 'three';
 import { Crowd } from '../../assets/folk/crowd.js'; import { Clips } from '../../assets/folk/motion.js'; import { Build, ROW } from '../../assets/folk/pose.js'; import { DOING, Reel, SITS } from '../../assets/folk/reel.js'; import { Acts, sizes } from '../../assets/folk/act/index.js'; import { unpack } from '../../pack.js';
@@ -18,5 +19,5 @@ function solve(C, d) {
   return { id: d.id, n: d.n, step: d.step, rows, things, items, place: p.place ? Float64Array.from(p.place) : null };
 }
 onmessage = async ({ data: d }) => {
-  if (d.open) { crowd = open(d.open); return; } let out; try { out = solve(await crowd, d); } catch (e) { out = { id: d.id, error: String(e?.stack || e) }; } postMessage(out, out.rows ? [out.rows.buffer] : []);
+  if (d.open) { crowd = open(d.open); return; } if (d.more) { const { A } = await crowd; for (const v of d.more) if (!A.by[v.id]) { A.people.push(v); A.by[v.id] = v; } return; } let out; try { out = solve(await crowd, d); } catch (e) { out = { id: d.id, error: String(e?.stack || e) }; } postMessage(out, out.rows ? [out.rows.buffer] : []);
 };

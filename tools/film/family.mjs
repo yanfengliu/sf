@@ -6,13 +6,16 @@ import { cat } from './housecat.mjs';
 const at = s => 1000 + s;
 
 export const family = ({ KITCHEN }) => {
+  // Their looks are made for this flat and come only when it is cast (tools/bake/folk/family.mjs).
   const people = [
     // The grandmother pours hot water into the large teapot, one stream from before she is seen until after the lens has gone.
-    { age: 68, sex: 2, look: 'Female_Adult_14', does: 'brew', at: 'brew', clip: 'tea', near: [-281.88, 47, -69.5], on: { when: [at(-3), at(14)] } },
-    { age: 36, sex: 2, look: 'Female_Party_02', does: 'eat', at: 'chair', near: [-283.12, 47, -67.79], clip: 'eat' },
-    { age: 72, sex: 1, look: 'Male_Adult_03', does: 'read', at: 'tvsofa', near: [-292.56, 47, -65.28], clip: 'paper' },
+    { age: 68, sex: 2, look: 'Family_Grandmother', does: 'brew', at: 'brew', clip: 'tea', near: [-281.88, 47, -69.5], group: 1, on: { when: [at(-3), at(14)] } },
+    // Her daughter cuts the first mooncake into wedges; the blade goes in at 6.3, and when it is through she looks over at her mother. The two talk quietly.
+    { age: 36, sex: 2, look: 'Family_Daughter', does: 'eat', at: 'chair', near: [-283.12, 47, -67.79], group: 1, clip: 'mooncake', on: { over: [-281.9, 47.36, -69.45], at: at(6.3) } },
+    // The grandfather reads his Chinese paper, one leg over the other; he has just looked over at the boy and is back at his lines when the lens comes in by the window.
+    { age: 72, sex: 1, look: 'Family_Grandfather', does: 'read', at: 'tvsofa', near: [-292.56, 47, -65.28], clip: 'gazette', on: { leg: 1, over: [-289.15, 46.7, -64.9], at: at(1), slippers: true } },
     // Her grandson builds a bridge out of small bricks: at 3.7 one more is pressed onto its right tower.
-    { age: 7, sex: 1, look: 'Male_Child_02', tall: 150, does: 'toys', at: [-289.037, 45.95, -65.018], faces: [-289.41, 45.95, -64.685], clip: 'bridge', on: { at: at(3.7) } }];
+    { age: 7, sex: 1, look: 'Family_Boy', does: 'toys', at: [-289.037, 45.95, -65.018], faces: [-289.41, 45.95, -64.685], clip: 'bridge', on: { at: at(3.7) } }];
   return {
     flat: { kind: 'home', house: 77, from: 0, to: KITCHEN + 1.5, open: [{ no: 0, t: .2 }, { no: 18, t: KITCHEN - .4 }], homes: [{ live: true, people }] },
     cat,
