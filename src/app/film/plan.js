@@ -133,10 +133,11 @@ const gcd = (a, b) => b ? gcd(b, a % b) : a;
 
 // ---- light that was measured beforehand
 // light: { of: mark of the plan it was measured for, V: [[second of the film, exposure in stops, contrast, strength of colours, gains for red, green, blue], ...] }. Film.meter() makes it. Without it the camera gets used to every change of light a second late, like an eye.
-// mark: changes with whatever the light may depend on, not with the size and number of the pictures or how long the shutter is open.
-export const mark = ({ light, name, size, fps, samples, ...film }) => { let h = 2166136261; const s = JSON.stringify(film, (k, v) => k === 'shutter' ? undefined : v); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
+// grade: { ev, contrast, colour, cool }, how the whole film is printed on top of that: stops brighter, times as much contrast and strength of colours, and how far the camera goes along with the colour of the light (1: as it usually does, 0: not at all, evening sun stays as warm as it is).
+// mark: changes with whatever the light may depend on, not with the size and number of the pictures, how long the shutter is open or how the film is printed.
+export const mark = ({ light, grade, name, size, fps, samples, ...film }) => { let h = 2166136261; const s = JSON.stringify(film, (k, v) => k === 'shutter' ? undefined : v); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
 export function irisOf(film) {
-  const V = film.light?.V; if (!V?.length) return null; return t => { let a = 0, b = V.length - 1; if (t <= V[a][0]) return V[a].slice(1); if (t >= V[b][0]) return V[b].slice(1); while (b - a > 1) { const m = a + b >> 1; if (V[m][0] <= t) a = m; else b = m; } const k = (t - V[a][0]) / (V[b][0] - V[a][0]); return V[a].slice(1).map((v, i) => v + (V[b][i + 1] - v) * k); };
+  const V = film.light?.V, { ev = 0, contrast = 1, colour = 1, cool = 1 } = film.grade ?? {}, print = ([e, c, s, ...gains]) => [e + ev, c * contrast, s * colour, ...gains.map(g => g ** cool)]; if (!V?.length) return null; return film.grade ? t => print(at(t)) : at; function at(t) { let a = 0, b = V.length - 1; if (t <= V[a][0]) return V[a].slice(1); if (t >= V[b][0]) return V[b].slice(1); while (b - a > 1) { const m = a + b >> 1; if (V[m][0] <= t) a = m; else b = m; } const k = (t - V[a][0]) / (V[b][0] - V[a][0]); return V[a].slice(1).map((v, i) => v + (V[b][i + 1] - v) * k); }
 }
 // Evens measurements out over `soft` seconds to both sides, so that the iris opens and closes before the light changes and nothing pumps. cuts: seconds at which a new picture begins; nothing is carried across those.
 export function even(rows, soft = 0.3, cuts = []) {
