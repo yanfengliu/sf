@@ -4,6 +4,7 @@ import { shade } from './parts.js';
 import { chinatown } from './china.js';
 import { quarter } from './shops.js';
 import { dressed } from './skyline.js';
+import { knownAt } from './known.js';
 import { aloft } from './towers.js';
 import { ACCENTS, DOORS as FRONTDOORS, PAINTS, TILES, TYPES, WHITES as OFFWHITES, paintAt } from './types.js';
 
@@ -20,7 +21,7 @@ const WHITES = ['F3F0E7', 'EFE9DA', 'F6F4EE', 'EAE3D2', 'E6E2D8'], SASH = ['F1EE
 
 export function styleOf(r) {
   if (r.base) return aloft(styleOf(r.base)); // a tower on a house
-  if (r.type !== undefined && !r.o2?.kind) return typed(r, r.o2 || {});
+  if (r.type !== undefined && !r.o2?.kind) { const k = knownAt(r.o[0], r.o[1])?.set; return typed(r, k ? { ...k, ...r.o2 } : r.o2 || {}); } // records of the city have met known.js already (town/record.js), those of the first area (buildings.bin) have not
   const R = rng(r.seed * 7919 + 13), o = r.o2 || {}, year = o.year || r.year || (r.area > 420 ? 1927 : [1908, 1912, 1924, 1937, 1955][Math.floor(R() * 5)]), big = r.area > 430 || r.un >= 9 || (r.tall ?? r.h) > 17.5;
   let kind = o.kind || (big ? (year < 1945 ? 'apartment' : year < 1985 ? 'slab' : 'modern') : year < 1922 ? 'edwardian' : year < 1945 ? 'marina' : year < 1983 ? 'mid' : 'modern'); if (!o.kind && kind === 'edwardian' && R() < 0.16) kind = 'marina';
   const st = { kind, year, big, R, seed: r.seed }, white = hex(pick(R, WHITES)); const old = kind === 'edwardian', pal = old ? PAINT.old : kind === 'marina' || kind === 'apartment' ? PAINT.marina : kind === 'modern' ? PAINT.modern : PAINT.mid;
@@ -45,7 +46,7 @@ export function styleOf(r) {
 }
 // What a region says about a house of its own goes last.
 function override(st, W, o) {
-  for (const k of ['wallMat', 'op', 'hang', 'winW', 'winH', 'sillH', 'gap', 'fh', 'gh', 'cornice', 'parapet', 'balcony', 'escape', 'entryArch', 'bays', 'board', 'late', 'balconet', 'glazed']) if (o[k] !== undefined) st[k] = o[k]; if (o.iron) st.iron = hex(o.iron); if (o.brick && (st.type !== undefined || o.brick === 'painted')) { st.wallMat = MAT.BRICK; st.board = o.brick === 'painted' ? 6 : 1; } if (o.win) Object.assign(W, o.win); if (o.tileCol) st.tileCol = hex(o.tileCol); if (o.gar) st.garCol = hex(o.gar); if (o.roof) st.roofCol = hex(o.roof); if (o.timber) st.timber = hex(o.timber); if (o.pergola) st.pergola = hex(o.pergola); W.sashCol = st.sash; if (o.trim) { W.trimCol = st.trimCol; if (W.revealMat !== MAT.STUCCO) W.revealCol = st.trimCol; } if (o.kind && o.wallMat !== undefined) st.sideMat0 = o.wallMat;
+  for (const k of ['wallMat', 'op', 'hang', 'winW', 'winH', 'sillH', 'gap', 'fh', 'gh', 'cornice', 'parapet', 'balcony', 'escape', 'entryArch', 'bays', 'board', 'late', 'balconet', 'glazed', 'sideBoard', 'yardEnd']) if (o[k] !== undefined) st[k] = o[k]; if (o.iron) st.iron = hex(o.iron); if (o.brick && (st.type !== undefined || o.brick === 'painted')) { st.wallMat = MAT.BRICK; st.board = o.brick === 'painted' ? 6 : 1; } if (o.win) Object.assign(W, o.win); if (o.tileCol) st.tileCol = hex(o.tileCol); if (o.gar) st.garCol = hex(o.gar); if (o.roof) st.roofCol = hex(o.roof); if (o.timber) st.timber = hex(o.timber); if (o.pergola) st.pergola = hex(o.pergola); W.sashCol = st.sash; if (o.trim) { W.trimCol = st.trimCol; if (W.revealMat !== MAT.STUCCO) W.revealCol = st.trimCol; } if (o.kind && o.wallMat !== undefined) st.sideMat0 = o.wallMat;
 }
 
 // ---- Houses whose kind the bake knows (types.js). r.mood: 1 where paint is refined, 2 where it is bold; r.yard: metres before the front door.

@@ -81,11 +81,11 @@ export function fitFront(F, w) {
   hang(F, w, solid, free);
 }
 
-// A wall that faces a yard, a lane or the neighbor. nb: height of the neighbor's roof where one stands against it; flats: homes in the house
+// A wall that faces a yard, a lane or the neighbor. nb: height of the neighbor's roof where one stands against it; bare: he ends so many metres before the wall does, counted from its first end or, below 0, from its last; flats: homes in the house
 export function fitSide(F, w) {
   const { L, lo, top, holes, seed, nb, lod } = w; if (L < 2.4) return;
   const g = F.g, R = rng(seed * 353 + Math.round(L * 11) + 5), sd = seed & 255, free = (a, b, y0, y1) => a > 0.05 && b < L - 0.05 && !hits(holes, a, b, y0, y1), foot = s => nb === undefined ? lo(s) : Math.max(nb, lo(s)), pick = l => l[Math.floor(R() * l.length)], tone = R() < 0.55 ? shade(w.col, 0.93) : pick(GREY);
-  if (nb !== undefined) { if (top(L / 2) - nb < 0.6) return; g.pen(MAT.DARK, R() < 0.7 ? TAR : [150, 150, 146], sd); F.front(0.02, L - 0.02, nb - 0.4, nb + 0.14 + 0.08 * R(), 0.006); }
+  if (nb !== undefined) { if (top(L / 2) - nb < 0.6) return; g.pen(MAT.DARK, R() < 0.7 ? TAR : [150, 150, 146], sd); F.front(Math.max(0.02, w.bare ?? 0), L - 0.02 + Math.min(0, w.bare ?? 0), nb - 0.4, nb + 0.14 + 0.08 * R(), 0.006); }
   const n = nb === undefined ? Math.max(1, Math.round(L / 9)) : 0; for (let i = 0; i < n; i++) if (R() < 0.66) for (const s of [clamp(L * (i + 0.5) / n + (R() - 0.5) * 3, 0.22, L - 0.22), R() < 0.5 ? 0.2 : L - 0.2]) if (free(s - 0.09, s + 0.09, foot(s), top(s))) { pipe(F, s, foot(s), top(s) - 0.12, tone, sd, lod, 0.04); break; }
   const M = rng(seed * 733 + Math.round(L * 5)), k = Math.min(w.flats, 8); if (nb === undefined && k > 2 && M() < 0.3) for (const s of [0.9, L - 0.9 - 0.3 * k]) { // the meters
     const b = s + 0.3 * k, y = Math.max(lo(s), lo(b)) + 1.05; if (s < 0.2 || !free(s - 0.1, b + 0.1, y - 0.15, y + 0.75)) continue;

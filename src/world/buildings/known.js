@@ -13,6 +13,7 @@
 // Photographs are for study only; each entry names those it was learned from.
 import { SKYLINE } from './skyline.js';
 import { T } from './types.js';
+import { MAT } from './geo.js';
 // The Painted Ladies on Alamo Square, 710 to 720 Steiner Street, by Matthew Kavanaugh; photographs at the top of ladies.js.
 const lady = (no, x, z, year, wall, trim, sash, door, roof, edge, center, width, extra) => ({ at: [x, z], type: T.QUEEN_ANNE, gar: [[edge, center, width]], name: `Painted Lady, ${no} Steiner Street`, front: [-0.9876, 0.157], set: { ...extra, traced: 'lady' + no, year, wall, side: wall, trim, sash, door, roof, winW: 0.9, winH: 1.85 } });
 export const KNOWN = [
@@ -104,6 +105,8 @@ export const KNOWN = [
   { at: [-4969.9, -590.9], type: T.OFFICE_STUCCO, name: 'Toll plaza offices of the Golden Gate Bridge', front: [0.756, -0.654], set: { shop: 0, wall: 'D9CBAF', side: 'D9CBAF', trim: 'A34E35', sash: '8E4431', door: '8E4431', iron: 'A34E35', cornice: 'eave', gh: 1.6, fh: 3.7, winW: 0.95, winH: 2.1, sillH: 0.3, gap: 2.6, balconet: { p: 0.8, h: 0.92, d: 0.34, from: 2 }, roof: 'A9A7A1' } },
   // A brick house on Grant Avenue whose flats a film looks into in the evening (docs/work/showcase.md): nobody has drawn the curtains.
   { at: [1157, 855], set: { hang: 0 } },
+  // 2750 Polk Street, an apartment house of 1923 on Russian Hill: smooth taupe stucco in front, its frames off-white (KartaView, 2016); what its sides wear is not known, boards were the rule. The film of docs/work/showcase.md leaves a kitchen window a metre and a half from the end of its side wall: two metres and a half of it stand free there, and everything such a wall can have hangs on them (yardend.js).
+  { at: [-289.4, -77.3], name: '2750 Polk Street', set: { wall: 'A89987', trim: 'E8E4DA', side: 'C6BCA4', sideMat: MAT.SIDING, sideBoard: 2, yardEnd: 2.6 } },
   // Buildings newer than the city's survey, found late (tools/bake/houses/stock.mjs): what the lot's old record cannot say.
   { at: [-238.25, 1715.5], type: T.CLINIC, name: 'CPMC Van Ness Campus', set: { wall: 'C9C7C0' } }, { at: [1485, 1707.25], type: T.TOWER_NEW, name: 'Four Seasons Private Residences' }, { at: [541.5, 2565.5], type: T.TOWER_NEW, name: '33 8th at Trinity Place' },
   { at: [956.5, 2064.75], type: T.OFFICE_GLASS, name: 'Livat Mall' }, { at: [-3407, 4177.5], type: T.PARKING, name: 'UCSF Main Parking Garage' }, { at: [-529.75, 2593], type: T.CONDO_NEW, name: '555 Fulton' },
