@@ -224,7 +224,7 @@ Whoever the record says is at home is seen in their room, doing what they do the
 | --- | --- |
 | `at(i)` | everybody who is at home there now, seen or not: what they do, where, in which pose |
 | `await all(i)` | waits until the rooms stand and everybody who can be seen is in them |
-| `missing()` | how many people one would make out in this very picture are still on their way; `src/app/film/clock.js` waits for them. Past a lens faster than 40 m/s only those count who are still in view a quarter of a second later |
+| `missing()` | how many people one would make out in this very picture are still on their way, and how much of what shows only from near by of anybody in the city the lens comes close to now or in the next three seconds (`lens.js`, `../assets/folk/near.js`); `src/app/film/clock.js` waits for them. Past a lens faster than 40 m/s only those count who are still in view a quarter of a second later |
 | `cast(i, homes)` | other people instead of the residents, `null`: the residents again. In such a house no lamp burns that nobody needs |
 | `act(i, t, eye, seen)` | what those people do besides at second `t` of the film, before every picture; `seen`: name → place of whoever else is in the film and may be looked at |
 | `gaze(p, words, t, eye, where)` | the same for anybody else a film has put somewhere, on a roof for instance |
