@@ -2,12 +2,12 @@
 // node tools/film/flight.mjs [out.json]     writes films/showcase-flight.json. Its light has to be measured again then: node tools/film.mjs showcase-flight --meter
 // A place of the camera is [second, x, y, z, room, far]: room: metres the way may pass from it, far: metres to what is looked at there, from which follows how much hurry is calm (smooth.mjs). The city's time and the film's are the same here.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { curve } from '../../src/app/film/plan.js'; import { frameOf } from '../../src/app/film/cast.js'; import { bow, THROUGH } from '../../src/world/assets/cars/through.js'; import { crowd, climbs } from './crowd.mjs'; import { calmest } from './smooth.mjs';
+import { curve } from '../../src/app/film/plan.js'; import { frameOf } from '../../src/app/film/cast.js'; import { bow, THROUGH } from '../../src/world/assets/cars/through.js'; import { crowd, climbs } from './crowd.mjs'; import { family } from './family.mjs'; import { calmest } from './smooth.mjs';
 const { sin, cos, PI, hypot, atan2, asin, min, max, floor } = Math, D = PI / 180, add = (a, ...b) => a.map((v, i) => v + b.reduce((s, q) => s + q[i], 0)), mul = (a, k) => a.map(v => v * k), sub = (a, b) => a.map((v, i) => v - b[i]), r4 = L => L.map(v => +v.toFixed(4)), r2 = v => +v.toFixed(2);
 const dir = (h, p = 0) => [sin(h * D) * cos(p * D), sin(p * D), -cos(h * D) * cos(p * D)], facing = d => [atan2(d[0], -d[2]) / D, asin(d[1] / hypot(...d)) / D]; // degrees from north to the east, degrees upwards
 const line = (L, tame = true) => { const c = L[0].slice(1).map((_, k) => curve(L.map(r => r[0]), L.map(r => r[k + 1]), false, tame)); return t => c.map(f => f(t)); }; // rows [second, numbers...] -> numbers at a second
 
-const LENS = 23, DAY = 268, HOUR = 15.5, END = 60; // millimetres; a fair day in late September, the sun in the southwest: behind us all the way, and straight into the front window
+const LENS = 23, DAY = 268, HOUR = 16.7, END = 60; // millimetres; Friday, 25 September 2026, the day of the Mid-Autumn Festival. At 16:42 the sun stands 26 degrees high in the southwest by west: straight into the front window and deep into the room behind it
 // When the lens is where: out of the kitchen window, beside the cable car, out of it again, beside the car, and out of that
 const KITCHEN = 11.2, CAB = 25, STREET = 27.8, CAR = 35.4, OUT = 40, after = (t0, L) => L.map(([t, ...v]) => [t0 + t, ...v]); // every chapter counts its own seconds from there
 
@@ -79,18 +79,10 @@ P.sort((a, b) => a.t - b.t);
 
 // ---- who is on the way, in seconds of the film
 const BLOCK = { from: CAB - 3, to: OUT + 8 }; // the crooked block has its visitors, and four more cars creep down before and behind ours
-const people = [
-  { age: 67, sex: 2, look: 'Female_Adult_14', does: 'brew', near: [-281.88, 47, -69.5] },
-  { age: 29, sex: 2, look: 'Female_Party_02', does: 'eat', at: 'chair', near: [-283.12, 47, -67.79], clip: 'eat' },
-  { age: 71, sex: 1, look: 'Male_Adult_03', does: 'read', at: 'tvsofa', near: [-292.56, 47, -65.28], clip: 'paper' },
-  { age: 7, sex: 1, look: 'Male_Child_02', tall: 150, does: 'toys', at: [-289.037, 45.95, -65.018], faces: [-289.41, 45.95, -64.685], clip: 'bricks', on: { reach: .5, aside: -.06, falls: 1000 /* the film puts in the exact second */ } }];
 const cast = {
   car: { kind: 'ev', mirror: r2(CAR + 1.6), tint: 'pale teal', windows: 'front', path: 'crooked', ...IN_CAR, seed: 4, crew: { riders: 1, empty: ['front', 'backR', 'backM'], tall: { backL: .82 } /* a child of about seven, on a seat for children, behind whoever drives */, look: { backL: [-8, 1.3, -3] } } },
   cab: { kind: 'powell', mirror: r2(CAB + 1), path: 'hyde', ...IN_CAB, through: 'west', number: 23, seed: 3, crew: { who: { benchR1: 'Business_Female_04', benchR2: 'Female_Child_02', benchL1: 'Business_Male_06', boardL2: 'Female_Adult_04', boardL7: 'Male_Adult_05' }, empty: ['benchR3', 'benchR4', 'boardR2', 'boardR3', 'boardR4', 'boardR5'], moved: { benchR1: -.04, benchR2: -.14, benchL1: -.04, benchL3: -.22 }, bag: 'benchL3', tall: { benchR2: .82 } } },
-  flat: { kind: 'home', house: 77, from: 0, to: KITCHEN + 1.5, open: [{ no: 0, t: .2 }, { no: 18, t: KITCHEN - .4 }], pour: KITCHEN - 1.2, bricks: 3.1, homes: [{ people }] },
-  cat: { kind: 'cat', hair: 'short', coat: 'orange', seed: 3, pose: 'drapeR', at: [-290.694, 46.713, -64.888], dir: .164, from: 0, to: 4.3, keys: [ // its chin on its paw, its face to the window: it hears us, opens its eyes, lifts its head a little and follows us as we pass. The highest lift has to be a small turn: with that one its coat and its shade on the chair are made
-    { t: 0, open: [.1, .12], ear: [[10, 2, 0], [-4, 0, 0]], tail: [0, 0], head: [0, 0, 0], look: [0, 0], third: [.5, .5], pupil: 2.2, gaze: [0, 0] }, { t: 1, ear: [[-4, 0, 0], [-4, 0, 0]], open: [.2, .2], head: [0, 0, 0] },
-    { t: 1.5, open: [.75, .75], third: [.15, .15], gaze: [6, 4], head: [0, 0, 0] }, { t: 2.2, open: [.92, .92], third: [.06, .06], head: [4, -7, 0], look: [4, -5], gaze: [7, 5], pupil: 1.9 }, { t: 3, head: [10, -10, -2], look: [10, -8], gaze: [12, 12], tail: [6, 14] }, { t: 3.6, head: [16, -8, -3], look: [18, -6], gaze: [16, 16] }, { t: 4.2, head: [18, -6, -3], look: [22, -4], gaze: [16, 10], tail: [-4, 4] }] },
+  ...family({ KITCHEN }),
   terrace: { kind: 'person', who: 'Business_Male_07', does: 'coffee', at: [-265.842, 55.22, -84.92], faces: 178.9, drop: .51, on: { table: .74, reach: .5, back: .17 }, from: KITCHEN - 2, to: 16, seed: 92 },
   stairs: { kind: 'person', who: 'Sports_Male_04', at: [-278.67, 49.74, -79.83], faces: 80.6, does: 'drink', from: KITCHEN - 2, to: 15, seed: 91 },
   ...crowd({ ...BLOCK, gap: [2.3, 4.2] }),

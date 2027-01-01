@@ -822,6 +822,6 @@
     "queue4": {"kind":"suv","path":"crooked","t":38,"from":34.4,"seed":34,"crew":{"riders":1}}
   },
   "shots": [
-    {"name":"From one window","length":60,"day":268,"hour":15.5,"through":true,"fade":{"in":0.3,"out":0.6},"events":[{"t":55.2,"say":"© OpenStreetMap contributors, City and County of San Francisco, USGS","place":"corner","for":4.2,"size":0.62,"ink":0.95}]}
+    {"name":"From one window","length":60,"day":268,"hour":16.7,"through":true,"fade":{"in":0.3,"out":0.6},"events":[{"t":55.2,"say":"© OpenStreetMap contributors, City and County of San Francisco, USGS","place":"corner","for":4.2,"size":0.62,"ink":0.95}]}
   ]
 }

@@ -2,11 +2,12 @@
 //   node tools/film/look.mjs way <film.json> [from] [to] [--step 0.25]                where the lens is, where it looks, how fast it flies and turns, and how many pixels of a 4K picture that blurs. Needs no browser
 //   node tools/film/look.mjs hops <film.json> [--port 5219]                           flies the whole film in the page, picture by picture, and prints where the lens hops or its view jerks, and how far the plan is wrong about where a car stands that carries it. Draws nothing, takes a few seconds
 //   node tools/film/look.mjs clear <film.json> [from] [to] [--port 5219] [--all]      how much room it has to roofs, walls, crowns and the ground: prints what is close. Draws nothing
-//   node tools/film/look.mjs sheet <film.json> <sheet.jpg> <from> <to> <step> [--port 5219] [--fps 10] [--samples 4] [--size 960x540] [--cols 5] [--cell 576] [--keep folder]      plays that passage and lays one picture every `step` seconds side by side
+//   node tools/film/look.mjs sheet <film.json> <sheet.jpg> <from> <to> <step> [--port 5219] [--fps 10] [--samples 4] [--size 960x540] [--cols 5] [--cell 576] [--keep folder] [--light light.json]      plays that passage and lays one picture every `step` seconds side by side
 // hops, clear and sheet work in a page that is open already (tools/shotd.mjs, SF_PORT and SF_URL say which): a passage of seven seconds takes about two minutes. Put `node tools/heavy.mjs look --warm 1 --as <role> --` before a sheet.
+// --keep writes the pictures themselves into a folder, as large as --size says. --light takes the light of an earlier measurement (.cache/film/flat-light.json for the flat), so that exposure does not jump about.
 // Somebody who carries the lens stands where `stands` of the tool says that made the film (flight.mjs, calm.mjs or route.mjs, by the name of the file); in another film such moments are left out.
 import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path';
-import { filmOf, view } from '../../src/app/film/plan.js';
+import { filmOf, mark, view } from '../../src/app/film/plan.js';
 const { hypot, atan, atan2, asin, acos, min, max, round, PI } = Math, R = 180 / PI, [what, ...rest] = process.argv.slice(2), o = {}, pos = []; for (let i = 0; i < rest.length; i++) if (!rest[i].startsWith('--')) pos.push(rest[i]); else if (rest[i] === '--all') o.all = true; else o[rest[i].slice(2)] = rest[++i];
 const file = pos[0]; if (!['way', 'hops', 'clear', 'sheet'].includes(what) || !file) { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').slice(0, 7).join('\n')); process.exit(1); }
 const film = JSON.parse(fs.readFileSync(file, 'utf8')), port = +(o.port ?? process.env.SF_PORT ?? 5219);
@@ -37,6 +38,7 @@ if (what === 'clear') {
   for (const m of o.all ? all : close) console.log(m.length === 1 ? `${m[0].toFixed(2).padStart(5)} s  carried by somebody` : `${m[0].toFixed(2).padStart(5)} s  ${m[1].toFixed(2).padStart(6)} m above the ${m[2].padEnd(6)}  wall ${far(m[3])}  crown ${far(m[4])}  at ${m[5].map(v => v.toFixed(1)).join(', ')}`); console.log(`${close.length} of ${all.length} moments are close to something`);
 }
 if (what === 'sheet') {
+  if (o.light) { const L = JSON.parse(fs.readFileSync(o.light, 'utf8')); film.light = { ...L, of: mark(film) }; } // the light of the film as it was measured before the last changes: the pictures are then as bright as in the film, instead of as bright as an eye would have them that has just opened
   const { default: sharp } = await import('sharp'), [, out, from, to, step] = pos, fps = +(o.fps ?? 10), samples = +(o.samples ?? 4), [w, h] = (o.size ?? '960x540').split('x').map(Number), t0 = Date.now(); if (!(+step > 0)) throw new Error('sheet <film.json> <sheet.jpg> <from> <to> <step>');
   // A draft has fewer pictures a second, and each has to look like one of the finished film: the same share of a second is caught, at every point of the camera.
   const share = fps / (film.fps ?? 60); film.shutter = max(1, (film.shutter ?? 180) * share); for (const p of film.camera ?? []) if (p.shutter != null) p.shutter = max(1, p.shutter * share);
