@@ -1,10 +1,11 @@
 // The people at home come with the rooms: before those open nobody can be seen indoors, so until then the page loads none of it.
 //   athome(sf, engine, crowd) → crowd       sf.athome is there from the beginning, because a film says early whom it wants to have at home: that is kept and done once the rest has come. As soon as there are rooms a picture waits for it (missing); whatever else is asked before finds nobody
-const nap = ms => new Promise(ok => setTimeout(ok, ms));
+// If it does not come, because the network was gone for a moment, it is asked for again after PAUSE milliseconds, then after four times as long and so on. Pictures wait for the first TRIES times only. A browser remembers that a module has not come and never asks for it again by the same address: the next time it needs another one, made from the one in its complaint.
+const nap = ms => new Promise(ok => setTimeout(ok, ms)), TRIES = 3, PAUSE = 2000, fetched = (n, why) => { const at = n && /https?:\S+?\.js(\?\S*)?/.exec(why?.message ?? '')?.[0]; return at ? import(/* @vite-ignore */ `${at}${at.includes('?') ? '&' : '?'}again=${n}`) : import('../athome.js'); };
 
-export function athome(sf, engine, crowd, load = () => import('../athome.js')) {
-  const step = crowd.update.bind(crowd), calm = crowd.settle.bind(crowd), asked = []; let real = null, coming = null, lost = false;
-  const begin = () => coming ??= load().then(m => { m.athome(sf, engine, crowd); real = sf.athome; for (const k in gate) if (k !== 'crowd') gate[k] = (...a) => real[k](...a); for (const [k, a] of asked) real[k](...a); }).catch(e => { lost = true; console.error('[sf] people at home', e); });
-  const gate = sf.athome = { crowd, missing: () => (sf.inside && !lost ? (begin(), 1) : 0), cast: (...a) => { asked.push(['cast', a]); }, eyes: (...a) => { asked.push(['eyes', a]); }, act() {}, gaze() {}, at: () => [], round: () => -1, settle: async () => false, all: async (...a) => { while (!sf.inside) await nap(50); await begin(); return real ? real.all(...a) : []; } };
-  crowd.update = (dt, clock) => { if (sf.inside) begin(); step(dt, clock); }; crowd.settle = async first => { if (sf.inside) { await begin(); real?.attach(); } return calm(first); }; return crowd;
+export function athome(sf, engine, crowd, load = fetched, pause = PAUSE) {
+  const step = crowd.update.bind(crowd), calm = crowd.settle.bind(crowd), asked = []; let real = null, coming = null, fails = 0, again = 0, why = null;
+  const begin = () => (coming || performance.now() < again ? coming : coming = load(fails, why).then(m => { m.athome(sf, engine, crowd); real = sf.athome; for (const k in gate) if (k !== 'crowd') gate[k] = (...a) => real[k](...a); for (const [k, a] of asked) real[k](...a); }).catch(e => { coming = null; why = e; again = performance.now() + pause * 4 ** Math.min(fails++, TRIES); console.error('[sf] people at home', e); })), sure = async () => { while (!real && fails < TRIES) { await begin(); if (!real) await nap(50); } };
+  const gate = sf.athome = { crowd, missing: () => (sf.inside && fails < TRIES ? (begin(), 1) : 0), cast: (...a) => { asked.push(['cast', a]); }, eyes: (...a) => { asked.push(['eyes', a]); }, act() {}, gaze() {}, at: () => [], round: () => -1, settle: async () => false, all: async (...a) => { while (!sf.inside) await nap(50); await sure(); return real ? real.all(...a) : []; } };
+  crowd.update = (dt, clock) => { if (sf.inside) begin(); step(dt, clock); }; crowd.settle = async first => { if (sf.inside) { await sure(); real?.attach(); } return calm(first); }; return crowd;
 }
