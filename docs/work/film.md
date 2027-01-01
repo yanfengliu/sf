@@ -39,6 +39,7 @@ The first is quick and small (960 by 540, 30 pictures a second), with twelve pic
 | `roll`, `ev`, `shutter` | lean in degrees, brighter or darker in stops, blur of movement (0 freezes it) |
 | `hold`, `lift` | 0 to 1: bring down what is much brighter than the middle of the picture and bring up what is much darker, the way a grader keeps the street behind a window. A room by day about 0.6 and 0.25, lit windows at dusk 0.45 and 0.15, a street 0.2 and 0.2. Above 0.8 a picture looks flat |
 | `crisp` | 0 to 1: the finest shade of the sun in the four metres round what the camera is about to pass, also for a wide lens. For washing, leaves or railings within two and a half metres of the lens; 0 is right everywhere else: two more maps are drawn with every picture meanwhile |
+| `shade` | 0.5 to 4, usually 1: how far the widest map of the sun's shade reaches, times 520 metres to every side. Farther away only solid bodies throw shade, no bridges and no wires: over water a bridge wants 2.5 to 3. Everything between 150 metres and there gets coarser edges by the same factor |
 | `air` | seconds of wind on top of the clock, 0 by itself | how far the high clouds and the fog have moved on. The wind blows with the clock, not with `hour`: where hours pass in seconds, give it here how much of that the sky should show. 14 seconds of wind in a second look right round a sunset; more than 45 and the clouds race |
 
 Lens, aperture, speed and the rest run smoothly from point to point and never beyond what you wrote. The path of the camera is a curve through its points.

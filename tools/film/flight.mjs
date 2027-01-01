@@ -74,6 +74,7 @@ dial('hold', [[0, .6], [1.3, .6], [2.4, .5], [KITCHEN - 1, .5], [KITCHEN, .4], [
 dial('lift', [[0, .5], [1.2, .5], [2.2, .28], [2.6, .25], [6.6, .3], [KITCHEN - 1, .25], [KITCHEN, .15], [KITCHEN + 1.2, .08], [CROSS - 2.2, .08], [CROSS - .3, .24], [CROSS + .2, .24], [CROSS + 1.6, .08], [CAR - .2, .08], [CAR + 1.2, .28], [OUT - .8, .28], [OUT + .8, .08]]);
 dial('ev', [[0, 0], [5.6, .1], [8.6, .2], [KITCHEN - .6, .1], [KITCHEN + .4, -.2], [KITCHEN + 1.9, -.35], [CROSS - 2.2, -.25], [CROSS - .2, -.05], [CROSS + .2, -.05], [CROSS + 1.8, -.25], [CAR, -.2], [CAR + 1.3, 0], [OUT - .8, 0], [OUT + 1, -.25], [END, -.3]]);
 dial('crisp', [[0, 1], [KITCHEN + .6, 1], [KITCHEN + .9, 0], [CAR + .6, 0], [CAR + .9, 1], [OUT - .2, 1], [OUT + .1, 0]]);
+const BRIDGE = TOUR.stops.find(s => s[1] === 'Golden Gate Bridge')[0]; dial('shade', [[BRIDGE - 10, 1], [BRIDGE - 4.5, 2.5], [END, 3]]); // its deck shades the water for more than a kilometre, and the heights of the city know nothing of bridges
 P.sort((a, b) => a.t - b.t);
 
 // ---- who is on the way, in seconds of the film
