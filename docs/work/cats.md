@@ -1,8 +1,8 @@
 # Cats
 
-Code: `src/world/assets/cats.js` and `src/world/assets/cats/`. Test page: `/stage.html?asset=cats`. Test without a browser: `node tools/cattest.mjs` (about 20 seconds).
+Code: `src/world/assets/cats.js` and `src/world/assets/cats/`. Test page: `/stage.html?asset=cats`. Test without a browser: `node tools/cattest.mjs` (58 tests, 20 to 40 seconds).
 
-There are two uses: one cat that a lens comes close to (the film: half asleep on the back of the blue chair in house 77), and the cats of the ordinary city, which are where they are by rule. Both are the same animal, grown by the same code; only the number of hairs differs.
+There are two uses: one cat that a lens comes close to (the film: asleep in a ring on a folded blanket in an armchair of the flat, house 77; before that half asleep on the back of the blue chair), and the cats of the ordinary city, which are where they are by rule. Both are the same animal, grown by the same code; only the number of hairs differs.
 
 ## How to use them
 
@@ -16,11 +16,12 @@ c.remove();
 ```
 
 - `kind`: `short`, `slim` or `long` hair. `coat`: orange, tabby, tabbywhite, black, tuxedo (black and white), tortie, calico, grey, seal. `seed`: where the white ends and how the stripes run.
-- `pose`: `drape` (along the top of the back of an armchair), `loaf`, `sit`, `wash`, `side`, `curl`, `stand`. `at` is where the pose stands: for `drape` the middle of the top of the chair's back, for the others the ground under its middle. `dir` is the way it looks: 0 is +z, turning to +x.
+- `pose`: `ring` (asleep in a ring on a folded blanket, see below), `drape` (along the top of the back of an armchair), `loaf`, `sit`, `wash`, `side`, `curl`, `stand`. `at` is where the pose stands: for `drape` the middle of the top of the chair's back, for the others the ground under its middle. `dir` is the way it looks: 0 is +z, turning to +x.
 - `keys`: `[{ t, open: [left, right], ear: [[turn, tilt, fold], …], head, look: [to its left, down], tail: [side, up], pupil, third, gaze }]`, every key at its own clock; what a key leaves out goes on as before. Lids open from 0 to 1, `third` is the inner lid, `pupil` half its width in millimetres, all turns in degrees. `head` turns the head on the neck, `look` the whole neck.
 - A cat whose keys lift its head by more than three degrees is grown with the head nearly all the way up (`lift` in `still.js`), so that there is fur where the chin lay; at rest it lies as the pose says.
 - `seen`: places of the lens. What none of them can see grows no hair, which saves time and memory. `loose`: how many single hairs lie beside it on what it lies on (6 for one in a room, only where the cloth faces up). The blue chair in house 77 brings 14 more of its own, on the ridge where the cat rubs (`backRest` in `src/world/interiors/pieces.js`).
 - `behind`: a window that stands in its eyes, `{ at: its middle, along: [x, z] the way it runs, wide, high, times: 2.4, light: 0.5, fill: 4 }`: how many times its size it is drawn in the eye, how bright, and how much of its light falls on the coat. Without it the eye mirrors only what the room has.
+- `sleek`: 0 to 1, how smoothly the coat lies: 0 in locks, 1 as if somebody had just stroked it. `deep`: how deep it breathes, 1 awake, 2 to 3 fast asleep. `inhale`: a moment of the clock at which a breath begins. `base`: how it is before any key; `{}` is fast asleep with both eyes shut, without it a cat dozes with its lids a little open. `lively: 0` leaves only the breath and what the keys say. Keys also take `toes`: how far the toes of left and right fore paw and of left and right hind paw are spread, in degrees.
 - `thick`: 1 is a whole coat (660,000 hairs on the film's cat), 0.05 is what the cats of the city have near by, 0 is none.
 
 ## How one is made
@@ -85,6 +86,20 @@ Of 145 places on real walls that were tried with somebody walking past or straig
 
 `sf.cats` is the town in the page: `sf.cats.cats` who is there, `sf.cats.look(sf.engine.camera.position)` who should be.
 
+## Asleep in a ring on a blanket
+
+`ring` in `pose.js` lies on its right side with its back in one bow, face and paws on the open side: chin on the blanket between the white fore paws, hind feet before the belly, the tail round them with its tip on the upper fore paw. Spine joint by joint it turns by 35, 32, 38, 29 and 22 degrees.
+
+`apart` in a pose's bed keeps the legs apart: each grows together with the trunk only, and where two of them lie on each other there is a furrow and no web. That ended the two hind paws that looked like one slipper.
+
+`nest.js` is the hollow the cat makes, in numbers: 21 mm at the deepest, under hip and chest, with wool pushed up by 2.6 mm round it. The pose lies on it (`bed.at`), and the wool takes the same numbers (`press`), so both fit to the millimetre. `blanket.js` makes the blanket itself: four layers of wool with rolled folds on the top of a seat, in the frame of the chair, as a net of points that `src/world/interiors/draped.js` draws; `cat.at` in what it gives back is where the cat stands.
+
+The eyes of a sleeping cat are two dark lines, and those have to be seen from three metres, with the blur of a lens that flies past: dark hairs run along the line where the lids meet, and farther away they are drawn wider than other hairs.
+
+In the sun the coat is lit by the light pass of the picture, which knows a colour and the way a surface faces. A hair faces no way, so `look.js` works out what light it gives back and tells the pass a way that comes to just that. Hairs throw no shade on each other from farther away than 1.1 m in a room, because there few and wide ones are drawn and their shade would make straw of the coat.
+
+It breathes 22 times a minute, chest and flank only. Once an ear goes to a sound in the kitchen and comes back, and a little later the tip of the tail stirs; none of it is tied to where the lens is.
+
 ## The cat on the chair against photographs
 
 The owner said of the first version: it looks fake. What was wrong, in the order in which it counted: the coat was even as a carpet with painted stripes, legs were tubes, paws socks, the face was one flat board, nothing glued the cat to the chair, and the trunk was lower than the head. Each was found by laying the picture beside photographs of ginger cats in the same view and writing down what differs, before anything was changed.
@@ -93,7 +108,7 @@ On the calm flight the lens passes at 2.4 m (40.5 s), 1.4 m (41.2 s) and 1.1 m (
 
 ## What is still weak
 
-- The cat on the chair: its two hind paws lie on each other like one long white slipper, and the back runs nearly straight from the shoulder to the hip.
+- The cat on the back of the chair (`drape`, no longer in the film): its two hind paws lie on each other like one long white slipper, and the back runs nearly straight from the shoulder to the hip.
 
 - Cats on a landing do not walk down its steps, and cats on a car do not jump down from it; they stay and look.
 - Warm places on roofs have no cats. The garden walls of the detailed streets round the start have none either; there cats lie on landings, on cars and behind the glass.

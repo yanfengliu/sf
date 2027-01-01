@@ -37,7 +37,7 @@ float endOf(float z) { return clamp((200.0 - z) / 350.0, 0.0, 1.0); }
 // Light from all round on a side facing n. P, M: how much of it gets through from +x, +y, +z and from -x, -y, -z
 vec3 around(vec3 n, vec3 P, vec3 M, float e) { vec3 w = n * n, v = mix(M, P, step(vec3(0.0), n)) * w; return v.x * lt(n.x < 0.0 ? 1 : 0, e) + v.y * lt(n.y < 0.0 ? 3 : 2, e) + v.z * lt(n.z < 0.0 ? 5 : 4, e); }
 // What a coat of colour h gives back of the sun: some of it stays in there, and light that goes through many hairs takes more and more of their colour. White fur in the sun is not white paper, and a ginger one is deeper than its single hair
-vec3 sunned(vec3 h) { float m = max(h.r, max(h.g, max(h.b, 1e-3))); return h * (0.28 + 0.31 * m) * (vec3(1.0, 0.88, 0.45) + vec3(0.0, 0.12, 0.55) * h / m); }
+vec3 sunned(vec3 h) { float m = max(h.r, max(h.g, max(h.b, 1e-3))); return h * (0.22 + 0.28 * m) * (vec3(1.0, 0.94, 0.14) + vec3(0.0, 0.06, 0.86) * h / m); }
 // The same on a coat of colour h: what the coat's own bulges and folds hide of the light they give back in their colour, white fur nearly all of it and black fur nothing
 vec3 given(float v, vec3 h) { return v / (1.0 - 0.92 * h * (1.0 - v)); }
 vec3 aroundOf(vec3 n, vec3 P, vec3 M, float e, vec3 h) { vec3 w = n * n, v = mix(M, P, step(vec3(0.0), n)); return w.x * given(v.x, h) * lt(n.x < 0.0 ? 1 : 0, e) + w.y * given(v.y, h) * lt(n.y < 0.0 ? 3 : 2, e) + w.z * given(v.z, h) * lt(n.z < 0.0 ? 5 : 4, e); }
@@ -132,7 +132,7 @@ void main() {
   if (kind == 4) r -= normalize(r) * 0.0022 * clamp(uMore - 1.0, 0.0, 1.0); // from there nothing thinner than itself may cover it
   r += S * (side * half_); vec3 was = uTurnWas * (o * 0.001) + uFromWas + S * (side * half_);
 #ifndef SHADOW
-  vec3 P = vec3(b8(C.x, 24), b8(C.z, 24), b8(C.w, 8)), M = vec3(b8(C.y, 24), b8(C.w, 0), b8(C.w, 16)), h = mix(mix(rgb8(C.x), rgb8(C.y), smoothstep(0.05, 0.4, t)), rgb8(C.z), smoothstep(0.7, 1.0, t)), V = E * uTurn; float e = endOf(p.z);
+  vec3 P = vec3(b8(C.x, 24), b8(C.z, 24), b8(C.w, 8)), M = vec3(b8(C.y, 24), b8(C.w, 0), b8(C.w, 16)), h = mix(mix(rgb8(C.x), rgb8(C.y), smoothstep(0.05, 0.4, t)), rgb8(C.z), smoothstep(0.7, 1.0, t)), V = E * uTurn; float e = endOf(p.z); if (kind == 1) h *= mix(vec3(1.0), vec3(1.0, 0.78, 0.72), 0.8 * clamp(uMore - 1.0, 0.0, 1.0)); // from afar the pink of an ear comes through its hairs
   float far_ = smoothstep(1.0, 4.0, uMore); // from farther away every hair that is drawn stands for many, which are not all as dark as the deepest
   float up = kind == 2 ? 1.0 : (0.34 + 0.66 * lay) * min(1.0, t * 1.4 + 0.1), dp = kind == 1 || kind == 2 ? 1.0 : mix(0.3 + 0.7 * up * up, 0.66 + 0.34 * up, far_); vec3 deep = pow(vec3(dp), 1.0 - 0.9 * h); // light goes about in white fur and hardly in black
   vCol = h * deep; vHair = vec4(side, full / half_, lay, rnd); vT = X;
