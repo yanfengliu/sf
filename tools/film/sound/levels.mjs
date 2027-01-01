@@ -1,5 +1,5 @@
 // The handles. One line for each thing one hears: how much louder (+) or quieter (-) it should be than it was built, in decibels. 6 is clearly louder, 10 about twice as loud. null: it is left out.
-// After a change: node tools/film/sound.mjs films/showcase.json .cache/film/sound/showcase.wav
+// After a change: node tools/film/sound.mjs films/showcase-flight.json .cache/film/sound/showcase-flight.wav
 export const LEVELS = {
   wind: 0,        // the air at the lens, faster and slower with it
   rush: 0,        // roofs, towers, trees and window frames that go by close

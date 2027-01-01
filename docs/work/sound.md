@@ -1,23 +1,45 @@
 # The sound of the film
 
-Every sound of "As the Parrot Flies" is worked out on the processor from the film's own plan: no recordings, no downloads, no music. The same film always gives the same sound, sample for sample. The score is the table "What one will hear" in [showcase.md](showcase.md); the plan of a film is explained in [film.md](film.md).
+Every sound of the films "From one window" and "As the Parrot Flies" is worked out on the processor from the film's own plan: no recordings, no downloads, no music. The same film always gives the same sound, sample for sample. The score is the section "The one flight" in [showcase.md](showcase.md), for the two older films the table "What one will hear" there; the plan of a film is explained in [film.md](film.md).
 
 Nobody who built this could hear it. It was measured, drawn and compared with published figures. The last word belongs to an ear; what only an ear can judge stands at the end.
 
 ## Make it
 
 ```
-node tools/film/sound.mjs films/showcase.json .cache/film/sound/showcase.wav
-node tools/film/sound.mjs films/showcase.json .cache/film/sound/showcase.wav --into renders/showcase.mp4 --out renders/showcase-sound.mp4
+node tools/film/sound.mjs films/showcase-flight.json .cache/film/sound/showcase-flight.wav
+node tools/film/sound.mjs films/showcase-flight.json .cache/film/sound/showcase-flight.wav --into renders/showcase-flight.mp4 --out renders/showcase-flight-sound.mp4
 ```
 
 The first line makes the sound: 48 kHz, 24 bit, two sides, as long as the film, in about a quarter of a minute. The second puts it into a finished silent film and leaves every picture as it is.
 
-There are two films at the moment: `films/showcase.json` and the calmer `films/showcase-calm.json`. Every line here works for both, and the sound follows whichever it is given.
+The film that counts is `films/showcase-flight.json`, "From one window": one flight in the city's own time, without birds and without a bee. `films/showcase.json` and the calmer `films/showcase-calm.json` came before it. Every line here works for all three, and the sound follows whichever it is given.
 
 A WAV that exists already is used as it is. After a change of the film or of a handle make it anew first.
 
 `--begin 12.5` says that the film's file is only a part and begins at that second. `--only bee,car` and `--mute calls` choose layers, `--stems <folder>` writes each layer as a file of its own, `--picture <file.png> --from 12 --to 20` draws what one would hear, `--rows <file.png>` draws how loud each layer is. `--who 26-32` writes down who is heard how loudly there in the finished mix, with a star before whoever leads: the quickest way to find out what covers what before a handle is turned.
+
+## The plain flight, second by second
+
+Here nothing is slowed, so nothing is stretched: every voice has its own pitch and its own pace, and what one sees happen is heard as it happens. In the rooms it is quiet and near, outside it opens up, the cable car is the loud middle, the car a small quiet room in it, and the end is wide and calm.
+
+- 0 to 1.6 s, before the open window: the city far away as a breath, a page of a newspaper on the left, and from inside two small dry knocks: a child puts one brick onto another.
+- 1.6 to 2.8 s, the living room: a breath of gauze over the head as we come in, then the cat purrs.
+- 2.8 to 3.6 s: the tower falls. Brick by brick one hears what one sees, the first on the oak boards at 3.07 s. The cat falls silent.
+- 3.6 to 6.4 s: the child gasps and laughs on, in step with its shaking shoulders, the cat begins again, and from the kitchen comes the first of two pours.
+- 6.4 to 10.9 s, the kitchen: a fork on a plate, the clock once a second, the lid of the kettle, and the second pour, which runs past at arm's length at 10 s. At the window the heavy curtain slides along the left ear.
+- 10.9 to 11.4 s: outside. It is wide at once; the kitchen can still be heard behind us for two seconds.
+- 11.4 to 13 s: twigs and leaves of the tree brush past on the right and over the head, one by one, closest at 12.4 s.
+- 13 to 14.6 s: at 13.15 s a gust lifts the striped cloth on the left with one big flap, and behind it the other lines follow. On the back stairs and on a roof terrace somebody sets down a cup.
+- 14.6 to 22.8 s: the air, rising with the speed, in gusts; roofs that go by below; the streets far down, left and right in turn.
+- 22.8 to 24.9 s: it slows down above the crossing. Tyres on asphalt to the left, ahead and to the right, an engine that waits, the rope in the street, and the cable car rings.
+- 24.9 to 28.2 s, beside it and through it: wheels, iron that rattles, wood, the rope, two people in talk, a child that asks something, somebody who laughs softly.
+- 28.2 to 29.6 s: it rings once more behind us.
+- 29.6 to 34.7 s, down over the crooked street: visitors on both stairs, each from their own place, talk, a laugh, a call, steps, telephones that take pictures, and leaves on both sides.
+- 34.7 to 37.2 s: the car beside us, its motor and its tyres on the bricks. 37.2 to 39.2 s inside: the street is far away and dull, the indicator ticks, leather creaks.
+- 39.2 to 43.5 s: out again into the voices at the foot of the street.
+- 43.5 to 54.8 s: the air over the roofs of North Beach, broader and calmer than before.
+- 54.8 to 60 s: the church in the last view strikes once, because it is half past three. The wind goes down with the speed, the streets below remain, and the sound fades with the picture.
 
 ## The handles
 
@@ -25,11 +47,11 @@ A WAV that exists already is used as it is. After a change of the film or of a h
 
 ## How a sound gets to its place
 
-`scene.mjs` asks the film where the lens is and how it is turned, 240 times a second, how fast the city runs, and where everybody of the cast is. No second is typed in: the moments (the bell, the bee's start, the car, the windows, the roost) are looked for in the film, so a new route needs no new sound plan. A sound begins and ends with the distance of the lens, not so many seconds before and after, so a calmer film only makes it longer. Where car and cable car stand is asked of the tool that wrote the film (`route.mjs` or `calm.mjs`). What is not in the film stays away with its sound.
+`scene.mjs` asks the film where the lens is and how it is turned, 240 times a second, how fast the city runs, and where everybody of the cast is. No second is typed in: the moments (the bell, the bee's start, the car, the windows, the roost) are looked for in the film, so a new route needs no new sound plan. A sound begins and ends with the distance of the lens, not so many seconds before and after, so a calmer film only makes it longer. Where car and cable car stand is asked of the tool that wrote the film (`route.mjs`, `calm.mjs` or `flight.mjs`). What is not in the film stays away with its sound.
 
-One second outside these files has to be moved by hand when the route changes: `PASS` in `src/world/assets/yards/hang.js`, what the city's clock shows as the lens slips through the washing. The big gust hangs on it, in the picture and in the sound. It stands at the calm film's moment now. For a film to which it does not belong the sound finds the moment by itself, and only the gust in the picture comes at another time; the test then says which number it would have to be.
+One second outside these files has to be moved by hand when the route changes: `PASS` in `src/world/assets/yards/hang.js`, what the city's clock shows as the lens slips through the washing. The big gust hangs on it, in the picture and in the sound. It stands at the plain flight's moment now. For a film to which it does not belong the sound finds the moment by itself, and only the gust in the picture comes at another time; the test then says which number it would have to be.
 
-Two things are read from the film as a whole. Does it go straight home from the bridge, without windows on the way? Then the song of the bridge grows small behind us (10 decibels over the first two and a half kilometres), the air over the city lies still, and the wings and voices of the birds that come home with us carry the night. And how calm is it, measured by how long time all but stands still as the flock sets off? In a calm film everything stays longer, and what stays longer must be softer: the wings in the long slow motion, the wind on the fast runs, bells, screams, and the motor of the car, which also wavers more, or it would stand there like a test tone.
+Three things are read from the film as a whole. Does the city run at its own speed from the first second to the last (`M.plain`)? Then everything that needs slow motion stays away, the layers `leaves`, `bricks` and `city` come in, whoever is closest leads (`closest` in `mix.mjs`), and the whole fades with the picture. Does it go straight home from the bridge, without windows on the way? Then the song of the bridge grows small behind us (10 decibels over the first two and a half kilometres), the air over the city lies still, and the wings and voices of the birds that come home with us carry the night. And how calm is it, measured by how long time all but stands still as the flock sets off? In a calm film everything stays longer, and what stays longer must be softer: the wings in the long slow motion, the wind on the fast runs, bells, screams, and the motor of the car, which also wavers more, or it would stand there like a test tone.
 
 `space.mjs` puts a sound where its thing is: quieter and duller with the distance, first at the near ear and then at the far one, with the shadow of a head between them, higher when it comes and lower when it goes, thrown back by walls, and ringing on in rooms. The two ears sit on the lens and turn with it.
 
@@ -40,6 +62,16 @@ Slow motion pulls the sounds of the city down like a slowed tape, but not all th
 `mix.mjs` holds who leads when (`leads`). The others step back by 3 to 7 decibels, by 9 beside the gull and by 10 while the lens is at the flower with the bee, and only while the leader really sounds. Down the front on Grant Avenue the wings hold their breath before each of the three windows and come back between them. From the first movement of the lid everything fades, and with the closed lid there is silence to the last sample.
 
 ## What is what, and where its figures come from
+
+Only in the plain flight:
+
+- Bricks (`layers/bricks.mjs`): the picture works out where each brick is at any moment (`interiors/close/topple.js`), and wherever one suddenly changes its way it has hit something, as hard as its speed has changed. Beech clicks, above 4 kHz, for two hundredths of a second; the boards answer, each at its own place a little differently. All octaves from 125 Hz to 4 kHz are about equally strong, above that it falls by 6 decibels each.
+- Leaves (`layers/leaves.mjs`): thousands of tiny taps and slides and no even hiss. The crown as a whole is soft; the twigs near the lens come one by one, about six a second, each at its own place. The tree is the one the picture has behind the kitchen; the crowns and hedges along the street come from the same file as in the picture.
+- The streets below (`layers/city.mjs`): tyres that come nearer and fall behind, far to the left and to the right in turn, now and then the engine of a bus. None of them is a certain car of the picture.
+- The crossing and the visitors (`crossing` and `visitors` in `layers/voices.mjs`): who talks, laughs, calls or takes a picture is somebody of the cast who does that in the picture, heard from where they stand. The cars at the crossing are not tied to the cars of the picture, because those drive as the traffic of the city sends them.
+- Also other than in the older films: the clock goes once a second instead of five times, the child laughs (`giggle`), the purr stops while the bricks fall, the water runs in two pours as in the picture, the iron of the cable car rattles more and its rope hums less (a tone that stands for eight seconds sounds like a faulty plug), nobody on it cheers, window frames hardly whistle at walking pace, and the wind never gets so strong that it drowns everything.
+
+In all films:
 
 - Wind and what passes (`layers/wind.mjs`): a roar with its weight between 60 and 500 Hz, above that each octave 3 to 7 decibels weaker than the one below. Wind at a microphone out of doors falls by about 8 an octave (26.7 a decade, a paper at Brigham Young University); ours is a little brighter on purpose, or it would only rumble. Gusts within gusts, a swell on the side where a roof, a crown or a tower goes by, and a moment of stillness behind it. The beats of the bird ahead can be felt in it. Where the lens shoots straight up after the flat, the air strikes both ears from above. Beside the gull it stops within a tenth of a second and starts again as suddenly; when the lens comes to rest at the top the wind drops within half a second, and the horn and the gulls stand in the stillness.
 - Wings (`layers/wings.mjs`): each beat follows the beat of the bird in the picture. The stroke down pushes air, the vanes shake in it, on the way up the feathers open and rattle softly. The strength lies round 500 Hz to 1 kHz and falls away above. No figures were found for parrots; of owls that fly past nothing could be measured above 6.3 kHz (Brandenburg University of Technology), and theirs are the softest wings there are. Half shut wings (at a door) beat smaller, higher and softer, tucked ones are still, and on the perch each wing shuts when it shuts in the picture. In the flat the parrot calls from the window, comes in from the left, passes over our heads and is gone to the right; the lens turns after it. Down the brick wall it leads between the windows and steps back before each of them. The thirteen that start with us are heard one by one round the leader. The ninety at the end are one rush, as loud as their cries for the moment in which they come round us, and only a breath once ours sits. The seven pelicans before the sun beat their wings twice each, one after the other: soft and deep, brought near by the long lens.
@@ -70,11 +102,21 @@ The browser that records the films also packs the sound: AAC, 192 kbit/s, two si
 
 ## The test
 
-`node tools/soundtest.mjs` needs no browser and takes about half a minute. It makes the whole mix once and every second layer again and compares them, looks for jumps, for a standing part, for peaks and for silence after the lid, asks whether the wind is a roar and not a hiss, whether opening and ending stay still and the great flock is heard when it comes round, at each stretch whether the leader can be heard through everything else, whether it holds its own on a telephone (one loudspeaker, nothing below 400 Hz) and whether anything gets lost when both sides are added up, and reads back from a film's file when each picture and each packet of sound is due. `--table` prints how loud each chapter is and who leads when.
+`node tools/soundtest.mjs` needs no browser and takes about half a minute. It looks at `films/showcase-flight.json` unless it is given another film. It makes the whole mix once and every second layer again and compares them, looks for jumps, for a standing part, for peaks and for silence after the lid, asks whether the wind is a roar and not a hiss, whether opening and ending stay still and the great flock is heard when it comes round, at each stretch whether the leader can be heard through everything else, whether it holds its own on a telephone (one loudspeaker, nothing below 400 Hz) and whether anything gets lost when both sides are added up, and reads back from a film's file when each picture and each packet of sound is due. `--table` prints how loud each chapter is and who leads when. For the plain flight it also asks: no bird and no bee; nothing stretched; the rooms quieter than the yard and the roofs; outside the window it opens up by more than 5 decibels; the first brick is heard when one sees it reach the floor; leaves and washing are loudest where they are closest; the cable car is the loud middle; inside the car it is softer than beside it; no blow where one place turns into another; the end below the whole, and silent with the picture.
 
 ## What only an ear can judge
 
-The seconds are those of `showcase.json`; those of the calm film stand behind them in brackets. What has no bracket is not in the calm film.
+In the plain flight:
+
+- Whether the child's laugh (3.6 to 6.4 s) is a child. If it is not: `laugh=null`.
+- Whether the falling bricks are wood on wood and startle just enough. Softer: `bricks=-3`.
+- Whether the leaves (11.4 to 13 s) are leaves that brush past, and not paper or rain. `leaves`.
+- Whether the crowd on the stairs (29 to 43 s) is pleasant without words. `crowd`, and `riders` for the cable car.
+- Whether the wind (15 to 22 s, 44 to 54 s) is air and height, or only noise. `wind` and `rush`.
+- Whether the one stroke of the church at 54.8 s is a good last word or one thing too many. Gone: `church=null`.
+- Whether the rooms are loud enough on a telephone in the street: they lie 8 to 14 decibels below the cable car on purpose.
+
+In the two older films the seconds are those of `showcase.json`; those of the calm film stand behind them in brackets. What has no bracket is not in the calm film.
 
 - Whether the parrots sound like parrots or like a machine that screams. Their figures are right; charm is not a figure.
 - Whether voices without words are pleasant or uncanny, most of all where time is slow: on the stairs from 14 to 20 s (12.6 to 18 s) and in the cable car (26 to 30 s). If they are uncanny: `VOICES = 0` in `levels.mjs`. In the cable car the child's "oh!" at 24.7 s (26.3 s) is not slowed; if that stands out, take `true` from its line in `riders` and it is slowed like the others.
