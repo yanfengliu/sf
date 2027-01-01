@@ -22,7 +22,7 @@ Tall houses of flats often stand back towards the top. Where a wall higher than 
 
 In Chinatown people live over the shops and offices: there most of the old houses of more than two floors count as flats and have their chimneys, flues and stairs with skylights, and on their roofs are pots with herbs, buckets, stools one in the other, washing on lines between two posts, and on some the pole for the flag of a family association behind the middle of the front.
 
-`famous.js` holds the few roofs that belong to landmarks and not to houses: the nave of Saints Peter and Paul with its slates, ridge and gutters, and the flat roofs over its aisles.
+`famous.js` holds the few roofs that belong to landmarks and not to houses: those of Saints Peter and Paul where the laser scan has them, the flat one over the aisles behind its parapet, the flat one of the low nave that stands on it, the low one over the sacristy.
 
 ## Near and far
 
@@ -40,7 +40,7 @@ The surface of the roofs near the eye is a covering of its own over the plain on
 
 `worker.js` lays out the blocks around the camera in a helper, the nearest first, after the first picture. The things of a block and its surface come from one plan, in one job where both are wanted. The map of a surface is painted row by row, and only where an edge, a thing or a path reaches; most of the time of a block once went into that map.
 
-Nothing is drawn, and the houses keep their plain boxes, until every program and every model is ready (`build()` in `roofs.js`); what has come by then dissolves into view. While somebody looks around already (`soft`, see `src/world/later.js`) all of that happens in portions of a few milliseconds a picture (`pace()`): one store on the card, one program, a few models at a time, and before the roofs show each of the drawings takes its first turn in a picture of its own, because the driver does the last of its work on a program only when something is drawn with it. Should the models fail, the boxes and bars of the far form stand near the eye as well; should the programs fail, the boxes of the houses stay.
+Nothing is drawn, and the houses keep their plain boxes, until every program and every model is ready (`build()` in `roofs.js`); what has come by then dissolves into view. While somebody looks around already (`soft`, see `src/world/later.js`) all of that happens in portions of a few milliseconds a picture (`pace()`): one store on the card, one program, a few models at a time, and before the roofs show each of the drawings takes its first turn in a picture of its own, because the driver does the last of its work on a program only when something is drawn with it. A turn of the browser in which the page draws nothing, as on screens faster than 60 pictures a second, does not count as one (`try()`). Should the models fail, the boxes and bars of the far form stand near the eye as well; should the programs fail, the boxes of the houses stay.
 
 Through a long lens things are shown as much farther away as it brings them closer, but only where the lens looks (`weigh()`). A film tells its longest lens beforehand; that lens then counts instead of the one of the moment, not on top of it.
 
@@ -66,4 +66,24 @@ A skylight over a room is lit when its people are at home, by the same rule as t
 
 ## What it costs
 
-After the first picture a visitor loads 25 KB for the part and 60 KB for its helper (packed with brotli). Before the first picture nothing.
+Before the first picture nothing. After it a visitor loads 36 KB for the part and 43 KB for its helper (packed with brotli).
+
+Opening while somebody looks around, measured once each in the whole city at 1920 x 1080: in portions the roofs near the eye stand after 2.5 s and all 219 blocks around after 7.6 s, and the longest picture takes 50 ms; in one go it is 3.1 s, 12.1 s and 217 ms. In two earlier runs in portions the largest program, alone in its picture, took 108 ms; that cannot be cut smaller.
+
+On the page's own thread the roofs take, at rest and while the lens moves: Hyde Street 0.10 and 0.14 ms, Twin Peaks 0.04 and 0.07, 60 m over North Beach 0.07 and 0.12, over Russian Hill 0.05 and 0.12. A whole picture takes 0.50, 0.18, 0.15 and 0.25 ms longer with them than without; single rounds of that scatter by 1 to 3 ms, so these four are rough. Allowed are 0.4 ms on the thread and 0.8 ms a picture. Before a block was drawn in one or two calls and a camera kept its list, the thread needed 0.7 to 1.8 ms at rest.
+
+On the graphics card they hold 44 MB: 16 for the maps of the surfaces, 15 for the table of things, 5 for the models, 8 for the pieces of the surfaces and the cables.
+
+## What is open
+
+The second tone of a roof. Where the aerial picture shows a part of a roof lighter or darker than the rest, the house paints that part in a second tone (`buildings/material.js`); 733 of the 1,891 houses of the first area have one. The covering near the eye does not know it, so within 400 m that part takes the tone of the rest. A version that takes it over was tried: 683 roofs get it, and of 244,657 points 0.8 % fall on the wrong side of the line. It was left out because the large pale roof of the film would get a part with a third of its brightness, and nobody has looked at that in a picture.
+
+Near and far are not equally bright. Measured from above on a hundred roofs, with the covering against without it, the middle one of each sort: gravel 1.19, rolled sheets 0.92, aluminium paint 0.86, white 0.88, foil 0.91. Farthest out is gravel: one such roof in ten is more than 1.65 times as bright near as far; with the second tone taken over that falls to 1.28. All roofs together are about 2 % darker near than far.
+
+People on the terraces. Only the film puts somebody there (`terraceOf()`); a visitor finds the tables laid and nobody at them.
+
+Offices have no flag poles, cooling towers no plume, and the shrubs in the tubs are simple from a metre away.
+
+The tiles of the houses that are built by hand at the top of Lombard Street belong to `buildings/hyde.js`. Their tones were drawn closer together after the last pictures of the film, and so far only a drawing shows that, no picture of the city.
+
+One of four openings in portions had a picture of 642 ms. None of the functions of this part that were timed took that long, it did not come back in two runs with a profile, and its cause is not known.
