@@ -37,6 +37,8 @@ On 1 January 2027 the owner said of the calm version: "Actually the zooming in a
 | 176 to 186 | Over the roof behind it the Golden Gate Bridge appears; low over the water off Crissy Field |
 | 186 to 208 | Across the bridge and round, to a last long look back at the city |
 
+On the south-east lawn of Alamo Square 74 guests sit, sleep, read, play and take pictures on and around 22 blankets, with eight dogs (`tools/film/park.mjs`, `src/app/film/outing.js`), besides those of the city. They come 17 seconds before the lens is over the lawn and go 13 seconds after: both while the lawn is out of the picture. Whoever moves that passage of the flight checks this again.
+
 ## The idea
 
 A wild parrot of the Telegraph Hill flock wakes at dawn, flies across Russian Hill, and is back on its roost by the Ferry Building when the city lights are on. The camera goes with it. Where the bird goes over, the camera goes through.
