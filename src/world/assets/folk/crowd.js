@@ -39,6 +39,8 @@ const whole = (a, o) => { let s = 0; for (let i = 0; i < ROW; i++) s += a[o + i]
 export class Crowd extends Streets {
   constructor(engine, A, M, ground) { super(); Object.assign(this, { engine, A, M, ground, stands: [], walkers: [], riders: [], n: 0, free: [], simT: null, cost: 0 }); this.draw = new FolkDraw(engine, A); this.acts = null; const go = A.sharpen; this.painted = new Promise(ok => { A.sharpen = now => { ok(); return go(now); }; }); /* asked for right after the first picture */ this.variants = A.people.map(p => p.id); }
   variant(v) { const A = this.A; return typeof v === 'string' ? A.by[v] ?? (() => { throw new Error('no such person: ' + v); })() : A.people[((v ?? this.n) % A.people.length + A.people.length) % A.people.length]; }
+  // For a film: people who are not among those of the city (guests.js). Once this is done they can be asked for by name like anybody else; nobody gets their body by chance.
+  async invite(names) { if (names.some(n => !this.A.by[n])) await this.A.invite(); return names.filter(n => !this.A.by[n]); }
   person(o) {
     const v = this.variant(o.variant), row = this.free.pop() ?? this.n++, seed = o.seed ?? row * 7 + 3, it = v.it; this.draw.room(this.n); const tall = it.child ? .94 + .14 * rnd(seed, 21) : .945 + .115 * (rnd(seed, 21) + rnd(seed, 22)) / 2 * 1.0, b = new Build(it, o.tall ?? tall), p = { row, v, b, H: b.H, seed, x: o.x ?? 0, y: o.y ?? 0, z: o.z ?? 0, born: true, slot: -1, face: null, out: clamp((it.girth - .175) * 2.4, 0, .16) }; this.draw.list.push(p); return p;
   }
