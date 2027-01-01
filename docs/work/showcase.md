@@ -15,7 +15,7 @@ On 31 December the owner said: "Overall I need the camera movement to be smooth.
 | 0 to 3.5 | The eye of a parrot with the dawn in it. The lens withdraws: two of them on a branch by Coit Tower |
 | 3.5 to 8 | One takes off in slow motion, and the lens goes half round it, past the tower |
 | 8 to 14 | Behind it over North Beach, with the crooked street in the middle of the picture from the beginning |
-| 14 to 18.5 | In at the passenger's window of a car, past daughter and mother, out at the other side |
+| 14 to 18.5 | In at the open window of a car, past the boy in the back and the mother at the wheel, out at the other side |
 | 18.5 to 22 | To a hydrangea beside the road, until a bee that lands on it fills the picture |
 | 22 to 26 | Up over the beds of the crooked street |
 | 26 to 29 | Through a moving cable car, between its passengers |

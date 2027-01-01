@@ -44,41 +44,41 @@ All at the highest effort, reports complete, trees unchanged afterwards. They re
 | L-18 | Small lamps shine through the fog at the edge of the picture | fixed, 524cde8 |
 | L-19 | The bands of cloud have a seam due east | fixed, 2768a2f |
 | L-20 | Walkers of a shot begin ten seconds too far along | fixed, 56ae73e |
-| L-21 | Near bricks bring back boxes on the roof that had already given way to the real thing | in work |
-| L-22 | Pale brick is up to 30 percent brighter near the lens | in work |
-| L-23 | The new entrance and the round car park of Coit Tower are never opened | in work |
-| L-24 | The shrubs and benches of Pioneer Park are gone between 255 and 75 metres | in work |
+| L-21 | Near bricks bring back boxes on the roof that had already given way to the real thing | fixed, 8df9bc9 |
+| L-22 | Pale brick is up to 30 percent brighter near the lens | fixed, 8df9bc9 |
+| L-23 | The new entrance and the round car park of Coit Tower are never opened | fixed, ed562cf |
+| L-24 | The shrubs and benches of Pioneer Park are gone between 255 and 75 metres | fixed, 96f5db4, `tools/hilltest.mjs` |
 | L-25 | Lamps and washing on roofs hang up to a metre beside their wires | fixed, cfa507f |
 | L-26 | Windows that burn because somebody is behind them are not switched on (F-36) | open |
 | L-27 | Bridge work that comes late is still carried out | fixed, 0c3dde0 |
-| L-28 | A recording can begin before the near walls stand | in work |
-| L-29 | Long thin triangles in the edges of sloping roofs | in work |
+| L-28 | A recording can begin before the near walls stand | fixed, 8df9bc9 and 7cbd228 |
+| L-29 | Long thin triangles in the edges of sloping roofs | fixed, 4e7399d, `tools/rooftest.mjs` |
 | L-30 | A sheet on a roof vanishes when its line leaves the picture | fixed, 62c2e5b |
 | L-31 | Through a long lens a staircase that fills the picture is taken away | fixed, 5b06222 |
-| L-32 | A long lens asks for roofs whose detail nobody can see | in work |
-| L-33 | The entrance walls of Coit Tower push whoever flies aside far above their tops | in work |
-| L-34 | Shingles have joints that are too wide and too dark | in work |
+| L-32 | A long lens asks for roofs whose detail nobody can see | fixed, 4e7399d |
+| L-33 | The entrance walls of Coit Tower push whoever flies aside far above their tops | fixed, 4a0b2b1 and 63e6ec8 |
+| L-34 | Shingles have joints that are too wide and too dark | fixed, 8df9bc9 |
 | L-35 | Steam goes on after its washing has failed, and the test of it passes although the steam throws | fixed, fd4b164 |
-| L-36 | Every helper that builds furniture loads the models of the roofs as well | in work |
-| L-37 | When the table of cables is full, near roofs get none | in work |
+| L-36 | Every helper that builds furniture loads the models of the roofs as well | fixed, a95b86c |
+| L-37 | When the table of cables is full, near roofs get none | fixed, 4e7399d |
 | L-38 | Somebody who walks along a short ledge can hang the page | fixed, a0bb719 |
 | L-39 | The child of the film stands idle instead of playing | fixed, fe51dab |
-| L-40 | A film closed while the cable car is being built leaves parts of it in the city | in work |
-| L-41 | Films that are opened again keep the materials of their cars | in work |
+| L-40 | A film closed while the cable car is being built leaves parts of it in the city | fixed, 01189a8 |
+| L-41 | Films that are opened again keep the materials of their cars | fixed, 01189a8 |
 | L-42 | A cancelled rehearsal takes the visitor's camera back once more | fixed, 56ae73e and 8d0f30d |
-| L-43 | A short jump ahead moves walkers twice | in work |
-| L-44 | A body without a tone of skin breaks the drawing of near hands | in work |
+| L-43 | A short jump ahead moves walkers twice | fixed, c749b59 |
+| L-44 | A body without a tone of skin breaks the drawing of near hands | fixed, 7cee26f |
 | L-45 | One download that fails switches off fine faces for the whole visit | in work |
 | L-46 | Helpers that fall silent stay busy for ever | in work |
 | L-47 | Knives and plates jump out of hands as one comes closer | handed over smoothly since f84744d; to be seen |
 | L-48 | The washing on Grant Avenue lies on a table that is not there | fixed, 1ffa0e6 |
-| L-49 | The first pictures of a film can still show somebody in a stand-in pose | in work |
-| L-50 | Things people hold are built in the middle of a picture | in work |
+| L-49 | The first pictures of a film can still show somebody in a stand-in pose | fixed, f72af81 |
+| L-50 | Things people hold are built in the middle of a picture | fixed, cb4ddae |
 | L-51 | Faces that were given back are still held by hidden parts of the scene | in work |
 | L-52 | Hair that is switched off still has its shader built | in work |
-| L-53 | The open windows of the film's car shut at 6.6 metres | in work |
+| L-53 | The open windows of the film's car shut at 6.6 metres | fixed, 01189a8 |
 | L-54 | The bee cannot be seen in the whole film | fixed, 56ae73e |
-| L-55 | Kitchens weigh far too much for ordinary visitors: a cupboard went from 420 to 30,906 corners | in work |
+| L-55 | Kitchens weigh far too much for ordinary visitors: a cupboard went from 420 to 30,906 corners | fixed, ffe5ffc; within two metres of an ordinary home the fine furniture still weighs more than it did |
 | L-56 | A cat first seen from near keeps its fine body at 85 metres | fixed, e6a565b |
 | L-57 | Two people can still get the same place on a folding sofa (F-29) | in work |
 | L-58 | Somebody on a short trip vanishes although seats are free (F-30) | in work |
@@ -93,7 +93,7 @@ All at the highest effort, reports complete, trees unchanged afterwards. They re
 | L-67 | A house whose residents could not be loaded stays empty for good | in work |
 | L-68 | The coffee divides by nothing at one moment of its fall | fixed, 1703475 |
 | L-69 | People arrive and leave in rooms one can look into from three doors away (F-28) | in work |
-| L-70 | Two lamps stand in one another on the sideboard of Grant Avenue | in work |
+| L-70 | Two lamps stand in one another on the sideboard of Grant Avenue | fixed, c1d7546 |
 | L-71 | A frightened gull never takes off | fixed, 8d0f30d; no gull of the city is drawn yet |
 
 ## Verification

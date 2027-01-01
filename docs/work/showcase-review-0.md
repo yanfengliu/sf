@@ -54,16 +54,16 @@ All rounds: `claude-opus-5-6` and `gpt-6.3-astra`, each at the highest effort, r
 | F-24 | Whoever goes inside after dark stands in the dark | fixed, bb619dd |
 | F-25 | The recording may begin with the coarse room or the shut window | fixed, c178192 |
 | F-26 | A way that passes outside a window asks for no room | fixed, 16eb45d |
-| F-27 | Lamps and televisions stay on where nobody lives any more | in work |
-| F-28 | People at home appear and vanish in full view | in work |
-| F-29 | Two sleep in the same place on a folding sofa | in work |
-| F-30 | A rider of the cable car stands in a forbidden place | in work |
-| F-31 | An old file of residents throws in the middle of a picture | in work |
-| F-32 | The helper of the residents keeps every sheet and plans every house twice | in work |
+| F-27 | Lamps and televisions stay on where nobody lives any more | fixed, b1ed8a1 |
+| F-28 | People at home appear and vanish in full view | fixed in b1ed8a1, found again by the last review as L-69 |
+| F-29 | Two sleep in the same place on a folding sofa | fixed in b1ed8a1, found again by the last review as L-57 |
+| F-30 | A rider of the cable car stands in a forbidden place | fixed, e99d7a9; short trips found by the last review as L-58 |
+| F-31 | An old file of residents throws in the middle of a picture | fixed, b1ed8a1 |
+| F-32 | The helper of the residents keeps every sheet and plans every house twice | fixed in b1ed8a1, two rests found by the last review as L-59 and L-60 |
 | F-33 | One of two curtains vanishes when the other gets its near mesh | fixed, da505a0 and 719eb80, `check-nets.mjs` |
 | F-34 | The steam of the coffee is computed behind the camera and keeps 45 MB on the card | fixed, 9ad52d9, `check-steam.mjs` |
-| F-35 | 65 KB of residents in the first bundle, and ten times as many corners in every near window | windows fixed, 5820ad8, `check-near.mjs`; the bundle in work |
-| F-36 | Which windows are lit changes where real rooms take over, 56 m away | in work |
+| F-35 | 65 KB of residents in the first bundle, and ten times as many corners in every near window | windows fixed, 5820ad8, `check-near.mjs`; the bundle fixed, b1ed8a1 |
+| F-36 | Which windows are lit changes where real rooms take over, 56 m away | half fixed, b1ed8a1 and 6ef19a9; the rest is L-26 |
 | F-37 | `clear()` does not find a window that `set()` stored by its place; `check-way.mjs` crashes | fixed, 42ea223 and c178192 |
 | F-38 | Bees and butterflies never come back once a film has been loaded; the cats and birds of the city had the same fault | fixed, fcc389a, 05c5cb6 |
 | F-39 | The mirrored city in a bird's eye keeps about 100 MB each on the card for good | fixed, d3ad50c and the commit after it: closing a film frees them |
@@ -91,11 +91,11 @@ All rounds: `claude-opus-5-6` and `gpt-6.3-astra`, each at the highest effort, r
 | F-61 | The two on the cable of the bridge stand at its end for the rest of the day | fixed, 7e7307b, `tools/bridgetest.mjs` |
 | F-62 | Lotta's Fountain gets the murals of Coit Tower; a gap under the tower's collar | fixed, 1feb41d and 8bdc60f, `tools/hilltest.mjs` |
 | F-63 | 36 KB of roof models in the first bundle | fixed, b08adfe and e7f7d53, `tools/rooftest.mjs`: eleven new checks failed before |
-| F-64 | Washing that is folded shrinks to a thread beyond 9 m, for everybody who looks into homes | in work |
-| F-65 | Folding is done inside wardrobes, above beds and half beside washing machines | in work |
+| F-64 | Washing that is folded shrinks to a thread beyond 9 m, for everybody who looks into homes | fixed, b1ed8a1 |
+| F-65 | Folding is done inside wardrobes, above beds and half beside washing machines | fixed, b1ed8a1 |
 | F-66 | A film vehicle that fails while it is built leaves its parts in the city; after one failed load a film cannot open again | fixed, 45fad72 and e112281, `tools/cabintest.mjs` |
 | F-67 | Two helpers for hands and faces stay for the whole visit, and are kept when they are dead | in work |
-| F-68 | Beyond 9 m a spoon hops while the hand glides, and who helps with homework may lean the wrong way | in work |
+| F-68 | Beyond 9 m a spoon hops while the hand glides, and who helps with homework may lean the wrong way | fixed, b1ed8a1 and bfcd87e |
 | F-69 | A program for lashes is built although they are switched off | in work |
 | F-70 | A walker of a film who joins between two ticks has no footprints yet: the picture throws | fixed, f2e2ba8 and bfcd87e, with checks that failed before |
 | F-71 | A walker who arrives at an exact second may stand up to two metres ahead, so pieces recorded apart do not fit | fixed, f2e2ba8 |
