@@ -55,13 +55,6 @@ export const low = (x, f, q) => svf(x, 'low', f, q), high = (x, f, q) => svf(x, 
 // One gentle slope (6 dB an octave)
 export function slope(x, f, y = new Float32Array(x.length)) { const n = x.length, c = isCurve(f) && asCurve(f, x), kOf = v => 1 - exp(-TAU * clamp(v, 1, 23000) / RATE); let s = 0, k = kOf(c ? f[0] : f); for (let j = 0, i = 0; i < n; j++) { const e = min(n, i + STEP), k1 = c ? kOf(f[min(j + 1, f.length - 1)]) : k, d = (k1 - k) / STEP; if (faint(s, 0)) { s = 0; if (still(x, i, e)) { y.fill(0, i, e); i = e; k = k1; continue; } } for (; i < e; i++) { s += k * (x[i] - s); y[i] = s; k += d; } k = k1; } return y; }
 export const rise = (x, f) => { const y = slope(x, f); for (let i = 0; i < x.length; i++) y[i] = x[i] - y[i]; return y; };
-// A bell or a shelf of `db` decibels at f (after Bristow-Johnson)
-export function tilt(x, kind, f, db, q = 0.8, y = new Float32Array(x.length)) {
-  const A = 10 ** (db / 40), w = TAU * min(f, 21000) / RATE, c = cos(w), s = sin(w) / 2 / q, r = 2 * sqrt(A) * s; let b0, b1, b2, a0, a1, a2; if (kind === 'bell') { b0 = 1 + s * A; b1 = a1 = -2 * c; b2 = 1 - s * A; a0 = 1 + s / A; a2 = 1 - s / A; } else { const g = kind === 'top' ? 1 : -1, d = g * c; b0 = A * (A + 1 + (A - 1) * d + r); b1 = -g * 2 * A * (A - 1 + (A + 1) * d); b2 = A * (A + 1 + (A - 1) * d - r); a0 = A + 1 - (A - 1) * d + r; a1 = g * 2 * (A - 1 - (A + 1) * d); a2 = A + 1 - (A - 1) * d - r; }
-  b0 /= a0; b1 /= a0; b2 /= a0; a1 /= a0; a2 /= a0; let p = 0, z = 0; for (let i = 0; i < x.length;) { const e = min(x.length, i + STEP); if (faint(p, z)) { p = z = 0; if (still(x, i, e)) { y.fill(0, i, e); i = e; continue; } } for (; i < e; i++) { const v = x[i], o = b0 * v + p; p = b1 * v - a1 * o + z; z = b2 * v - a2 * o; y[i] = o; } } return y;
-}
-// Takes the standing part out, so that nothing pushes the membrane to one side
-export function centre(x, f = 18) { const r = 1 - TAU * f / RATE; let a = 0, b = 0; for (let i = 0; i < x.length; i++) { const v = x[i]; b = v - a + r * b; if (b < 1e-18 && b > -1e-18) b = 0; a = v; x[i] = b; } return x; }
 
 // ---- time
 // A sound read from place p on, between its samples, along a curve of third degree
@@ -77,7 +70,6 @@ export function ring(L, dur, softness = 0.00025) {
 }
 // The rise and fall of one short event: quick up in `a` seconds, down in `b`, n samples
 export const pluck = (n, a, b) => { const y = new Float32Array(n), k = exp(-1 / (b * RATE)), m = max(1, secs(a)); let v = 1; for (let i = 0; i < n; i++) { y[i] = i < m ? 0.5 - 0.5 * cos(PI * i / m) : v; if (i >= m) v *= k; } const e = min(n, 240); for (let i = 0; i < e; i++) y[n - 1 - i] *= i / e; return y; };
-export const hump = (n, at = 0.5, p = 2) => { const y = new Float32Array(n); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, v = u < at ? u / at : (1 - u) / (1 - at); y[i] = sin(v * PI / 2) ** p; } return y; }; // one swell: at: where it is highest, p: how pointed
 export const product = (x, y) => { for (let i = 0; i < x.length; i++) x[i] *= y[i]; return x; };
 
 // ---- frequencies

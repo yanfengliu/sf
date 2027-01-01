@@ -1,6 +1,6 @@
 // Pictures of sounds, for those who cannot listen: which frequencies sound when, how loud it is, on which side, and what each layer adds.
-import { RATE, TAU, clamp, fft, toDb } from './dsp.mjs'; import { course } from './loud.mjs';
-const { max, min, log, exp, floor, round, cos, sqrt, abs } = Math, GLOW = [[0, 0, 4], [31, 12, 72], [85, 15, 109], [136, 34, 106], [186, 54, 85], [227, 89, 51], [249, 140, 10], [249, 201, 50], [252, 255, 164]], glow = v => { const u = clamp(v) * (GLOW.length - 1), i = min(GLOW.length - 2, floor(u)), f = u - i; return GLOW[i].map((c, k) => c + (GLOW[i + 1][k] - c) * f); };
+import { RATE, TAU, clamp, fft } from './dsp.mjs'; import { course } from './loud.mjs';
+const { max, min, log, exp, floor, round, cos, sqrt } = Math, GLOW = [[0, 0, 4], [31, 12, 72], [85, 15, 109], [136, 34, 106], [186, 54, 85], [227, 89, 51], [249, 140, 10], [249, 201, 50], [252, 255, 164]], glow = v => { const u = clamp(v) * (GLOW.length - 1), i = min(GLOW.length - 2, floor(u)), f = u - i; return GLOW[i].map((c, k) => c + (GLOW[i + 1][k] - c) * f); };
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), note = (x, y, s, o = '') => `<text x="${x}" y="${y}" font-family="Segoe UI, sans-serif" font-size="13" fill="#cfd3da" ${o}>${esc(s)}</text>`;
 // S: { L, R }. from, to: seconds of the sound; at: what second its beginning is called; marks: [[second, word], …]
 export async function picture(file, S, { from = 0, to = S.L.length / RATE, at = 0, title = '', marks = [], wide = 1700, tall = 520, low = 30, high = 20000, win = 4096, floorDb = -105, topDb = -25 } = {}) {
@@ -22,5 +22,3 @@ export async function rows(file, L, { title = '', T = 60, marks = [], wide = 170
   for (let t = 0; t <= T; t += 2) s += `<line x1="${X(t)}" x2="${X(t)}" y1="22" y2="${tall - 20}" stroke="#fff" stroke-opacity=".12"/>${note(X(t) - 6, tall - 6, t)}`; for (const [i, [t, w]] of marks.entries()) s += `<line x1="${X(t)}" x2="${X(t)}" y1="18" y2="${tall - 20}" stroke="#7fe3ff" stroke-opacity=".5" stroke-dasharray="4 4"/>${note(X(t) + 2, 14, i % 1 ? '' : w, 'style="fill:#9feaff;font-size:11px"')}`;
   await sharp({ create: { width: wide, height: tall, channels: 3, background: '#0b0c0f' } }).composite([{ input: Buffer.from(`<svg width="${wide}" height="${tall}">${s}${note(6, 14, title, 'style="fill:#fff"')}</svg>`), left: 0, top: 0 }]).png({ compressionLevel: 9, palette: true, colours: 128 }).toFile(file); return file;
 }
-export const balance = ({ L, R }, a = 0, b = L.length) => { let l = 0, r = 0, c = 0; for (let i = a; i < b; i++) { l += L[i] * L[i]; r += R[i] * R[i]; c += L[i] * R[i]; } return { side: toDb(sqrt(r + 1e-20)) - toDb(sqrt(l + 1e-20)), alike: c / sqrt(l * r + 1e-20) }; }; // side: decibels by which the right is louder; alike: 1 the same on both sides, 0 nothing in common, -1 opposite
-export { abs };
