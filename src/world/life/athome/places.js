@@ -57,7 +57,7 @@ export function placesOf(L) {
 
     const seats = new Map(), seatsOf = p => seats.get(p) ?? (seats.set(p, []), seats.get(p)); // of a sofa. The bed it turns into needs them as well
     for (const u of room.uses) {
-      const piece = u.piece ? room.all.filter(p => p.kind === u.piece).sort((a, b) => Math.hypot(a.at[0] - u.at[0], a.at[1] - u.at[1]) - Math.hypot(b.at[0] - u.at[0], b.at[1] - u.at[1]))[0] : null, n = u.n;
+      const piece = u.piece ? room.all.filter(p => p.kind === u.piece || p.kind === 'flat' + u.piece /* made for the flat of the film, ../../interiors/lombard */).sort((a, b) => Math.hypot(a.at[0] - u.at[0], a.at[1] - u.at[1]) - Math.hypot(b.at[0] - u.at[0], b.at[1] - u.at[1]))[0] : null, n = u.n; if (u.piece && !piece) continue; // what one would sit on has gone
       if (u.piece === 'chair') { // hips a little behind the middle of the chair, the back right behind them
         const desk = u.what === 'desk', T = near(desk ? /^desk$/ : /^table$/, u.at, 900), hip = go(u.at, n, -20); let edge = .15; if (T) { let d = 0; while (d < 600 && away(T, go(hip, n, d)) > 0) d += 10; edge = Math.max(.1, d / 1000); } const seat = desk ? .52 : .47;
         add(desk ? 'desk' : 'chair', hip, n, { up: seat, table: desk ? null : u.table ?? null, piece, by: T, foot: step(u.at, [-n[0], -n[1]], [piece]), look: see(hip, n), top: T ? T.h / 1000 : .75, edge, back: desk ? .19 : .17 });
