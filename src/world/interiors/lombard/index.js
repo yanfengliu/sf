@@ -6,6 +6,7 @@ import { HALL, KITCHEN, LIVING, near, tools } from './plan.js';
 // The way of the lens: [x, height above the floor, z]
 const WAY = [[6298, 1263, 12895], [6186, 1283, 12532], [6233, 1263, 12185], [6083, 1233, 11927], [5722, 1275, 11560], [5463, 1277, 10962], [5105, 1283, 10133], [4628, 1290, 9028], [4072, 1299, 7740], [3078, 1200, 5438], [2885, 1000, 5042], [2012, 1000, 2971], [1700, 1250, 2200], [774, 1353, 101]];
 export const LOMBARD = {
+  cloths: true, // cloth laid and hung beforehand (../draped.js) is fetched before this home is planned
   furnish(L) {
     L.way = WAY; L.paint = {}; L.close = []; const h = tools(L), { P, W, in_ } = h;
     // The double door between hall and living room stands a hand's breadth further from the fireplace, clear of that line.
