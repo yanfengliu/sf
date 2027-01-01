@@ -14,7 +14,7 @@ export const TILT = 0.2, EYES = [0, 235.5, 231.5];
 export const ofHead = (x, y, z) => [x + EYES[0], y * Math.cos(TILT) - z * Math.sin(TILT) + EYES[1], y * Math.sin(TILT) + z * Math.cos(TILT) + EYES[2]], dirOfHead = (x, y, z) => [x, y * Math.cos(TILT) - z * Math.sin(TILT), y * Math.sin(TILT) + z * Math.cos(TILT)];
 // Below the nose the face is drawn longer than it was laid out: lips, chin and jowls hang by as much lower. undeep(): back again, for whatever is painted on it
 export const LONG = 1.45, deep = y => y < -16 ? -16 + (y + 16) * LONG : y, undeep = y => y < -16 ? -16 + (y + 16) / LONG : y;
-export const EYE = [21.3, 0, -2.2], EYE_R = 10.8, LID_R = 12.1, EAR = [29.5, 26.5, -28];
+export const EYE = [21.3, 0, -3.5], EYE_R = 10.8, LID_R = 12.1, EYE_BIG = 1.12 /* ball, cornea, iris and lids are that much larger than their own millimetres say: an eye is a fifth of the face wide */, EAR = [29.5, 26.5, -28];
 for (const [s, m] of [['L', 1], ['R', -1]]) { for (const n of ['eye', 'up', 'low']) put(n + s, 'head', ...ofHead(m * EYE[0], EYE[1], EYE[2])); put('ear' + s, 'head', ...ofHead(m * EAR[0], EAR[1] - 3, EAR[2])); } put('jaw', 'head', ...ofHead(0, -16, -20));
 export const REST = J, PARENT = UP;
 

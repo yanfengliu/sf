@@ -16,7 +16,7 @@ export function hold({ seed = 1, keys = null, base = DOZE, pace = 2.7, lively = 
   const now = (t, every, long, salt) => { const i = floor(t / every), a = (i + 0.1 + hash(i, seed, salt) * 0.8) * every, x = (t - a) / long; return x > 0 && x < 1 ? sin(PI * x) ** 2 * (hash(i, seed, salt + 1) < 0.7 ? 1 : 0) : 0; };
   return t => { const s = {}; for (const n of names) s[n] = at(n, t); s.breath = breath((t + off) / pace); if (lively) { const f = [now(t, 9, 0.22, 3), now(t, 11, 0.26, 7)], w = now(t, 6.5, 2.6, 11); s.ear = s.ear.map((e, i) => [e[0] + f[i] * 26 * lively, e[1] + f[i] * 7 * lively, e[2]]); s.tail = [s.tail[0] + w * 9 * lively * (hash(floor(t / 6.5), seed, 5) < 0.5 ? 1 : -1), s.tail[1] + w * 16 * lively]; s.jaw = s.jaw + 0.25 * s.breath; } if (grown) for (const n of ['look', 'head']) s[n] = s[n].map((v, i) => v - (grown[n]?.[i] ?? 0)); return s; };
 }
-// Half of the highest its head is lifted by the keys, null if it never is
-export const lift = keys => { const up = k => -(k.look?.[1] ?? 0) - (k.head?.[1] ?? 0), k = (keys ?? []).reduce((a, b) => up(b) > up(a) ? b : a, {}), half = v => v.map(x => x / 2); return up(k) > 3 ? { look: half(k.look ?? [0, 0]), head: half(k.head ?? [0, 0, 0]) } : null;
+// Most of the highest its head is lifted by the keys, null if it never is: grown like that it has fur where the chin lies
+export const lift = keys => { const up = k => -(k.look?.[1] ?? 0) - (k.head?.[1] ?? 0), k = (keys ?? []).reduce((a, b) => up(b) > up(a) ? b : a, {}), most = v => v.map(x => x * 0.85); return up(k) > 3 ? { look: most(k.look ?? [0, 0]), head: most(k.head ?? [0, 0, 0]) } : null;
 }
 void min; void max; void cos; void exp;

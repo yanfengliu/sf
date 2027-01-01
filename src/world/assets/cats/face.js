@@ -1,6 +1,6 @@
 // The thin and the wet parts of a cat's head: ears, lids, eyeballs, whiskers. The rest of the head is grown (flesh.js). No three.js.
 // Millimetres. Everything is laid out in the frame of the head (middle between the eyes, x to its left, y up, z to the nose) and handed on in the place it has in the standing cat.
-import { EAR, EYE, EYE_R, LID_R, deep, ofHead, unit } from './bones.js';
+import { EAR, EYE, EYE_BIG, EYE_R, LID_R, deep, ofHead, unit } from './bones.js';
 
 const { sin, cos, PI, min, max, abs, sqrt, hypot, pow } = Math, D = PI / 180, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -9,11 +9,11 @@ export const eyeAxes = m => { const z = unit([m * 0.2, 0.05, 1]), x = unit(add([
 export const CORNEA = { r: 9.6, z: 1.8, edge: 44.5 * D }; // a flatter ball that stands out of the eyeball
 const way = (A, a, e) => add(add([A.x[0] * sin(a) * cos(e), A.x[1] * sin(a) * cos(e), A.x[2] * sin(a) * cos(e)], A.y, sin(e)), A.z, cos(a) * cos(e));
 // The line where the closed lids meet, from the inner corner (u = 0) to the outer one: angles in the frame of the eye
-export const slit = u => [mix(-56, 52, u) * D, (mix(-15, 12, u) - 9 * sin(PI * u)) * D], OPEN = { up: 49 * D, low: 27 * D };
-const rim = (u, up) => { const t = PI * u; return [mix(-61, 70, u) * D, ((up ? 0.8 + 0.2 * smooth(0, 0.4, u) : -(0.36 + 0.64 * smooth(0.05, 0.6, u))) * 54 * pow(sin(t), 0.62) + mix(-16, 13, u)) * D]; };
+export const SLIT = [-60, 56], slit = u => [mix(...SLIT, u) * D, (mix(-15, 12, u) - 9 * sin(PI * u)) * D], OPEN = { up: 49 * D, low: 27 * D };
+const rim = (u, up) => { const t = PI * u; return [mix(-66, 75, u) * D, ((up ? 0.8 + 0.2 * smooth(0, 0.4, u) : -(0.36 + 0.64 * smooth(0.05, 0.6, u))) * 54 * pow(sin(t), 0.62) + mix(-16, 13, u)) * D]; };
 
 // How far each lid reaches: from the slit it runs out over the ball until the skin of the head leaves the ball behind. Its last row lies on that skin, so that nothing shows where it ends. -> { up, low }: for every step along the slit the angles where it ends
-const NU = 26, REACH = 15.2; export function rims(m, far) {
+const NU = 26, REACH = 16.4; export function rims(m, far) {
   const A = eyeAxes(m), way1 = (u, up, t) => { const [a, e] = slit(u), [ra, re] = rim(u, up); return unit(add(way(A, a, e).map(q => q * (1 - t)), way(A, ra, re), t)); }, dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], out = {};
   for (const up of [true, false]) { let T = []; for (let i = 0; i <= NU; i++) { let t = 0.06; while (t < 1 && far(way1(i / NU, up, t)) < REACH) t += 0.02; T.push(min(1, t)); } for (let k = 0; k < 3; k++) T = T.map((t, i) => min(t, (T[max(0, i - 1)] + t * 2 + T[min(NU, i + 1)]) / 4)); out[up ? 'up' : 'low'] = T.map((t, i) => { const d = way1(i / NU, up, t), y = dot3(d, A.y); return { t, d, a: Math.atan2(dot3(d, A.x), dot3(d, A.z)), e: Math.asin(y) }; }); }
   out.way = way1; return out; }
@@ -21,12 +21,12 @@ const NU = 26, REACH = 15.2; export function rims(m, far) {
 const within = (R, a, e) => { const L = R.ring ??= [...R.up, ...R.low.slice().reverse()], n = L.length; let d = 9, odd = false; for (let i = 0, j = n - 1; i < n; j = i++) { const p = L[j], q = L[i], x = q.a - p.a, y = q.e - p.e, t = max(0, min(1, ((a - p.a) * x + (e - p.e) * y) / (x * x + y * y || 1))); d = min(d, hypot(a - p.a - x * t, e - p.e - y * t)); if ((q.e > e) !== (p.e > e) && a < (p.a - q.a) * (e - q.e) / (p.e - q.e) + q.a) odd = !odd; } return odd ? d : -d; };
 // One lid: rows from the wet edge outwards to the brow or the cheek. far(dir): how far it is from the middle of the eyeball to the skin of the head that way. Every which column is taken, for a cat that is seen from afar.
 function lid(m, up, far, R, nv = 9, every = 1) {
-  const A = eyeAxes(m), C = [m * EYE[0], EYE[1], EYE[2]], p = [], k = [], L = R[up ? 'up' : 'low']; for (let j = -2; j <= nv + 1; j++) for (let i = 0; i <= NU; i += every) { const u = i / NU, v = max(0, min(1, j / nv)) ** 1.35, t = (v * v * (3 - 2 * v) * 0.45 + v * 0.55 + (j > nv ? 0.09 : 0)) * L[i].t; let d = R.way(u, up, t); if (j < 0) d = unit(add(d, A.y, (up ? -1 : 1) * 0.006)); const w = pow(max(0, sin(PI * u)), 0.62) * pow(1 - v, 1.25), f = far(d), l = j === -2 ? EYE_R + 0.1 : j === -1 ? LID_R - 0.5 : j > nv ? min(f, REACH) - 1.2 : mix(min(LID_R + 0.35, f), min(f, REACH + 0.4), smooth(0, 0.5, v)); p.push(add(C, d, l)); k.push(w, j < 0 ? -1 : v, u); }
+  const A = eyeAxes(m), C = [m * EYE[0], EYE[1], EYE[2]], p = [], k = [], L = R[up ? 'up' : 'low']; for (let j = -2; j <= nv + 1; j++) for (let i = 0; i <= NU; i += every) { const u = i / NU, v = max(0, min(1, j / nv)) ** 1.35, t = (v * v * (3 - 2 * v) * 0.45 + v * 0.55 + (j > nv ? 0.09 : 0)) * L[i].t; let d = R.way(u, up, t); if (j < 0) d = unit(add(d, A.y, (up ? -1 : 1) * 0.006)); const w = pow(max(0, sin(PI * u)), 0.62) * pow(1 - v, 1.25), f = far(d), l = j === -2 ? (EYE_R + 0.1) * EYE_BIG : j === -1 ? (LID_R - 0.5) * EYE_BIG : j > nv ? min(f, REACH) - 1.2 : mix(min((LID_R + 0.35) * EYE_BIG, f), min(f, REACH + 0.4), smooth(0, 0.5, v)); p.push(add(C, d, l)); k.push(w, j < 0 ? -1 : v, u); }
   const i = [], W = NU / every + 1; for (let j = 0; j < nv + 3; j++) for (let q = 0; q + 1 < W; q++) { const a = j * W + q, b = a + 1, c = a + W, d = c + 1; (m > 0) === up ? i.push(a, b, c, b, d, c) : i.push(a, c, b, b, c, d); } return { p, i, k, W };
 }
 // The ball: a cap towards the front, with the cornea standing out
 function ball(m, n = 26) {
-  const A = eyeAxes(m), C = [m * EYE[0], EYE[1], EYE[2]], p = [], i = []; for (let j = 0; j <= n; j++) for (let k = 0; k <= n * 2; k++) { const t = j / n * 1.45, a = k / n * PI, d = add(add([0, 1, 2].map(c => A.x[c] * sin(t) * cos(a)), A.y, sin(t) * sin(a)), A.z, cos(t)); p.push(add(C, d, ballAt(t))); } const W = n * 2 + 1; for (let j = 0; j < n; j++) for (let k = 0; k < n * 2; k++) { const a = j * W + k; m > 0 ? i.push(a, a + W, a + 1, a + 1, a + W, a + W + 1) : i.push(a, a + 1, a + W, a + 1, a + W + 1, a + W); } return { p, i };
+  const A = eyeAxes(m), C = [m * EYE[0], EYE[1], EYE[2]], p = [], i = []; for (let j = 0; j <= n; j++) for (let k = 0; k <= n * 2; k++) { const t = j / n * 1.45, a = k / n * PI, d = add(add([0, 1, 2].map(c => A.x[c] * sin(t) * cos(a)), A.y, sin(t) * sin(a)), A.z, cos(t)); p.push(add(C, d, ballAt(t) * EYE_BIG)); } const W = n * 2 + 1; for (let j = 0; j < n; j++) for (let k = 0; k < n * 2; k++) { const a = j * W + k; m > 0 ? i.push(a, a + W, a + 1, a + 1, a + W, a + W + 1) : i.push(a, a + 1, a + W, a + 1, a + W + 1, a + W); } return { p, i };
 }
 // How far the surface of the eye is from its middle, at an angle from the way it looks
 export const ballAt = t => { const c = cos(t), z = CORNEA.z, q = z * z * c * c - z * z + CORNEA.r * CORNEA.r, k = z * c + sqrt(max(0, q)), e = smooth(-0.35, 0.35, k - EYE_R); return mix(EYE_R, max(k, EYE_R), e); };
