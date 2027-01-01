@@ -49,6 +49,27 @@ export const SPINES = [
   B(18, 230, 'trade', '#eadec0', '#5b3d24', 'Bread in Small Kitchens', 'Hugh Larkspur', ''),
   B(13, 275, 'text', '#3a7c96', '#fbf6e8', 'ENGLISH FOR NEW NEIGHBORS', 'Book 2', '', { c2: '#f0c64c', soft: 1 }),
   B(50, 300, 'album', '#59302a', '#bf9f5d', '1987 – 1991'), B(44, 290, 'album', '#2f3e4d', '#c4ad74', '1992 – 1998'), B(40, 260, 'album', '#b3a382', '#5c452b', '婚禮'), B(36, 245, 'album', '#434e40', '#ccba86', '小朗'),
+  B(20, 190, 'han', '#46566b', '#e6dcc0', '茶樓舊事', '馮靜齋', '晚晴文庫', { panel: '#ded3b4', pink: '#33415a', soft: 1 }),
+  B(26, 210, 'han', '#87793f', '#f0e8cc', '家庭電器修理', '葛志堅', '巧手叢書', { b: 800 }),
+  B(15, 185, 'han', '#ded4bd', '#782e26', '南灣來信', '沈素秋', '晚晴文庫', { soft: 1 }),
+  B(22, 190, 'han', '#653c50', '#ecdcbe', '孤帆夜雨', '賀蘭舟', '晚晴文庫', { f: KAI, b: 700, soft: 1 }),
+  B(18, 205, 'han', '#c39c40', '#4a2219', '百家姓的故事', '林秋池', '小星星童書', { b: 800 }),
+  B(34, 215, 'cloth', '#31493f', '#d2b76c', '中國地名典故', '', '文海書局', { han: 2 }),
+  B(13, 200, 'han', '#b2beb7', '#30423c', '太極拳圖解', '鄭守一', '濟生書屋', { soft: 1 }),
+  B(16, 190, 'han', '#94483a', '#f0e1c0', '饅頭與餃子', '麥錦全', '海傍書局', { f: KAI, b: 700, soft: 1 }),
+  B(21, 190, 'han', '#d8ccac', '#2c3f58', '三藩市華埠小史', '僑聲編輯部', '僑聲出版社', { band: '#7c3a30', soft: 1 }),
+  B(12, 180, 'han', '#7d90a2', '#efe9d5', '夜航船票', '周若溪', '晚晴文庫', { soft: 1 }),
+  ...[...'一二三四'].map((v, i) => B([20, 19, 21, 18][i], 185, 'han', ['#2c444d', '#2e474f', '#2b424a', '#314950'][i], '#e5d4a2', '寒山劍影', '上官雁', '長堤出版社', { vol: v, f: KAI, b: 700, soft: 1 })),
+  B(23, 230, 'trade', '#788b67', '#232b1e', 'A Year of Soups', 'Marion Feldgate', ''),
+  B(26, 175, 'mass', '#3b2f4b', '#e2d3b8', 'MIDNIGHT ON PIER NINE', 'D. K. ALDOUS', '', { soft: 1 }),
+  B(20, 175, 'mass', '#be8531', '#2b1c14', 'THE LAST FERRY OUT', 'LENA MARCHBANKS', '', { soft: 1 }),
+  B(17, 203, 'trade', '#b4bec2', '#782f2e', 'Learning the Tides', 'Ines Calloway', '', { soft: 1 }),
+  B(31, 235, 'text', '#586b40', '#f0ebda', 'BODY ATLAS|FOR STUDENTS', 'P. Ferrante', 'Third Edition', { c2: '#d9c27a' }),
+  B(15, 280, 'kid', '#e2d6ba', '#9c3e2e', 'Trains, Trams and Tunnels', 'S. Tillery', ''),
+  B(11, 265, 'kid', '#695b8e', '#faedcd', 'The Moon Has a Rabbit', 'Nell Abbotson', ''),
+  B(19, 215, 'trade', '#d2b386', '#402f4c', 'Letters to a Night Nurse', 'Grace Pellam', '', { soft: 1 }),
+  B(24, 240, 'cloth', '#735630', '#dcc892', 'BIRDS OF BAY AND SHORE', 'WINIFRED OAKES', ''),
+  B(22, 205, 'text', '#ac4a3c', '#fbf0d8', 'ENGLISH–CHINESE|PHRASE BOOK', '', 'Pocket edition', { c2: '#e6d29a', soft: 1 }),
 ];
 const kit = (p, q, seed) => { const k = q.w / (q.W * 1000); return async (body, col, o = {}) => p.ink(await mask(q.w, q.h, `<g transform="scale(${k})">${body}</g>`, { seed, ...o }), col, o.k ?? 1, o.mul ?? false); };
 // Signs of the houses: a wave, a leaf, a tower, a lamp
@@ -81,11 +102,11 @@ export async function spine(p, q, s, i) {
     else await put(ring(x, H * 0.86, W * 0.28, 0.7) + line('午', x, H * 0.86 + W * 0.13, { size: W * 0.36, font: KAI, weight: 700 }), s.ink);
   } else if (s.k === 'cloth') {
     linen(p, i, 0.10); const g = s.ink, rules = y => way(`M 2 ${y} h ${W - 4}`, 0.7) + way(`M 2 ${y + 1.8} h ${W - 4}`, 0.35), gold = { worn: 0.35, rough: 0.35 }; await put(rules(H * 0.05) + rules(H * 0.945), g, gold);
-    if (s.han) { const n = [...s.t].length, z = min(W * 0.42, H * 0.56 / n / 1.12); await put(frame(W * 0.17, H * 0.085, W * 0.66, z * 1.12 * n + 9, 0.8) + column(s.t, x, H * 0.085 + 4.5, { size: z, weight: 800 }), g, gold); await put(line('CHINESE', x, H * 0.775, { size: 3.9, font: 'Georgia', weight: 700, gap: 0.3 }) + line('ENGLISH', x, H * 0.80, { size: 3.9, font: 'Georgia', weight: 700, gap: 0.3 }) + line('DICTIONARY', x, H * 0.825, { size: 3.9, font: 'Georgia', weight: 700, gap: 0.3 }) + line(s.p, x, H * 0.92, { size: 5, weight: 600 }), g, gold); }
+    if (s.han === 2) { const n = [...s.t].length, z = min(W * 0.44, H * 0.5 / n / 1.12); await put(column(s.t, x, H * 0.10, { size: z, weight: 800 }) + frame(W * 0.2, H * 0.73, W * 0.6, 1.2, 0.5), g, gold); await put(line(s.p, x, H * 0.90, { size: 5, weight: 600 }), g, gold); } else if (s.han) { const n = [...s.t].length, z = min(W * 0.42, H * 0.56 / n / 1.12); await put(frame(W * 0.17, H * 0.085, W * 0.66, z * 1.12 * n + 9, 0.8) + column(s.t, x, H * 0.085 + 4.5, { size: z, weight: 800 }), g, gold); await put(line('CHINESE', x, H * 0.775, { size: 3.9, font: 'Georgia', weight: 700, gap: 0.3 }) + line('ENGLISH', x, H * 0.80, { size: 3.9, font: 'Georgia', weight: 700, gap: 0.3 }) + line('DICTIONARY', x, H * 0.825, { size: 3.9, font: 'Georgia', weight: 700, gap: 0.3 }) + line(s.p, x, H * 0.92, { size: 5, weight: 600 }), g, gold); }
     else { const z = min(W * 0.36, H * 0.58 / wide(s.t)); await put(line(s.t, x - z * 0.34, H * 0.085, { size: z, font: 'Georgia', weight: 700, anchor: 'start', turn: 90 }) + line(s.a, x - 1.6, H * 0.90, { size: min(4.6, H * 0.155 / wide(s.a)), font: 'Georgia', anchor: 'end', turn: 90, gap: 0.1 }), g, gold); await put(rules(H * 0.72 - 3), g, gold); }
   } else if (s.k === 'text') {
     const T = s.t.split('|'), cut = H * (0.10 + 0.05 * R()); await put(rect(-1, H - cut, W + 2, cut + 2) + rect(-1, H * 0.035, W + 2, 3.2), s.c2, { worn: 0.03 });
-    const z = min(W * 0.72 / T.length, H * 0.62 / max(...T.map(t => wide(t) * 1.02)), 15), base = x + (T.length - 1) * z * 0.56 - z * 0.34; await put(T.map((t, j) => line(t, base - j * z * 1.12, H * 0.075, { size: z, font: 'Arial', weight: 700, anchor: 'start', turn: 90 })).join(''), s.ink); await put(line(s.a, x - 1.5, H - cut - 5, { size: min(5.6, W * 0.34), font: 'Arial', anchor: 'end', turn: 90 }), s.ink);
+    const z = min(W * 0.72 / T.length, H * 0.62 / max(...T.map(t => wide(t) * 1.02)), 15), base = x + (T.length - 1) * z * 0.56 - z * 0.34; await put(T.map((t, j) => line(t, base - j * z * 1.12, H * 0.075, { size: z, font: 'Arial', weight: 700, anchor: 'start', turn: 90 })).join(''), s.ink); if (s.a) await put(line(s.a, x - 1.5, H - cut - 5, { size: min(5.6, W * 0.34), font: 'Arial', anchor: 'end', turn: 90 }), s.ink);
     if (s.p) await put(W > 27 ? line(s.p.split(' ')[0], x, H - cut * 0.55, { size: min(6, W * 0.16), font: 'Arial', weight: 700 }) + line(s.p.split(' ').slice(1).join(' '), x, H - cut * 0.55 + 6, { size: min(5, W * 0.14), font: 'Arial' }) : line(s.p, x - 1.2, H - cut * 0.5, { size: min(3.8, cut * 0.8 / wide(s.p)), font: 'Arial', weight: 700, turn: 90 }), blend(s.c2, '#1c1a18', 0.85));
   } else if (s.k === 'mass') {
     const z = min(W * 0.52, H * 0.60 / (wide(s.t) * 0.80)); await put(line(s.t, x - z * 0.37, H * 0.93, { size: z, font: i & 1 ? 'Impact' : 'Georgia', weight: i & 1 ? 400 : 700, anchor: 'end', turn: 90, sx: i & 1 ? 0.92 : 0.8 }), s.ink); await put(line(s.a, x - 2.0, H * 0.07, { size: min(5.6, H * 0.24 / wide(s.a)), font: 'Arial', weight: 700, anchor: 'start', turn: 90 }), '#eee7d6'); await put(sign(x, H * 0.032, 2.6), '#eee7d6');
@@ -102,7 +123,7 @@ export async function spine(p, q, s, i) {
 
 // Front covers, for books that lie. Each belongs to a back: cover.of[i] is its number
 export async function cover(p, q, i) { const s = SPINES[cover.of[i] - 1], W = q.W * 1000, H = q.H * 1000, put = kit(p, q, 200 + i), K = q.w / W; fill(p, s.c); await FRONTS[i](p, put, s, W, H, K); wear(p, 300 + i, { old: 0.55, board: '#d2c6aa', cover: true }); const fold = s.soft ? 7 : 9; p.each((x, y, c) => { const t = 0.10 * (1 - soft(0.5, 2.2, abs(x / K - fold))); c[0] *= 1 - t; c[1] *= 1 - t; c[2] *= 1 - t; }, 0, 0, (fold + 4) * K, p.h); }
-cover.of = [1, 4, 39, 25, 42, 30, 9, 37]; cover.sizes = [[0.148, 0.210, 1300], [0.130, 0.190, 1300], [0.235, 0.290, 1200], [0.215, 0.280, 1200], [0.195, 0.250, 1200], [0.107, 0.175, 1400], [0.180, 0.250, 1200], [0.220, 0.270, 1200]];
+cover.of = [1, 4, 39, 25, 42, 30, 9, 37]; cover.sizes = [[0.148, 0.210, 1200], [0.130, 0.190, 1200], [0.235, 0.290, 1050], [0.215, 0.280, 1050], [0.195, 0.250, 1100], [0.107, 0.175, 1300], [0.180, 0.250, 1100], [0.220, 0.270, 1050]];
 const paint = (p, K, f) => p.each((x, y, c) => f(x / K, y / K, c)), to = (c, d, t) => { d = hex(d); for (let j = 0; j < 3; j++) c[j] = mix(c[j], d[j], t); };
 const FRONTS = [
   async (p, put, s, W, H, K) => { // a cookery book: a dish seen from above, washed in, under a large title
