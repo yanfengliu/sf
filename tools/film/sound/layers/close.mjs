@@ -4,7 +4,7 @@ const { sin, cos, exp, max, min, floor, round, PI, abs } = Math;
 
 export function close(S) {
   const { N, T, M, cast } = S, out = stereo(N), d = dice('close'), R = (t, k = 0.45) => clamp(S.speed(t) ** k, 0.3, 1);
-  const beside = name => { const f = S.bird(name); return f && (t => f(t).at.map((v, i) => v + [0, 0.10, 0][i])); }, o = { near: 0.14, fall: 0.8, bend: 0, veil: false }, still = 1 - 0.42 * M.calm; // the longer the beginning, the quieter
+  const beside = name => { const f = S.bird(name); return f && (t => f(t).at.map((v, i) => v + [0, 0.10, 0][i])); }, o = { near: 0.14, fall: 0.8, bend: 0, veil: false }, still = 1 - 0.5 * M.calm; // the longer the beginning, the quieter
   // the breath, in step with the chest one sees (moves.js: 0.72 breaths a second of the bird's own time): in, a little higher, and out, a little lower and longer
   const breath = (name, a, b, g, edge) => { const f = S.bird(name); if (!f || b <= a) return; const seed = cast[name].seed ?? 0, n = secs(b - a), z = white(n, d), w = wander(n, 9, d), chest = t => { const q = f(t); return TAU * 0.72 * (q.move === 'sit' ? q.beat * 4 : f.clock(t)) + seed; }, flow = curveOf(n, t => cos(chest(a + t))), r = curveOf(n, t => R(a + t)), tone = r.map((v, i) => (flow[i] > 0 ? 2350 : 1500) * v), x = band(z, tone, 1.1), y = band(z, tone.map(v => v * 2.3), 1.6); add(x, y, 0, 0.45); times(x, curveOf(n, (t, i) => max(0, abs(flow[i]) - 0.12) ** 1.5 * (flow[i] > 0 ? 0.8 : 1) * exp(0.22 * w[i]) * edge(a + t))); place(S, out, x, a, beside(name), { ...o, gain: g * (name === 'hero' ? still : 1) }); };
   // feathers: down that settles, quills that slide over one another
