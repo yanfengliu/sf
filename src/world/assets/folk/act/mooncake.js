@@ -2,9 +2,10 @@
 //   on.table, on.reach   as for everybody who sits at a table (table.js)
 //   on.over   [x, y, z] in the world: where whoever she talks with has their face; left out: somewhere across the table
 //   on.at     the second of the city's clock at which the blade goes into the cake
+//   on.says   when they speak (say.js)
 // Plate, cake and knife come with the act (goods.flat.js). Eight cuts make a round, then the plate stands as at its beginning.
-import { Track, dice, smooth } from './track.js'; import { Hand, Prop, Gaze, spot, finish } from './hand.js'; import { legs, sitLegs } from './seat.js'; import { busy } from './desk.js'; import { place, turnOf } from './table.js'; import { grip } from './grips.js'; import { unit } from './limbs.js'; import { CAKE } from './goods.flat.js';
-const { sin, cos, PI } = Math, lerp = (a, b, t) => a + (b - a) * t, plus = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], UP = [0, 1, 0], WAY = .70 /* where the blade points: so far to the left of straight ahead */, STEP = PI / 4;
+import { Track, dice, smooth } from './track.js'; import { Hand, Prop, Gaze, spot, finish } from './hand.js'; import { legs, sitLegs } from './seat.js'; import { busy } from './desk.js'; import { place, turnOf } from './table.js'; import { grip } from './grips.js'; import { unit } from './limbs.js'; import { CAKE } from './goods.flat.js'; import { says } from './say.js';
+const { sin, cos, max, PI } = Math, lerp = (a, b, t) => a + (b - a) * t, plus = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], UP = [0, 1, 0], WAY = .70 /* where the blade points: so far to the left of straight ahead */, STEP = PI / 4;
 const mooncake = {
   body: 'sit', *make(me) {
     const R = dice(me.p.seed * 67 + 9), k = me.b.k, y = me.on.table, z = place(me, .085), C = [-.015, y, z], st = { legs: legs(me, R, 90), lean: new Track([.25, .05]), head: new Track([0, 0]), H: [], C }, H = st.H, nudges = [];
@@ -23,7 +24,7 @@ const mooncake = {
   },
   at(me, S, st, t, time) {
     const u = turnOf(t, st.T); sitLegs(me, S, st.legs, t, time); busy(me, S, st, u, time, .06, .12, .05); for (const h of st.H) h.play(S, u); st.gaze.play(S, u); for (const p of st.props) p.draw(S, u);
-    const a = st.turned(u); S.put('mooncake', st.C, UP, [sin(a), 0, cos(a)]); if (me.p.group) S.mood = 'chat'; S.add = Object.assign(st.face ??= {}, { press: .05 * st.lean.at(u)[0] });
+    const a = st.turned(u); S.put('mooncake', st.C, UP, [sin(a), 0, cos(a)]); if (me.p.group) S.mood = 'chat'; S.add = says(me, S, time, Object.assign(st.face ??= {}, { press: .05 * max(0, st.lean.at(u)[0]) }));
   },
 };
 export const ACTS = { mooncake };
