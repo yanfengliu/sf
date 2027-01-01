@@ -4,7 +4,7 @@
 export const PARTS = {
   bridge: async sf => { (await import('./assets/landmarks/bridge/index.js')).open(sf); }, // its own steel, once a metre of it covers more than two pixels
   washing: async (sf, soft) => { const { Yards } = await import('./assets/yards.js'), y = new Yards(sf.engine); if (!await y.open(undefined, { soft, ground: sf.groundAt, roofs: () => sf.roofs?.blocks, now: () => [sf.time, sf.day] })) return; sf.yards = y; return () => y.update(sf.time, sf.day, sf.engine.camera.position); },
-  roofs: async sf => { await (await import('./assets/roofs.js')).open(sf, sf.engine); }, // chimneys, flues, skylights, terraces, cables and the surface of the roofs
+  roofs: async (sf, soft) => { await (await import('./assets/roofs.js')).open(sf, sf.engine, soft); }, // chimneys, flues, skylights, terraces, cables and the surface of the roofs
   walls: async (sf, soft) => (await import('./buildings/walls.js')).open(sf, soft), // bricks one could touch, on the houses within some metres of the lens
   bees: async sf => { const t = await (await import('./assets/garden/small/town.js')).town(sf); return (dt, clock) => t.update(dt, clock); }, // bees and bumblebees at the flower beds, now and then a butterfly
   cats: async (sf, soft) => { const c = await (await import('./assets/cats.js')).town(sf, soft); return (dt, clock) => c.update(dt, clock); }, // on garden walls and before street doors, none in busy streets; hidden while a film runs
