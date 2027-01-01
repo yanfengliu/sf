@@ -17,8 +17,8 @@ const known = {}; export const cutOf = name => known[name] ??= (() => { const c 
 // Pieces side by side from s metres along the rope on: [what, how it looks, room after it, seconds ahead of the others]
 const strung = (s, list) => list.map(([name, how, room = 0.06, ahead]) => { const l = cutOf(name).long * how.size, at = s + l / 2; s += l + room; return [name, +at.toFixed(3), how, ahead]; });
 
-// PASS: what the city's clock shows when the film flies through the gap in line A (films/showcase.json: 1000 and the seconds that have passed in the city since it began). At that moment a gust has just lifted the striped cloth beside the gap, second LIFTED of the loop.
-export const PASS = 1042.32, LIFTED = 12.8;
+// PASS: what the city's clock shows when the film comes nearest to the striped cloth beside the gap in line A (films/showcase-calm.json, 33.4 s: 1000 and the seconds that have passed in the city since it began). At that moment a gust has just lifted it, second LIFTED of the loop.
+export const PASS = 1020.58, LIFTED = 12.8;
 const JEANS = '#48699B', FADED = '#7391B8', kid = (tone, o) => look(tone, { size: 0.6, ...o });
 // The lines behind the house at (-281, -70). The film dives over the roof in the east, flies along the first one and through the gap in it, then over the last two to the kitchen window. load: what, how many metres along the rope, how it looks, how many seconds ahead of the others (the white sheet has a belly when the film passes)
 export const FIRST = [
