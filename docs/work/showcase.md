@@ -26,13 +26,15 @@ On 1 January 2027 the owner said of the calm version: "Actually the zooming in a
 | 26 to 33 | Down over the flower beds of the crooked street |
 | 33 to 37 | In at the window of a car that drives there, past the woman at the wheel, out at the other side |
 | 37 to 62 | The street falls away, North Beach opens: Washington Square, its church, Columbus Avenue with the pyramid at its end |
-| 62 to 78 | Low through Grant Avenue in Chinatown, between balconies and lanterns, past Old St. Mary's and the pagoda roofs |
-| 78 to 96 | Up over Union Square and Market Street to City Hall and Hayes Valley |
-| 96 to 108 | A wide bend over the Duboce Triangle and the Lower Haight, until the skyline stands in the sun |
-| 108 to 118 | Slowly over the lawn of Alamo Square, before the Painted Ladies |
-| 118 to 131 | The Western Addition, over the crest of Pacific Heights, and the bay opens |
-| 131 to 148 | Cow Hollow, the Palace of Fine Arts, low over the water off Crissy Field |
-| 148 to 165 | Across the Golden Gate Bridge and round, to a last long look back at the city |
+| 62 to 77 | Low through the middle of Grant Avenue in Chinatown, between balconies and lanterns, past Old St. Mary's and the pagoda roofs |
+| 77 to 89 | Up over the roofs, between the towers, and low over Union Square |
+| 89 to 99 | Over Market Street and past the dome of City Hall to Hayes Valley |
+| 99 to 110 | A wide bend over the Duboce Triangle and the Lower Haight, until the skyline stands in the sun |
+| 110 to 124 | Slowly and straight across the lawn of Alamo Square towards the Painted Ladies, with downtown behind them, and close over their gables |
+| 124 to 139 | North over the Western Addition and the crest of Pacific Heights, and the bay opens |
+| 139 to 158 | Down over the Marina to the lagoon of the Palace of Fine Arts, in under one arch of its rotunda, below the painted dome, and out under the opposite one |
+| 158 to 168 | Over the roof behind it the Golden Gate Bridge appears; low over the water off Crissy Field |
+| 168 to 191 | Across the bridge and round, to a last long look back at the city |
 
 ## The idea
 
