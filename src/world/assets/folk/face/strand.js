@@ -1,7 +1,7 @@
 // Single hairs of a face near the lens: lashes, brows, the edge of the hair, down. Each is a ribbon that always shows its broad side, rooted in a triangle of the body's own net, so it goes with every look, smile and blink. Shaders only; index.js feeds them, lashes.js and the others say where hairs grow.
 // A hair in numbers (pack): the three points of its triangle and its place in it, the way it leaves the skin and how far that turns until its tip, both in the axes of the triangle, length, width, colour.
 import { FLAG } from '../../../../engine/materials.js';
-import { TABLE as T } from '../../../interiors/cell.js';
+import { TABLE as T } from '../../../interiors/cell.table.js';
 import { SLOTS } from '../deform.js';
 import { PLACE, UNIFORMS, ROOM, HALF } from './look.js';
 export const RINGS = 6;

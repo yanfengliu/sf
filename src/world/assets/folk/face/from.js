@@ -1,6 +1,6 @@
 // Which way the light of a place comes from, as four numbers: what is known of each window and lamp for the head (look.js, LIGHT), told so shortly that clothes, hands and the skin of the body can use it. Light on a side facing N is  l * (w + N . xyz),  l as in crowd.lit. Without it a chest under a face in lamp light was lit from all round, and one saw a hard edge where the near head ends.
 import { SLOTS } from '../deform.js';
-import { TABLE as T } from '../../../interiors/cell.js';
+import { TABLE as T } from '../../../interiors/cell.table.js';
 export const EVEN = .64, ABOVE = [-.16, .43, .24, EVEN]; // for whoever nobody has measured: most of it from above
 export const FROM = /* glsl */`
 uniform vec4 uFrom[${SLOTS}];

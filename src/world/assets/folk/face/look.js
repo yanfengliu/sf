@@ -5,7 +5,7 @@ import { FLAG } from '../../../../engine/materials.js';
 import { B } from '../rig.js';
 import { POINTS, WIDE, TALL, SLOTS } from '../deform.js';
 import { INDOORS } from '../../../interiors/light.js';
-import { TABLE as T } from '../../../interiors/cell.js';
+import { TABLE as T } from '../../../interiors/cell.table.js';
 import { COVERS, STEEP, LEVELS, KIND } from './pores.js';
 import { SIZE } from '../leather.js';
 import { NATURAL } from './tone.js';
