@@ -1,5 +1,6 @@
 // Ground laid out by hand in the Civic Center: the square in front of City Hall, its lawns, moats and forecourts. Format: regions/README.md.
 // Outlines from the aerial pictures of May 2022 and the city's survey of its parks, heights from the laser points of 2023 (notes.md).
+import { yards } from './alamo.ground.js';
 const G = -9.46, A = 0.16511, C = Math.cos(A), S = Math.sin(A);
 // The axes of City Hall: u to Polk Street and the square, v to Grove Street, 0 under the lantern.
 const V = (u, v, y) => { const p = [+(43.389 + u * C + v * S).toFixed(3), +(2465.57 - u * S + v * C).toFixed(3)]; return y === undefined ? p : [...p, y]; };
@@ -102,6 +103,7 @@ const asian = [
 
 export default {
   areas: [...square, ...hall, ...twins, ...asian],
+  yards,
   walls: [
     { line: lay([[234.35, -93.7], [234.35, -81.7]]), top: 19.06, thick: 0.46, pave: granite, cap: { high: 0.1, out: 0.04 } }, { line: lay([[234.35, -49.5], [234.35, -31.65], [284.9, -31.65]]), top: 19.09, thick: 0.46, pave: granite, cap: { high: 0.1, out: 0.04 } },
     { line: lay([[303.1, -31.42], [353.2, -31.42], [353.2, -49.9]]), top: 18.56, thick: 0.24, pave: slab },
