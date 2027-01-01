@@ -164,6 +164,7 @@ A window that is down is down at every distance: `carParts(name, { lod, open: ['
 
 Looked at on the stage page on 31 December from the side the film had not shown: in at the passenger's window with the sun on that side, and through the cable car from the east with the lens looking ahead.
 
+- While two levels dissolve into each other a staged vehicle has neither shadow nor panes for half of the way: a car from 6.6 to 7, 37.6 to 40, 85 to 90 and 263 to 280 m, the cable car from 19.7 to 21 and 56 to 60 m (a lens of 50 degrees). `fade()` in `part.js` asks `a < -0.5` for the farther level; its share of the picture is 1 + a, so it has to be `a < 0 && a > -0.5`. Seen at 7.5 m in a picture of 31 December.
 - Light triangles in the cover above the open window and light wedges in the gap between the doors. In the body one corner of each of these faces has the normal of the next face round the fold, 42 to 57 degrees off; the fold needs corners of its own.
 - At the top of the windscreen pillar beside whoever drives, bare paint shows between cover and lining, near (-0.62, 1.47, -0.26).
 - The lap belt of whoever drives ends as if sawn off on the skirt after a hand's breadth.
