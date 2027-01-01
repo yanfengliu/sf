@@ -1,6 +1,6 @@
 // What lies between the bones of a cat and its skin: ribs, muscles, belly, skull, cheeks, toes. Each is an egg or a rod that hangs on one bone or between two, so that it goes with every pose; where they meet they run into each other. No three.js.
 // Millimetres, in the place they have in the standing cat (bones.js).
-import { B, NAMES, REST, TILT, about, blend, dirOfHead, inv, mul, ofHead, turn } from './bones.js';
+import { B, NAMES, REST, TILT, about, blend, deep, dirOfHead, inv, mul, ofHead, turn } from './bones.js';
 
 const { hypot, min, max, abs, sqrt, exp } = Math, HEAD = about(1, 0, 0, TILT), BACK = [0, -0.25, -1], DOWN = [0, -1, -0.25];
 // K: { fat, jowl, limb }: how round it is, how broad its cheeks are, how stout its legs are
@@ -58,23 +58,23 @@ export function flesh(K = {}) {
 
 // The head, in its own frame (middle between the eyes, z to the nose).
 function skull(egg, rod, two, jowl, group) {
-  const e = (k, c, r, o = {}) => egg(o.bone ?? 'head', k, ofHead(...c), r, { hair: 8, ...o, q: mul(HEAD, o.q ?? [0, 0, 0, 1]), comb: dirOfHead(...(o.comb ?? [0, 0.5, -1])), from: NOSE, face: 1 }), d = (k, a, b, r0, r1, o = {}) => rod(o.bone ?? 'head', k, ofHead(...a), ofHead(...b), r0, r1, { hair: 8, ...o, comb: dirOfHead(...(o.comb ?? [0, 0.5, -1])), from: NOSE, face: 1 }), ax = (x, y, z, a) => about(x, y, z, a);
-  group(12); e(0, [0, 10, -26], [30, 27.5, 34], { hair: 8.5 }); // brain case
-  e(12, [0, 17.5, -4.5], [20.5, 16, 16.5], { hair: 6.3 }); // round forehead
+  const e = (k, c, r, o = {}) => { if (!o.nose && !o.cut) { const top = deep(c[1] + r[1]), low = deep(c[1] - r[1]); c = [c[0], (top + low) / 2, c[2]]; r = [r[0], (top - low) / 2, r[2]]; } return egg(o.bone ?? 'head', k, ofHead(...c), r, { hair: 8, ...o, q: mul(HEAD, o.q ?? [0, 0, 0, 1]), comb: dirOfHead(...(o.comb ?? [0, 0.5, -1])), from: NOSE, face: 1 }); }, lower = (q, o) => o.nose || o.cut ? q : [q[0], deep(q[1]), q[2]], d = (k, a, b, r0, r1, o = {}) => rod(o.bone ?? 'head', k, ofHead(...lower(a, o)), ofHead(...lower(b, o)), r0, r1, { hair: 8, ...o, comb: dirOfHead(...(o.comb ?? [0, 0.5, -1])), from: NOSE, face: 1 }), ax = (x, y, z, a) => about(x, y, z, a);
+  group(12); e(0, [0, 7.5, -27], [32, 26, 34], { hair: 8.5 }); // brain case
+  e(12, [0, 13.5, -8.5], [21, 15.5, 16.5], { hair: 6.3 }); // round forehead, which leans back from the eyes on
   d(9, [0, 5, 7.5], [0, -9, 26.5], 9.2, 5.6, { hair: 3.5, comb: [0, 0.8, -0.6] }); // bridge of the nose
-  e(9, [0, -18, 10], [15.5, 13, 16.5], { hair: 5, comb: [0, -0.2, -1] }); // upper jaw
+  e(9, [0, -18, 9.5], [14.3, 13, 16.5], { hair: 5, comb: [0, -0.2, -1] }); // upper jaw
   two(m => {
     e(9, [m * 16.5, 12.5, -2], [10.5, 7, 9], { hair: 5.5, comb: [m * 0.35, 0.8, -0.6] }); // brow
-    e(13, [m * 26, 8, -20], [12.5, 12, 15], { hair: 8.5, comb: [m * 0.45, 0.35, -0.9] }); // temple, from the brow to the ear
-    e(12, [m * 24.5, -9, -16], [12.5, 15, 19], { hair: 11.5, comb: [m * 0.6, -0.15, -1] }); // cheek bone
-    e(12, [m * 19 * jowl, -24, -14], [13.5 * jowl, 13, 17], { hair: 16, comb: [m * 0.5, -0.45, -1] }); // chewing muscle, jowl
-    e(7, [m * 11, -11, 12], [7.4, 8, 11.5], { hair: 4, comb: [m * 0.7, 0.1, -1] }); // from the nose to under the eye
-    e(10, [m * 27, 16.5, -32], [13.5, 10.5, 11.5], { hair: 6, comb: [m * 0.5, 0.45, -0.8] }); // foot of the ear
+    e(13, [m * 30.5, 6, -22], [13, 12, 15], { hair: 9.5, comb: [m * 0.45, 0.35, -0.9] }); // temple, from the brow to the ear
+    e(12, [m * 30, -6.5, -19], [14, 14.5, 19], { hair: 13.5, comb: [m * 0.6, -0.15, -1] }); // cheek bone
+    e(12, [m * 21 * jowl, -20.5, -15], [14 * jowl, 12.5, 17], { hair: 17, comb: [m * 0.5, -0.45, -1] }); // chewing muscle, jowl
+    e(8, [m * 9.3, -12, 11], [6.2, 7.6, 10.5], { hair: 4, comb: [m * 0.7, 0.1, -1] }); // from the nose to under the eye
+    e(10, [m * 30, 14, -33], [14, 10.5, 11.5], { hair: 6.5, comb: [m * 0.5, 0.45, -0.8] }); // foot of the ear
     e(5, [m * EYE_X, 0, -2.2], [12.1, 12.1, 12.1], { hair: 3, comb: [m * 0.5, 0.2, -1], lid: 1 }); // the eyeball under its lids
   });
   e(8, [0, -31, 0], [13.5, 8, 18], { hair: 7, comb: [0, -0.4, -1] }); // lower jaw
   group(1.6); e(0, [0, -30.6, 17], [8.2, 6.4, 7.6], { bone: 'jaw', hair: 5, comb: [0, -0.7, -0.6], low: 1 }); two(m => d(3, [m * 3, -29.6, 18], [m * 13.5, -27, 4], 5.6, 6, { bone: 'jaw', hair: 5, comb: [m * 0.3, -0.6, -0.8], low: 1 })); // chin and lower lip: a clear line where they meet the upper lip
-  group(2.2); two(m => { e(0.6, [m * 6.5, -19.6, 22.6], [7.5, 7.7, 9], { hair: 4, comb: [m * 0.9, -0.35, -0.7], upper: m }); e(4, [m * 11, -20.2, 14.5], [7.2, 7.8, 10.5], { hair: 4.5, comb: [m * 0.9, -0.3, -0.8], upper: m }); }); // cushions the whiskers stand in, over the lips
+  group(2.2); two(m => { e(0.6, [m * 6.7, -19.6, 22.8], [7.6, 7.7, 9.2], { hair: 4, comb: [m * 0.9, -0.35, -0.7], upper: m }); e(4, [m * 11.3, -20.2, 14.6], [7.3, 7.8, 10.6], { hair: 4.5, comb: [m * 0.9, -0.3, -0.8], upper: m }); }); // cushions the whiskers stand in, over the lips
   group(1.1); e(0, [0, -11.4, 29.5], [5.2, 3.7, 4.8], { hair: 0, nose: 1, q: ax(1, 0, 0, 0.35) }); two(m => e(1.7, [m * 4, -13, 28.6], [2.7, 2.7, 4], { hair: 0, nose: 1 })); e(1.8, [0, -15.8, 29.3], [2.2, 3.3, 3.6], { hair: 0, nose: 1 }); // leather of the nose with its two wings
   two(m => { e(0.5, [m * 3.2, -13.9, 33.3], [1.35, 1.7, 3], { cut: 1 }); d(0.4, [m * 3.9, -13.4, 32.7], [m * 7, -11.6, 28.4], 0.85, 0.55, { cut: 1 }); }); d(0.6, [0, -14.6, 34.4], [0, -19, 32.6], 0.45, 0.5, { cut: 1 }); // nostrils with their slits, the groove between them
 }

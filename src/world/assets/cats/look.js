@@ -27,7 +27,7 @@ uniform float uShow;
 bool away() { if (uShow >= 1.0) return false; float n = ign(gl_FragCoord.xy, uFrameNo); return uShow >= 0.0 ? n > uShow : n < -uShow; }
 `;
 // ---- the light where the cat lies, found once for every moment (LIGHT below) for its head (row 0) and its rear (row 1): 0..5 what comes from six sides, 6..12 the way to each window, 13..19 its light; the seventh is one of another room, whose light comes in by open doors (uDay). Arriving light divided by pi, as in the rooms.
-const LIT = /* glsl */`
+export const LIT = /* glsl */`
 uniform sampler2D tLight;
 vec3 lt(int x, float e) { return mix(texelFetch(tLight, ivec2(x, 0), 0).rgb, texelFetch(tLight, ivec2(x, 1), 0).rgb, e); }
 float endOf(float z) { return clamp((200.0 - z) / 350.0, 0.0, 1.0); }

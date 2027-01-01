@@ -1,6 +1,6 @@
 // The thin and the wet parts of a cat's head: ears, lids, eyeballs, whiskers. The rest of the head is grown (flesh.js). No three.js.
 // Millimetres. Everything is laid out in the frame of the head (middle between the eyes, x to its left, y up, z to the nose) and handed on in the place it has in the standing cat.
-import { EAR, EYE, EYE_R, LID_R, ofHead, unit } from './bones.js';
+import { EAR, EYE, EYE_R, LID_R, deep, ofHead, unit } from './bones.js';
 
 const { sin, cos, PI, min, max, abs, sqrt, hypot, pow } = Math, D = PI / 180, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -59,7 +59,7 @@ export function earHair(m, rnd, n = 300) { const l = []; for (let i = 0; i < n; 
 const drop = (F, p, d) => { const c = ofHead(...p), e = ofHead(...add(p, d, 1)), w = [e[0] - c[0], e[1] - c[1], e[2] - c[2]], l = F.near(...c, 40); let t = 0; for (let i = 0; i < 60 && t < 40; i++) { const s = F.at(c[0] + w[0] * t, c[1] + w[1] * t, c[2] + w[2] * t, l); if (s < 0.02) break; t += max(0.05, s * 0.8); } return add(p, d, t); };
 const bow = (a, d, L, sag, back) => { const e = unit(d); return [0, 1, 2, 3].map(j => { const t = j / 3; return add(add(add(a, e, L * t), [0, -1, 0], sag * t * t), [0, 0, -1], back * t * t); }); };
 // Where the whiskers stand: four rows on each cushion, the longest at the back. Also asked for the dark dots at their feet.
-export const spots = m => { const l = []; for (let r = 0; r < 4; r++) for (let c = 0; c < [3, 5, 5, 4][r]; c++) l.push([r, c, [m * 24, -14.6 - r * 2.9 - c * 0.25, 25.6 - c * 3.5 - (r === 0 ? 2.5 : r === 3 ? 1.5 : 0)]]); return l; };
+export const spots = m => { const l = []; for (let r = 0; r < 4; r++) for (let c = 0; c < [3, 5, 5, 4][r]; c++) l.push([r, c, [m * 24, deep(-14.6 - r * 2.9 - c * 0.25), 25.6 - c * 3.5 - (r === 0 ? 2.5 : r === 3 ? 1.5 : 0)]]); return l; };
 export function whiskers(F, rnd) { const l = []; for (const m of [1, -1]) for (const [r, c, q] of spots(m)) { const a = drop(F, q, [-m, 0, 0]), L = (24 + 13.5 * c) * (r === 0 ? 0.75 : r === 3 ? 0.8 : 1) * (0.88 + 0.24 * rnd()), up = [0.34, 0.1, -0.12, -0.3][r] + 0.12 * (rnd() - 0.5), d = [m * 0.9, up, 0.3 - 0.2 * c + 0.12 * (rnd() - 0.5)]; l.push({ p: bow(a, d, L, L * (0.1 + 0.1 * rnd()), L * (0.05 + 0.12 * rnd())), n: [m, 0, 0.2], wide: 0.25 + 0.022 * c, r: rnd() }); } return l; }
 export function brows(F, rnd) { const l = []; for (const m of [1, -1]) { for (let i = 0; i < 5; i++) { const a = drop(F, [m * (13.5 + i * 2.6), 15.5 + (i % 2) * 1.6, 22], [0, 0, -1]), L = 22 + 5 * i + 6 * rnd(); l.push({ p: bow(a, [m * (0.1 + 0.16 * i), 0.85, 0.42 + 0.1 * rnd()], L, -L * 0.05, L * (0.22 + 0.1 * rnd())), n: [0, 0.3, 1], wide: 0.15, r: rnd() }); } for (let i = 0; i < 2; i++) { const a = drop(F, [m * 46, -15 - i * 3, -10 - i * 3], [-m, 0, 0]), L = 26 + 8 * rnd(); l.push({ p: bow(a, [m * 0.85, -0.12, -0.35], L, L * 0.12, L * 0.1), n: [m, 0, 0], wide: 0.14, r: rnd() }); } } return l; }
 

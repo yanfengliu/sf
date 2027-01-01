@@ -1,6 +1,6 @@
 // The coats of cats: which colour a hair has at its foot, in its middle and at its tip, told from where it stands on the cat. No three.js.
 // Places are those of the standing cat (bones.js, millimetres), so that a stripe stays where it is whatever the cat does.
-import { B, EYE, EYES, REST, TILT } from './bones.js';
+import { B, EYE, EYES, REST, TILT, undeep } from './bones.js';
 
 const { sin, cos, abs, min, max, floor, hypot, exp, sqrt } = Math, sat = x => x < 0 ? 0 : x > 1 ? 1 : x, step = (a, b, x) => { const t = sat((x - a) / (b - a)); return t * t * (3 - 2 * t); }, bell = (x, w) => exp(-x * x / (w * w));
 export const hash = (a, b = 0, c = 0, d = 0) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b ^ 0xc2b2ae35, 0x27d4eb2f) ^ Math.imul(c ^ 0x165667b1, 0x9e3779b1) ^ Math.imul(d ^ 0x7f4a7c15, 0x5bd1e995); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
@@ -12,7 +12,7 @@ const lin = v => { v /= 255; return v < 0.04045 ? v / 12.92 : ((v + 0.055) / 1.0
 // foot, mid, tip: a hair of the ground; dark: a hair of the stripes; white: how much of the cat is white (0 none, 0.3 paws, bib and muzzle, 0.6 half of it); how: 'plain', 'tabby', 'torn' (two colours in rags), 'point' (dark where it is cool)
 // leather of the nose, its outline and the lids, pads, iris (outer edge, middle, round the pupil), skin in the ear
 export const COATS = {
-  orange: { how: 'tabby', white: 0.34, socks: 0.34, ground: { foot: rgb(238, 206, 160), mid: rgb(228, 160, 90), tip: rgb(222, 146, 76) }, dark: { foot: rgb(212, 146, 84), mid: rgb(184, 94, 36), tip: rgb(168, 79, 28) }, pale: { foot: rgb(244, 222, 188), mid: rgb(246, 212, 162), tip: rgb(246, 214, 168) }, line: rgb(156, 84, 44), nose: rgb(222, 162, 150), rim: rgb(112, 68, 58), pads: rgb(226, 170, 158), iris: [rgb(116, 70, 20), rgb(198, 134, 48), rgb(190, 160, 76)], ear: rgb(240, 190, 174) },
+  orange: { how: 'tabby', white: 0.34, socks: 0.34, ground: { foot: rgb(238, 206, 160), mid: rgb(228, 160, 90), tip: rgb(222, 146, 76) }, dark: { foot: rgb(212, 146, 84), mid: rgb(184, 94, 36), tip: rgb(168, 79, 28) }, pale: { foot: rgb(244, 222, 188), mid: rgb(246, 212, 162), tip: rgb(246, 214, 168) }, line: rgb(156, 84, 44), nose: rgb(222, 162, 150), rim: rgb(66, 38, 32), pads: rgb(226, 170, 158), iris: [rgb(116, 70, 20), rgb(198, 134, 48), rgb(190, 160, 76)], ear: rgb(240, 190, 174) },
   tabby: { how: 'tabby', white: 0, ground: { foot: rgb(92, 84, 76), mid: rgb(146, 130, 108), tip: rgb(118, 104, 86) }, dark: { foot: rgb(66, 58, 52), mid: rgb(48, 40, 35), tip: rgb(36, 30, 26) }, pale: { foot: rgb(136, 125, 110), mid: rgb(182, 167, 142), tip: rgb(190, 176, 153) }, line: rgb(34, 28, 25), nose: rgb(160, 102, 90), rim: rgb(34, 27, 25), pads: rgb(58, 46, 43), iris: [rgb(70, 86, 34), rgb(148, 158, 70), rgb(182, 176, 86)], ear: rgb(206, 150, 134) },
   tabbywhite: { base: 'tabby', white: 0.42, pads: rgb(204, 154, 146), nose: rgb(190, 130, 119) },
   black: { how: 'plain', white: 0, ground: { foot: rgb(62, 52, 47), mid: rgb(38, 33, 31), tip: rgb(32, 28, 28) }, pale: { foot: rgb(64, 53, 47), mid: rgb(42, 36, 33), tip: rgb(36, 31, 30) }, line: rgb(16, 14, 14), nose: rgb(38, 32, 32), rim: rgb(20, 17, 17), pads: rgb(40, 34, 34), iris: [rgb(120, 74, 20), rgb(212, 150, 44), rgb(204, 180, 78)], ear: rgb(94, 77, 72) },
@@ -31,7 +31,7 @@ export function coat(name, seed = 1) {
   return (x, y, z, t = {}, c = C) => {
     c.fill(0); const a = abs(x), side = x < 0 ? 1 : 0, face = t.face ?? 0, tail = t.tail ?? 0; put(c, K.ground, 1);
     // the head in its own frame
-    const X = x, Y0 = y - EYES[1], Z0 = z - EYES[2], Y = Y0 * CT + Z0 * ST, Z = Z0 * CT - Y0 * ST, eye = hypot(a - EYE[0], Y - EYE[1], Z - EYE[2]);
+    const X = x, Y0 = y - EYES[1], Z0 = z - EYES[2], Y = undeep(Y0 * CT + Z0 * ST), Z = Z0 * CT - Y0 * ST, eye = hypot(a - EYE[0], Y - EYE[1], Z - EYE[2]);
     const n1 = rough(x / 46 + sh, y / 46, z / 46, S), n2 = noise(x / 15, y / 15, z / 15 + sh, S + 5), s = (x - TAIL[0]) * TD[0] + (y - TAIL[1]) * TD[1] + (z - TAIL[2]) * TD[2];
     if (K.how === 'tabby') {
       // the paler underside, and what is pale in the face
