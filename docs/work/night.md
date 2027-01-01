@@ -12,11 +12,17 @@ What gives light at night, from where it comes, how strong it is and what it cos
 ## Street lamps (src/engine/lamps*.js, src/world/things/lamps*.js)
 
 - 60,500 lamps, all of them drawn and all of them light what stands around them within 38 m, near or far. 55 percent white LED of 3000 K, 38 percent 4000 K on wooden poles and parking lots, 4 percent 2700 K in historic glass, 3 percent old orange sodium. Their numbers have 16 bits: there is room for 65,535.
-- Each has a light cell of its own and comes on between 2.4 and 4.4 degrees of sun below the horizon, some twelve minutes in all.
+- Each has a light cell of its own and comes on between 2.4 and 4.4 degrees of sun below the horizon, some twelve minutes in all. At the end of June that is from 20.75 to 20.95 h: before that the city from above is grey, the best light is around 21.1 h.
 - Some are not in the city's list and were added by src/world/things/night/parks.mjs (twelve seconds), which writes parks.js beside it, 13 KB compressed. It comes with the other things of the city, because posts stand there by day too.
   - 2,050 along the paths of 136 parks and squares: 180 places from the open map, the others by rule, one every 22 m beside a path, in the small squares downtown every 13 m. Wild hills stay dark. They are acorns on posts of 4.2 m with 8,500 lumens, 75 watts of LED (the city's own list has 60 watts of LED or 100 of sodium in most acorns), and with light to all sides: a lawn gets 20 lux at 4 m, 5 at 8 m, trunks 25 at 6 m, and crowns above them are lit from below.
   - 2,771 wooden poles carry a lamp although the list knows none there, and 1,278 posts stand at a curb, their arm over the road: in streets that were darker than the rest of the city, with no lamp within 30 m of the pole or 42 m of the road. Only where a road lies on the ground and has a sidewalk; roads through parks and the Presidio stay dark.
 - An LED lamp of 9,500 lumens sends 1,900 cd onto its street, 120 cd level and 30 cd upwards. The last two used to be nothing, and that is why a hill saw a dark city: real arms and streets tilt, and glass gets dirty.
+
+## Lamps in the fog (src/engine/lamps.halo.js)
+
+- The fog bank knew how much light a whole neighbourhood gives it, but a single lamp in it was a bare point. Now the drops around a lamp catch its light: it stands in a ball of glow nine metres wide to each side, brightest close to the lamp because most of the light goes straight on, and under a hood it is a cone that reaches down to the street. Seen above all on the Golden Gate Bridge, at Fort Point and Lands End, where the fog lies on the ground at night.
+- Along a line of sight six places are asked how many candelas the lamp sends there (the same spread() as on the street), how much of that the fog sends on and how much it swallows. It is a true sum of the light, not a painted ring: nighttest.mjs compares it with four thousand places. Houses, posts and cars in front cut it off.
+- The 64 nearest lamps within 120 m have it, fading out towards that distance. It is loaded and built at dusk with the other lights, so a still picture or a film that begins in the fog has it at once; away from the fog one look at its map is all it costs.
 
 ## Streets that glow from below (tAround in src/engine/lamps.js, tGlow in lamps.small.js)
 
@@ -86,14 +92,17 @@ What gives light at night, from where it comes, how strong it is and what it cos
 
 ## What it costs
 
-- Measured at 2560 by 1440, 146 m up with the whole city in view (film, 45.5 s): street lamps 0.08 ms, small lights 0.06 ms, the points of both 0.06 ms, cars from afar 0.01 ms. Together 0.2 ms of a picture of 9.7 ms.
-- In Grant Avenue at eye height, with some fifty signs and windows around: small lights 1.47 ms, street lamps 0.51 ms, headlamps and beams 0.14 ms. That was before the lists of the small lights left out what cannot reach a spot: since then a pixel there reads 38 of 65 instead of all.
-- On the main thread, in Node: 0.04 to 0.07 ms for the cars around the camera, 0.02 to 0.03 ms for ships, 0.01 to 0.02 ms for lamps of landmarks, crowns and quays (before 0.11 to 0.15). The loops ask first whether something is too far or out of the picture and make nothing new in memory.
-- Not measured yet, for want of a turn on the card: the mirror of the bay at night before and after its change (it reads 48 to 72 places of the blurred picture for a pixel of water instead of 48), the pools before cars from afar, Grant Avenue with the shorter lists, the lamps at doors. The jobs for it are written and only need a page: each compares old and new in the same picture.
+- Measured at 2560 by 1440, 146 m up with the whole city in view (film, 45.5 s): street lamps 0.08 ms, small lights 0.06 ms, the points of both 0.06 ms, cars from afar 0.01 ms. Together 0.2 ms of a picture of 9.7 ms. Cars near by, 52 of them with a pool on the road, and the lamps of landmarks add 0.06 ms when the lens looks down from there.
+- At a height of 200 m over Chinatown, looking west at 21.1 h: street lamps 0.13 ms, small lights 0.16 ms, points of the street lamps, shore lights and beams 0.14 ms. Together 0.43 ms; the points of the small lights and the cars from afar were left out by mistake, from 146 m they took less than 0.07 ms.
+- In Grant Avenue at eye height, with some fifty signs and windows around: small lights 1.66 ms, street lamps 0.52 ms, headlamps and beams 0.14 ms. So a street full of signs costs twice the millisecond that holds for the whole city from above. That a spot reads 38 of the 65 lights in its list and skips the others saves nothing there: 1.66 ms with and without, and the same picture to the last bit. Whoever wants it cheaper has to make the lists shorter.
+- The water at night, from the Embarcadero with half the picture full of it: 1.1 to 1.4 ms, before the change of its mirror 2.2 ms. columns 0.05 to 0.1 ms, as before. While the lens glides sideways the water changes from picture to picture as much as it did (37 percent against 36).
+- The glow of twelve lamps in the fog on the Golden Gate Bridge: 0.04 ms.
+- On the main thread: 0.11 to 0.19 ms for all lamps of cars, ships and landmarks together with 530 cars around (0.46 before), 0.06 ms for street lamps and small lights. The glow in the fog looks through the lamps of its quarter every six metres (0.02 ms) and through those of the whole city every 250 m (0.4 ms).
+- Not settled: whether lights far away twinkle while the lens withdraws fast. At 8 m a picture the light in five by five points around a lamp changes by a tenth from one picture to the next at 250 to 600 m and by a quarter to two fifths beyond that, but windows wander in and out of such a square, so the number says little. It has to be looked at in motion.
 
 ## Before a release
 
-- The list of shaders for a first visit (public/world/shaders.bin, tools/shaders.mjs) has to be recorded again. Changed since the last one: light-sky, light-water, light-people, light-solid (all four carry the text of sea.js), lamps, beams, shore-lights, things-wire. Not in it yet: columns, small-lamps, small-points, far-traffic, door-lamps. Until then a browser builds them when they are first needed, those of the night at dusk.
+- The list of shaders for a first visit (public/world/shaders.bin, tools/shaders.mjs) has to be recorded again. Changed since the last one: light-sky, light-water, light-people, light-solid (all four carry the text of sea.js), lamps, beams, shore-lights, things-wire. Not in it yet: columns, small-lamps, small-points, far-traffic, door-lamps, lamp-halos. Until then a browser builds them when they are first needed, those of the night at dusk.
 
 ## Checks
 
