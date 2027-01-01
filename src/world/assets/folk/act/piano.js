@@ -19,7 +19,7 @@ class Notes {
 const piano = {
   body: 'sit', *make(me) {
     const { table: y, reach, wide = 1.24 } = me.on, R = dice(me.p.seed * 37 + 3), key = i => wide / 2 - wide * (i + .5) / 52, e = me.it.child ? R(.50, .60) : R(.40, .47), bar = 8 * e, T = 16 * bar, z = reach - .102, st = { T, bar, legs: legs(me, R, T, ['flat', 'step', 'ankles', 'back']), lean: new Track([.25, 0]), head: new Track([0, 0]), side: new Track([0]), joy: new Track([.2]), lids: new Track([0]), notes: [new Notes(), new Notes()], H: [] }, known = new Map();
-    const at = (i, base) => { const k = i + ':' + base; if (!known.has(k)) known.set(k, over(me, i, key(base + (i ? 2.5 : 1.5)), y, z)); return known.get(k); }, H = st.H = [new Hand(me, 0, at(0, SONG[0][0])), new Hand(me, 1, at(1, SONG[0][2]))], gz = st.gaze = new Gaze([key(28), y, z], .62, 1), N = st.notes, last = [null, null], base = [SONG[0][0], SONG[0][2]], far = [R(-.25, .25), y + .50, reach + 1.2];
+    const at = (i, base) => { const k = i + ':' + base; if (!known.has(k)) known.set(k, over(me, i, key(base + (i ? 2.5 : 1.5)), y, z)); return known.get(k); }, H = st.H = [new Hand(me, 0, at(0, SONG[0][0])), new Hand(me, 1, at(1, SONG[0][2]))], gz = st.gaze = new Gaze([key(28), y, z], .42, 1), N = st.notes, last = [null, null], base = [SONG[0][0], SONG[0][2]], far = [R(-.25, .25), y + .50, reach + 1.2];
     // One note; if it lies under another place of the hand, that goes there between the note before and this one.
     const play = (i, b, t, d, f, v) => { if (b !== base[i]) { const q = last[i], go = t - Math.min(.30, .8 * (t - q.t)); q.d = Math.min(q.d, go - q.t + .02); for (const o of N[i].L) if (o.t + o.d > go + .02 && o !== q) o.d = go - o.t + .02; H[i].to(go, t - go - .02, at(i, b), { lift: [0, .012 + .10 * abs(b - base[i]) * .024, 0], k: 1 }); base[i] = b; } N[i].add(t, d, f, v, b + (i ? (f === 4 ? 0 : f + 1) : f === 4 ? 4 : 3 - f)); last[i] = N[i].L.at(-1); };
     for (let r = 0; r < 2; r++) for (let n = 0; n < 8; n++) {
@@ -29,14 +29,14 @@ const piano = {
     // The end of the last note leaves both hands time to go back to where they began.
     for (const i of [0, 1]) { const q = last[i], go = T - .55; q.d = Math.min(q.d, go - q.t); for (const o of N[i].L) if (o.t + o.d > go) o.d = go - o.t; H[i].to(go, .5, at(i, SONG[0][i * 2]), { lift: [0, .03, 0], k: 1 }); H[i].round(T); }
     // Eyes: on the hand that goes somewhere else, on the keys, or into the distance; closed for a while where the tune is highest.
-    for (let t = 1.2, n = 0; t < T - 3; n++) { const what = n % 3, d = R(2.2, 4.5); if (what === 0) gz.to(t, far, .75, .5); else gz.to(t, [key(what === 1 ? (t > T / 2 ? 38 : 31) : 14), y, z], .6, 1); t += d; } gz.round(T);
+    for (let t = 1.2, n = 0; t < T - 3; n++) { const what = n % 3, d = R(2.2, 4.5); if (what === 0) gz.to(t, far, .75, .5); else gz.to(t, [key(what === 1 ? (t > T / 2 ? 38 : 31) : 14), y, z], .40, 1); t += d; } gz.round(T);
     st.lean.to(bar * 3, 3, [.5, 0]).to(bar * 6, 4, [.1, 0]).to(bar * 9, 3, [.65, 0]).to(bar * 13, 4, [.2, 0]); st.side.to(bar * 7.6, 1.6, [1]).to(bar * 15.2, 2.0, [0]); st.joy.to(bar * 4, 2, [.55]).to(bar * 7, 2, [.25]).to(bar * 11, 2.5, [.8]).to(bar * 14, 3, [.2]); st.lids.to(bar * 11.4, .35, [1]).to(bar * 11.4 + R(2.2, 3.2), .4, [0]);
     finish(st, T); // a breath longer than sixteen bars. And for the test: what lies on a key, and whether it is the one of the note
     st.touches = (pr, S) => { const u = turnOf(S.arm[0].t, st.T), all = []; for (const i of [0, 1]) for (let f = 0; f < 5; f++) { const q = N[i].sounds(f, u, st.T); if (!q) continue; const { p, r } = tip(me.b, pr, i, f), v = inside(...p); all.push([`${'LR'[i]} finger ${f} above its key`, v[1] - r - y], [`${'LR'[i]} finger ${f} beside its key`, max(0, abs(v[0] - key(q.key)) - .008)]); } return all; };
     return st;
   },
   at(me, S, st, t, time) {
-    const u = turnOf(t, st.T), w = 8 * PI * u / st.T, x = st.side.at(u)[0], n = u > 15.5 * st.bar ? (u - st.T) / st.bar : u / st.bar - Math.round(u / st.bar); /* sways once in four bars; n: how many bars it is to the nearest first beat */ sitLegs(me, S, st.legs, t, time); busy(me, S, st, u, time, .05, .12, .10); st.gaze.play(S, u);
+    const u = turnOf(t, st.T), w = 8 * PI * u / st.T, x = st.side.at(u)[0], n = u > 15.5 * st.bar ? (u - st.T) / st.bar : u / st.bar - Math.round(u / st.bar); /* sways once in four bars; n: how many bars it is to the nearest first beat */ sitLegs(me, S, st.legs, t, time); busy(me, S, st, u, time, .04, .07, .05); st.gaze.play(S, u);
     S.roll += .018 * sin(w) + .035 * x; S.side += .022 * sin(w + .6) + .02 * x; S.turn += .016 * sin(w * .5 + 1) - .05 * x; S.pitch += .012 * sin(2 * w + .4); S.nod += .028 * (n < 0 ? ease(-.10, 0, n) : 1 - ease(0, .35, n)); S.tilt += .035 * sin(w + 1.1);
     for (const i of [0, 1]) { const a = st.H[i].play(S, u), q = a.fing; a.keys = true; for (let f = 0; f < 4; f++) { q[f] = -st.notes[i].above(f, u, st.T); q[f + 4] = 0; } q[8] = -.8 * st.notes[i].above(4, u, st.T); }
     S.mood = 'work'; S.voice = false; S.smile = max(S.smile || 0, .5 * st.joy.at(u)[0]); const shut = st.lids.at(u)[0]; if (shut > .001) S.shut = max(S.shut || 0, shut);
