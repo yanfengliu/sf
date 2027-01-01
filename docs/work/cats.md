@@ -82,7 +82,7 @@ Of 145 places on real walls that were tried with somebody walking past or straig
 
 ## How to look at them
 
-`node tools/desk.mjs cats` opens the test page on port 5312 and a capture browser on 5412. Views of the stage: `f1` to `f7` (what the film's lens sees), `face`, `eye`, `nose`, `paw`, `ear`, `body`, `top`, `back`. The film's place needs `&id=77&rooms=9`. `&set=street` puts the cats of the city side by side on a pavement: resting, washing, walking, and how they look from afar.
+`node tools/desk.mjs cats` opens the test page on port 5312 and a capture browser on 5412. Views of the stage: `f1` to `f5` (what the film's lens sees at 1.2, 1.6, 2, 2.3 and 2.6 s), `face`, `eye`, `nose`, `paw`, `ear`, `body`, `top`, `back`. The film's place needs `&id=77&rooms=9`; the cat then lies there as `films/showcase-flight.json` says, and `&coat=` puts another one in its place. `&set=street` puts the cats of the city side by side on a pavement: resting, washing, walking, and how they look from afar.
 
 `sf.cats` is the town in the page: `sf.cats.cats` who is there, `sf.cats.look(sf.engine.camera.position)` who should be.
 
@@ -108,6 +108,9 @@ On the calm flight the lens passes at 2.4 m (40.5 s), 1.4 m (41.2 s) and 1.1 m (
 
 ## What is still weak
 
+- In the sun in a room a ginger coat turns to pale peach once the picture opens up for the dark of the room (in the film from about 2.3 s on). `sunned` in `look.js` only settles how bright the sunlit coat is and not its hue: `both` gives the light pass one colour, and that is the coat's in the light of the room.
+- When the sun stands right behind the lens, as it does in the film, a thin dark line runs round the cat. Hairs at the edge count as turned away from the sun, though their tips stand above the ridge and would catch it.
+- Black fur in the sun in a room looks grey, like stone: most of what it shows there is the sheen the light pass gives to every matt thing. Dark stripes of a tabby lose their depth the same way.
 - The cat on the back of the chair (`drape`, no longer in the film): its two hind paws lie on each other like one long white slipper, and the back runs nearly straight from the shoulder to the hip.
 
 - Cats on a landing do not walk down its steps, and cats on a car do not jump down from it; they stay and look.
