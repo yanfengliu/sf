@@ -7,7 +7,7 @@ export const LEVELS = {
   leaves: 0,      // wind in the trees: behind the kitchen, along the crooked block, in the squares
   tea: 0,         // in the flat: hot water that runs into the large teapot
   pot: 0,         // soup that simmers on the range
-  home: 0,        // clock, chopsticks, newspaper, small bricks that a child puts together
+  home: 0,        // clock, newspaper, a knife and a small plate, bricks that a child puts together
   washing: 0,     // cloth on the line in the yard
   cable: 0,       // the cable car: the rope under the street, wheels, brake, old oak
   carbell: 0,     // its bell, once, far ahead

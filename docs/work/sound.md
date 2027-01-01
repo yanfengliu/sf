@@ -20,7 +20,7 @@ The first line makes the sound: 48 kHz, 24 bit, two sides, as long as the film, 
 The film is one flight in the city's own time. The seconds still move while the route is being worked on; `node tools/soundtest.mjs --table` prints place by place from when to when, how loud, and who is heard. So here are the places in their order.
 
 - Before the window: the street far below, leaves, and from inside already the tea.
-- Living room, hall, kitchen: quiet. Soup simmers, hot water runs into the large teapot and its note rises as the pot fills, the clock ticks, somebody eats with chopsticks, somebody turns a page, a child puts one brick onto another. Near the window the teapot leads.
+- Living room, hall, kitchen: quiet. Soup simmers, hot water runs into the large teapot and its note rises as the pot fills, the clock ticks, a knife comes through a mooncake and touches the plate, a newspaper rustles, a child puts one brick onto another. Near the window the teapot leads.
 - Out of the kitchen: wide at once. Twigs of the tree pass on the side where it stands, cloth flaps on the lines of the yard, then roofs, streets, a little air.
 - The cable car: it rings once, two quick strokes, while it is still far ahead. Then the rope under the street, wheels that turn more and more slowly, wood, and out again on the other side. It does not ring beside us.
 - The crooked block: leaves, steps on both stairs. In the electric car the street is dull and far away for two seconds, and one hears its motor and the bricks under its tyres.
@@ -54,16 +54,14 @@ The film is one flight in the city's own time. The seconds still move while the 
 
 `mix.mjs` holds who leads when (`leads`). The others step back by one to four decibels, and only while the leader really sounds. Then the whole is brought to its loudness, and a brake that looks ahead keeps the peaks down. It hardly ever has to.
 
-One second outside these files has to be moved by hand when the route changes: `PASS` in `src/world/assets/yards/hang.js`, what the city's clock shows as the lens slips through the washing. The big gust hangs on it, in the picture and in the sound. If it does not fit, the test says so and names the right number.
-
 ## What is what, and where its figures come from
 
 - Air (`layers/air.mjs`): three bands of noise that breathe in slow gusts, the strongest between 200 and 800 Hz, above that each octave weaker than the one below. It grows with the speed, but less and less.
 - Streets (`layers/traffic.mjs`): 22 vehicles pass again and again, nearer and further, each with tyres and engine, its pitch falling a little as it goes by, and behind them everything that is too far away to be told apart. The spectrum is that of the European standard for traffic noise (EN 1793-3): almost as strong at 100 Hz as at 1000, then falling. The test compares third by third of an octave and allows five decibels. An ear gets used to what is loud, so a freeway is not ten times as loud as a side street.
-- Single cars (`cars` in the same file): where the lens is slow and low, as many cars as such a street carries, each at its own place, those that come within 45 metres and at most one in 1.2 seconds. They are not the cars of the picture, which drive as the city sends them.
+- Single cars (`cars` in the same file): where the lens is slow and low, as many cars as such a street carries, each at its own place, those that come within 45 metres and at most one in two seconds. They are not the cars of the picture, which drive as the city sends them.
 - Leaves (`layers/leaves.mjs`): hundreds of tiny taps and slides a second and no even hiss. How many trees stand how near comes from the city's list of trees. The twigs behind the kitchen come one by one, each at its own place.
 - Tea and soup (`layers/home.mjs`): bubbles. One of radius r sings at 3.26 / r hertz (Minnaert 1933) and dies away as in van den Doel 2005. In the teapot the column of air above the water adds its note, which rises as the pot fills. The soup is thick, so its bubbles are short and dull.
-- Washing (`layers/washing.mjs`): the lines of the yard, piece by piece from the same list as the picture (`yards/hang.js`), moved by the same wind (`yards/wind.js`).
+- Washing (`layers/washing.mjs`): the lines of the yard, piece by piece from the same list as the picture (`yards/hang.js`), moved by the same wind (`yards/wind.js`), a soft breeze that waits for nobody.
 - Cable car (`layers/cable.mjs`): the rope in its trough, wheels and joints from the car's own movement in the film, the lever, the wooden brake, and a bronze dish with tones at 1 to 2.6 to 4.8 to 7.5, each of them double. The streetcar on Market Street is in the same file.
 - Electric car (`layers/car.mjs`): the orders of a motor with a gear of 9 to 1, and a brick under the tyres every ten centimetres.
 - Chinatown and the stairs (`layers/street.mjs`): steps where the cast of the film walks; plates, tiles, crate and hand truck at the side of the street that we pass just then. They are not tied to things in the picture.

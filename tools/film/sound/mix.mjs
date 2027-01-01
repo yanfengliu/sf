@@ -1,11 +1,11 @@
 // Puts the layers together. At any moment one thing leads: it keeps its place, and everything else steps back a little for as long as it really sounds. Then the whole is brought to its loudness, the peaks stay below their line, and with the picture it comes out of the dark and goes back into it.
-import { LEVELS, LOUD, TOP } from './levels.mjs'; import { RATE, STEP, clamp, dB, high, mix, points, ramp, soft, toDb } from './dsp.mjs'; import { stereo } from './space.mjs'; import { brake, course, lufs, loudness, powers } from './loud.mjs'; import { liftOf } from './layers/washing.mjs'; import { hornAt } from './layers/bells.mjs';
+import { LEVELS, LOUD, TOP } from './levels.mjs'; import { RATE, STEP, clamp, dB, high, mix, points, ramp, soft, toDb } from './dsp.mjs'; import { stereo } from './space.mjs'; import { brake, course, lufs, loudness, powers } from './loud.mjs'; import { yardOf } from './layers/washing.mjs'; import { hornAt } from './layers/bells.mjs';
 const { max, min, exp, floor, round } = Math;
 
 // Who leads from when on, read from the film: [second, [layers], how many decibels the others step back]. Two names: both lead together. It is whatever one is closest to; where nothing is close it is the air and the streets, and nobody steps back
 export function leads(S) {
   const { M, T, PLACES } = S, L = [[0, ['air', 'traffic'], 0]], put = (t, who, back) => { if (t !== null && t !== undefined && Number.isFinite(t) && t < T) L.push([max(0, t), who, back]); }, bed = t => put(t, ['air', 'traffic'], 0);
-  if (M.flat) { put(M.flat.from - 1.5, ['home', 'pot'], 2); put(S.around(PLACES.teapot, 5, M.flat.to)[0], ['tea', 'home'], 3); put(M.flat.to + 0.4, ['leaves', 'air'], 1); const up = liftOf(S); if (up !== null) { put(up - 0.5, ['washing', 'leaves'], 2); bed(up + 1.6); } }
+  if (M.flat) { put(M.flat.from - 1.5, ['home', 'pot'], 2); put(S.around(PLACES.teapot, 5, M.flat.to)[0], ['tea', 'home'], 3); put(M.flat.to + 0.4, ['leaves', 'air'], 1); const yard = yardOf(S); if (yard !== null) { put(yard - 1, ['washing', 'leaves'], 2); bed(yard + 1.6); } }
   if (M.cab) { put(M.ring - 0.1, ['carbell', 'air'], 1); put(S.around(t => M.cab.frame(t)([0, 1.5, 0]), 22, M.cab.mid)[0], ['cable'], 3); put(S.around(t => M.cab.frame(t)([0, 1.5, 0]), 16, M.cab.mid)[1], ['street', 'leaves', 'traffic', 'air'], 0); }
   if (M.car) { put(M.car.from - 1.2, ['car'], 2); put(M.car.to + 1, ['street', 'leaves', 'traffic', 'air'], 0); }
   if (M.church !== null) { put(M.church - 3, ['church', 'air'], 4); bed(M.church + 3); } if (M.lane) { put(M.lane[0], ['street', 'cars', 'traffic'], 2); bed(M.lane[1]); }
