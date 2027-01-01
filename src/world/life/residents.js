@@ -105,6 +105,8 @@ export async function residents(sf, engine, crowd, under) {
     F, W, cost, tell, who, answers: ['where', 'parked'], /* what the helper can be asked besides tell, car and near */ get about() { return about; }, floor: (x, z) => floors ? floors.at(x, z) : NaN, get base() { return base; },
     // Everybody within r metres, from the helper: [{ id, d, x, z, slot, act, why, party, until }].
     near: (x, z, r, most) => ask({ near: [x, z, r], most }), cars: (x, z, r, most) => ask({ near: [x, z, r], most, wheels: true }), // [{ d, x, z, v, id, act, why, mates, model }]
+    // Vehicles of a film among the traffic: [{ L, W, rail, from, step, rows }] (driving.js, invite), times by the clock of the page. []: none any more.
+    invite(list) { W.postMessage({ cast: list }); },
     update(dt, clock) {
       const t0 = performance.now(); F.clock = play.clock = clock; F.dt = dt; relay(); if (about) { const h = sf.time, d = sf.day; if (h !== seen[0] || d !== seen[1]) { seen = [h, d]; turned = clock; if (!base) turned = -9; } if (turned !== null && clock - turned > 0.25) { turned = null; jump(clock); } if (base && (clock - last > BEAT || clock < last - 1)) { const T = base.T + clock - base.clock; if (clock < last - 1 || clock - last > 3) jump(clock); else { last = clock; at(clock); } if (T > DAY - 5) { base.T -= DAY; } } }
       let left = MOST; while (queue.length && left > 0) { const had = read, rest = take(queue[0], left); left -= read - had; if (rest) break; queue.shift(); read = 0; } visits.update(sf, engine.camera.position, clock); cost.pieces = queue.length; cost.ms += (performance.now() - t0 - cost.ms) * 0.05;

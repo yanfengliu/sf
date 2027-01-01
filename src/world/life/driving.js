@@ -8,6 +8,7 @@
 //           (8: the doors on the left are open, not those on the right, 16: at a platform as high as the floor, 32 or 64: keep the first or second section shut), third axle of a jointed bus x, z (NaN: none), how far the doors are open (0 to 1), height of the third axle
 //   D.tracks                           streetcars, light rail and cable cars on their rails (rails.js); D.railsAt: the time of this look
 //   D.lines                            the buses among them, by the timetable (lines.js); their vehicle in `come` is -1 - number in D.models
+//   D.invite(list)                     vehicles that a film puts on the road (app/film/cast.js). They keep to their own timetable and the page draws them, but everybody here drives as if they were one of them
 //   const Y = new Driving({ reach, most, folk, wheels: true });   Y.other = D; D.other = Y;        those on bicycles, on the same streets (roads.js, Paths; trips: the item `bikes` of a part). D.jump and D.step take them along, then Y.out is what Y.step would have returned.
 //                                      Both see each other: cars pass with room to spare or stay behind (beside), whoever turns lets those go first who ride straight on (hooks), and at junctions the same rules hold for all (empty, yields)
 import { bridge, extendPart, turnoff } from './bridge.js';
@@ -32,8 +33,8 @@ function clearTails(c, b) {
 }
 
 export class Driving {
-  constructor({ reach = 1100, most = 900, folk = null, wheels = false } = {}) { Object.assign(this, { reach, most, folk, wheels, other: null, low: Math.min(300, reach / 2), out: null, R: null, radius: reach, parts: new Map(), railsAt: 0, off: 0, T: 0, t: 0, x: 0, z: 0, look: null, zero: 0, live: false, stats: { came: 0, went: 0, arrived: 0, crossed: 0, red: 0, hard: 0, freed: 0, lost: 0 } }); this.models = []; this.lines = new Lines(this); this.tracks = new Rails(this); this.clear(); }
-  clear() { if (this.R) for (const p of this.R.list) { p.q.length = 0; p.tail = null; p.side = null; } this.cars = []; this.free = []; this.top = 0; this.leaving = []; this.trips = []; this.busy = new Map(); this.turns = new Map(); this.strips = new Map(); this.head = new Int32Array(4096).fill(-1); this.next = new Int32Array(8192); this.marks = []; this.marked = 0; this.seen1 = []; this.beat = 0; for (const P of this.parts.values()) { P.at = 0; P.start = 0; } this.lines.clear(); this.tracks.clear(); this.onTrack = []; this.tardy = []; this.in1 = new Map(); this.in1at = -9; }
+  constructor({ reach = 1100, most = 900, folk = null, wheels = false } = {}) { Object.assign(this, { reach, most, folk, wheels, other: null, low: Math.min(300, reach / 2), out: null, R: null, radius: reach, parts: new Map(), railsAt: 0, off: 0, T: 0, t: 0, x: 0, z: 0, look: null, zero: 0, live: false, stats: { came: 0, went: 0, arrived: 0, crossed: 0, red: 0, hard: 0, freed: 0, lost: 0 } }); this.models = []; this.cast = []; this.lines = new Lines(this); this.tracks = new Rails(this); this.clear(); }
+  clear() { if (this.R) for (const p of this.R.list) { p.q.length = 0; p.tail = null; p.side = null; } this.cars = []; this.free = []; this.top = 0; this.leaving = []; this.trips = []; this.busy = new Map(); this.turns = new Map(); this.strips = new Map(); this.head = new Int32Array(4096).fill(-1); this.next = new Int32Array(8192); this.marks = []; this.marked = 0; this.seen1 = []; this.beat = 0; for (const P of this.parts.values()) { P.at = 0; P.start = 0; } this.lines.clear(); this.tracks.clear(); this.onTrack = []; this.tardy = []; this.in1 = new Map(); this.in1at = -9; for (const c of this.cast) { c.piece = c.prev = null; c.locks.length = 0; } }
   addRoads(items) {
     this.bridge = this.wheels ? null : bridge(items);
     this.crossing = !!this.bridge;
@@ -126,7 +127,7 @@ export class Driving {
     // Far from the bridge, keep the original order of departures and
     // admissions to live traffic. This also avoids waking distant cars.
     this.crossing = !!this.bridge?.near(x, z, this.reach);
-    this.clear(); this.T = T; this.x = x; this.z = z; this.live = true; if (!this.R) return; this.region(x, z); const t = this.t = T - RUN; this.quiet = true; for (const P of this.parts.values()) this.wake(P, t); this.lines.wake(t); for (const e of this.trips) this.enter(e, t);
+    this.clear(); this.T = T; this.x = x; this.z = z; this.live = true; if (!this.R) return; this.region(x, z); const t = this.t = T - RUN; this.quiet = true; this.cue(t); for (const P of this.parts.values()) this.wake(P, t); this.lines.wake(t); for (const e of this.trips) this.enter(e, t);
   }
   step(T, x, z, look = null) {
     const out = this.begin(T, x, z, look), o = !this.wheels && this.other?.R && this.other.live ? this.other : null; o?.begin(T, x, z, look); if (this.live && this.R) while (this.t < T + AHEAD - 1e-6) { this.tick(TICK); if (o && o.t < this.t - 1e-6) o.tick(TICK); } return out;
@@ -136,12 +137,40 @@ export class Driving {
     this.region(x, z); return out;
   }
   tick(dt) {
-    const t = this.t += dt, B = this.beat++, { trips, cars } = this; for (const P of this.parts.values()) this.wake(P, t); if (B % 10 === 0 && this.tardy.length) this.await(t); this.lines.wake(t); this.tracks.wake(t); if (B % 5 === 0) this.tracks.enter(t); if (this.wheels) { this.onTrack = this.other.onTrack; this.railsAt = this.other.railsAt; } else { this.onTrack.length = 0; this.tracks.points(t, this.railsAt, this.onTrack); } // new trips; and a fifth of the others: is one now on a street near by?
+    const t = this.t += dt, B = this.beat++, { trips, cars } = this; for (const P of this.parts.values()) this.wake(P, t); if (B % 10 === 0 && this.tardy.length) this.await(t); this.lines.wake(t); this.tracks.wake(t); if (B % 5 === 0) this.tracks.enter(t); if (this.wheels) { this.onTrack = this.other.onTrack; this.railsAt = this.other.railsAt; } else { this.onTrack.length = 0; this.tracks.points(t, this.railsAt, this.onTrack); this.cue(t); } // new trips; and a fifth of the others: is one now on a street near by?
     if (this.quiet || B % 2 === 0) for (let i = (B >> 1) % 5; i < trips.length; i += 5) { const e = trips[i]; if (!e.car) this.go(e, t); if (e.done || t > e.end && !e.car) { trips[i] = trips[trips.length - 1]; trips.pop(); i -= 5; continue; } if (!e.car) this.enter(e, t); }
-    this.head.fill(-1); this.marked = 0; for (const c of cars) this.mark(c);
+    this.head.fill(-1); this.marked = 0; for (const c of cars) this.mark(c); for (const c of this.cast) if (c.piece) this.mark(c);
     if (this.marks.length > this.marked) this.marks.length = this.marked;
     for (const c of cars) this.think(c, t, dt); for (let i = 0; i < cars.length; i++) { const c = cars[i]; this.move(c, t, dt); if (c.gone) { cars[i] = cars[cars.length - 1]; cars.pop(); i--; } }
     if (cars.length > this.most) this.radius = Math.max(this.low, this.radius - 6 * dt); else if (cars.length < this.most * 0.85 && this.radius < this.reach) this.radius = Math.min(this.reach, this.radius + 6 * dt);
+  }
+
+  // ---- vehicles of a film
+  // list: [{ L, W: metres, rail: on the tracks of the cable cars, from, step, rows: x, z of the middle, the way it faces, metres a second, every `step` seconds from `from` on (clock of the page) }]. Before and after that nobody here knows of it.
+  // Nobody steers them here, and they stop for nobody. Whoever comes behind keeps their distance, whoever is close ahead does not dawdle, and who would still be in the way a quarter of a minute later is taken out while nobody sees it (shoo).
+  invite(list) { for (const c of this.cast) this.lift(c); this.cast = list.map((film, i) => ({ film, key: 3e7 + i, e: null, piece: null, prev: null, plan: [], locks: [], s: 0, v: 0, a: 0, L: film.L, W: film.W, wb: film.L * 0.6, fo: film.L * 0.2, run: 0, x: NaN, z: NaN, rx: NaN, rz: NaN, y: NaN, yr: NaN, since: -1, held: 0, nud: 0, out: 0, lean: 1, gone: false, bus: null, rest: null, way: null })); if (this.live && this.R) this.cue(this.t); }
+  cue(t) {
+    for (const c of this.cast) {
+      const { rows, from, step, rail } = c.film, u = (t + this.off - from) / step, i = Math.floor(u); if (!(i >= 0) || i * 5 + 9 >= rows.length) { this.lift(c); c.x = NaN; continue; } if (this.beat % 5 === 0) this.shoo(c, i, t);
+      const f = u - i, at = k => rows[i * 5 + k] + (rows[i * 5 + 5 + k] - rows[i * 5 + k]) * f, l = hyp(at(2), at(3)) || 1, x = at(0), z = at(1), dx = at(2) / l, dz = at(3) / l, v = at(4), half = c.L / 2, ahead = half - c.fo, gone = hyp(x + dx * ahead - c.x, z + dz * ahead - c.z); c.v = v; c.x = x + dx * ahead; c.z = z + dz * ahead; c.rx = c.x - dx * c.wb; c.rz = c.z - dz * c.wb;
+      if (rail) { const n = Math.ceil(c.L / 9), b = v * (t - this.railsAt); for (let k = 0; k < n; k++) { const d = half - c.L * (k + 0.5) / n - b; this.onTrack.push(x + dx * d, z + dz * d, dx, dz, v); } continue; }
+      const X = x + dx * half, Z = z + dz * half; if (c.piece) c.run += gone;
+      const way = c.way ??= this.wayOf(c); let p = way[i]; if (!p) { this.lift(c); continue; } let s = this.R.find(p, X, Z); if (s > p.len - 0.01 && way[i + 1] && way[i + 1] !== p) { p = way[i + 1]; s = this.R.find(p, X, Z); } c.s = s;
+      if (p === c.piece) { const q = p.q; for (let k = q.indexOf(c); k > 0 && q[k - 1].s < s; k--) { q[k] = q[k - 1]; q[k - 1] = c; } } else if (c.piece && gone < 9) { this.over(c, p); if (p.curve && !this.plain[p.node]) this.lock(c, p).passed = c.run - s; } else { this.lift(c); c.piece = p; let k = 0; while (k < p.q.length && p.q[k].s > s) k++; p.q.splice(k, 0, c); } if (c.locks.length) this.unlock(c);
+    }
+  }
+  shoo(c, i, t) {
+    const { rows, from, step, rail } = c.film, { head, next, marks, cars } = this, end = Math.min(rows.length / 5, i + 15 / step), now = t + this.off - from, x0 = rows[i * 5], z0 = rows[i * 5 + 1], u0 = rows[i * 5 + 2], v0 = rows[i * 5 + 3]; for (let k = i; k < end; k += 2) {
+      const x = rows[k * 5], z = rows[k * 5 + 1], dx = rows[k * 5 + 2], dz = rows[k * 5 + 3], w = k * step - now, a = Math.floor(x / CELL), b = Math.floor(z / CELL); for (let g = -1; g <= 1; g++) for (let h = -1; h <= 1; h++) for (let q = head[cell(a + g, b + h)]; q >= 0; q = next[q]) {
+        const o = marks[q]; if (o.film || o.rail || o.gone || !o.e) continue; const hx = (o.x - o.rx) / o.wb, hz = (o.z - o.rz) / o.wb, d = o.fo - o.L / 2 + (rail ? 0 : o.v * w), ex = o.x + hx * d - x, ez = o.z + hz * d - z, same = hx * dx + hz * dz, far = ex * dx + ez * dz, most = (o.L + c.L) / 2 + 1; if (same < 0.5 || far > most || far + (rail ? o.v * w * same : 0) < -most /* on rails: also whoever drives on well now, they may have to stop before they are past */ || Math.abs(ez * dx - ex * dz) > (o.W + c.W) / 2 || (o.x - x0) * u0 + (o.z - z0) * v0 < 0 && k - i < 4 || !this.quiet && this.seen(o.x, o.z)) continue;
+        o.e.done = true; this.leave(o, t); const j = cars.indexOf(o); if (j >= 0) { cars[j] = cars[cars.length - 1]; cars.pop(); } } } }
+  lift(c) { const p = c.piece; if (!p) return; const i = p.q.indexOf(c); if (i >= 0) p.q.splice(i, 1); if (p.tail === c) p.tail = null; for (let b = c.prev; b; b = b.up) if (b.p.tail === c) b.p.tail = null; this.unlock(c, true); c.piece = c.prev = null; }
+  // Which piece of road is under its front at every row: the lane that leads the same way and lies nearest, and between two lanes the curve across the junction. null: it drives where nobody else does.
+  wayOf(c) {
+    const { R } = this, { rows } = c.film, n = rows.length / 5, half = c.L / 2, L = new Set(), W = []; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < n; i++) { const x = rows[i * 5], z = rows[i * 5 + 1]; x0 = Math.min(x0, x - 9); x1 = Math.max(x1, x + 9); z0 = Math.min(z0, z - 9); z1 = Math.max(z1, z + 9); }
+    for (let e = 0; e < R.m; e++) { let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (let k = R.f[e]; k < R.f[e + 1]; k++) { const x = R.p[k * 2], z = R.p[k * 2 + 1]; if (x < a0) a0 = x; if (x > a1) a1 = x; if (z < b0) b0 = z; if (z > b1) b1 = z; } if (a1 > x0 && a0 < x1 && b1 > z0 && b0 < z1) for (const l of [e * 2, e * 2 + 1]) for (let k = 0; k < R.lanes(l); k++) L.add(R.lane(l, k)); }
+    for (let i = 0; i < n; i++) { const dx = rows[i * 5 + 2], dz = rows[i * 5 + 3], X = rows[i * 5] + dx * half, Z = rows[i * 5 + 1] + dz * half; let best = null, low = 2.6; for (const p of L) { const s = R.find(p, X, Z); R.at(p, s, O); const l = hyp(O.dx, O.dz) || 1; if ((O.dx * dx + O.dz * dz) / l < 0.5) continue; const d = hyp(O.x - X, O.z - Z) + (s < 0.01 || s > p.len - 0.01 ? 0.6 : 0); if (d < low) { low = d; best = p; } } W.push(best); }
+    for (let i = 1; i < n; i++) if (!W[i] && W[i - 1]) { let j = i; while (j < n && !W[j]) j++; const a = W[i - 1], b = W[j]; if (b && !a.curve && R.to(a.link) === R.from(b.link) && R.exits(a.link).includes(b.link)) { const q = R.curve(a.link, a.lane, b.link, b.lane); for (; i < j; i++) W[i] = q; } else i = j; } return W;
   }
 
   // ---- coming and going
@@ -230,7 +259,7 @@ export class Driving {
     if ((this.beat + c.key & 1) === 0) { c.see = this.eyes(c); c.seeAt = c.run; } if (c.see < 40 && c.eyed) { const g = c.see - (c.run - c.seeAt), b = near(Math.max(0.1, g), v - c.eyed.v, 0.7, 0.5); if (b < a) { a = b; lead = c.eyed; if (v < 0.2) { c.stare += dt; if (c.stare > 7) { c.stare = 0; c.blind = t + 5; } } } else c.stare = 0; } else c.stare = 0;
     c.goal = 0; c.calm = 99; if (this.other?.cars.length && (c.wheel || hyp(c.x - this.x, c.z - this.z) < this.other.radius + 60)) { const b = this.beside(c, near); if (b < a) { a = b; lead = c.mate; } top = Math.min(top, c.calm); }
     if (this.folk && !this.quiet) { const w = this.people(c, t); if (w < 40) { const b = near(w, v, 0.6, 0.45); if (b < a) { a = b; lead = 'people'; } } } if (this.onTrack.length) { const w = this.onRails(c, t); if (w < 40) { const b = near(w, v, 1, 0.6); if (b < a) { a = b; lead = 'cable car'; } } } c.lead = lead;
-    const fr = v / Math.max(0.5, top), free = c.go * (1 - (fr > 1 ? 1 + (fr - 1) * 5 : fr ** 4)); c.a = clamp(Math.min(a, free), HARD, c.go); if (c.a < -4 && v > 1 && !this.quiet) this.stats.hard++; if (!p.curve && p.len >= 12) this.lanes(c, p, t, f);
+    for (const g of this.cast) { if (!(g.x === g.x)) continue; const ux = (g.x - g.rx) / g.wb, uz = (g.z - g.rz) / g.wb, ex = c.x - g.x, ez = c.z - g.z, d = ex * ux + ez * uz; if (d > 0 && d < 15 + c.L && Math.abs(ez * ux - ex * uz) < 1.7 && (c.x - c.rx) * ux + (c.z - c.rz) * uz > 0.7 * c.wb) top = Math.max(top, g.v * 1.15 + 0.5); } /* one of a film comes up behind */ const fr = v / Math.max(0.5, top), free = c.go * (1 - (fr > 1 ? 1 + (fr - 1) * 5 : fr ** 4)); c.a = clamp(Math.min(a, free), HARD, c.go); if (c.a < -4 && v > 1 && !this.quiet) this.stats.hard++; if (!p.curve && p.len >= 12) this.lanes(c, p, t, f);
   }
   // May they drive on across the junction ahead? d: metres to the line. Only the first one in the lane asks.
   pass(c, r, d, t, dt) {
@@ -360,13 +389,15 @@ export class Driving {
     if (c.rail) return this.tracks.move(c, t, dt); const { R } = this, v1 = Math.max(0, c.v + c.a * dt), ds = (c.v + v1) / 2 * dt; c.v = v1; c.s += ds; c.run += ds; if (c.goal !== c.nud) { const w = ds * (c.wheel ? c.v < 3 ? 0.5 : 0.28 : 0.07); c.nud += clamp(c.goal - c.nud, -w, w); } if (c.lean < 1) c.lean += ds / c.over; if (c.lean >= 1 && c.side) this.aside(c); if (c.piece.len - c.s + c.ahead < (c.piece.merge ?? LOOK)) this.extend(c); if (v1 < 0.2) c.stuck += dt; else c.stuck = 0;
     while (c.s > c.piece.len) {
       const p = c.piece, r = c.plan.shift(); if (c.side) this.aside(c); if (!r) { c.own ??= Array.from(c.links); if (!this.onward(c, t)) return; if (!c.plan.length) { c.s = p.len; c.v = 0; break; } continue; }
-      const q = p.q, i = q.indexOf(c); if (i >= 0) q.splice(i, 1); p.tail = c; c.s -= p.len; p.tailRun = c.run - c.s; c.prev = { p, up: c.prev }; let far = p.len, b = c.prev; for (let k = 0; b && k < 14; k++) { if (far > 14 || k === 13) { clearTails(c, b.up); b.up = null; } b = b.up; if (b) far += b.p.len; } c.piece = r; r.q.push(c); for (let k = r.q.length - 1; k > 0 && r.q[k - 1].s < r.q[k].s; k--) { const x = r.q[k]; r.q[k] = r.q[k - 1]; r.q[k - 1] = x; }
+      c.s -= p.len; this.over(c, r);
       if (r.curve) { c.k++; c.wish = this.side(c.links, c.k, c.n); c.held = 0; c.since = -1; c.blink = r.turn === TURN.left ? 2 : r.turn === TURN.right ? 4 : 0; if (!this.plain[r.node]) { this.lock(c, r).passed = c.run - c.s; const l = r.from.link; if (R.sign(l) === SIGN.light && r.turn !== TURN.right && !this.quiet) { const g = R.light(l); if (g && R.shows(g, t + this.off, SHOW) === 0 && !(r.from.len < 18 && this.litAt(R.from(l)))) this.stats.red++; } } } this.extend(c);
     }
     if (c.locks.length) this.unlock(c); this.place(c); if (!c.piece.curve && c.k === c.n - 1 && !(c.bus && !c.own && c.bus.j < c.bus.way.stops.length)) { const p = c.piece; if (!c.own && (c.bus || c.s > p.len * 0.55)) { this.stats.arrived++; c.own = Array.from(c.links); if (c.made) this.rest(c); } if (c.own && !c.rest && (p.len - c.s < 55 || !this.seen(c.x, c.z) || this.quiet) && !this.onward(c, t)) return; }
     if (this.quiet) return; if ((this.beat + c.key) % 10 === 0) { const far = hyp(c.x - this.x, c.z - this.z) > this.radius + 90, jam = c.stuck > 75 && !this.seen(c.x, c.z); if (jam) { this.stats.lost++; c.e.done = true; } if (far || jam) { this.leave(c, t); return; } }
     if (c.slot < 0) { c.slot = this.free.pop() ?? this.top++; this.out.come.push([c.slot, c.vehicle, c.paint, c.key, t]); if (c.bus) this.out.buses.push(this.lines.label(c)); else if (c.made) this.out.buses.push({ model: c.made, paint: c.paint, truck: true, title: (TRUCKS[c.made] ?? CYCLES[c.made]).label }); } this.tell(c, t);
   }
+  // From one piece of road onto the next one, r. c.s: where the front is on that.
+  over(c, r) { const p = c.piece, q = p.q, i = q.indexOf(c); if (i >= 0) q.splice(i, 1); p.tail = c; p.tailRun = c.run - c.s; c.prev = { p, up: c.prev }; let far = p.len, b = c.prev; for (let k = 0; b && k < 14; k++) { if (far > 14 || k === 13) { clearTails(c, b.up); b.up = null; } b = b.up; if (b) far += b.p.len; } c.piece = r; r.q.push(c); for (let k = r.q.length - 1; k > 0 && r.q[k - 1].s < r.q[k].s; k--) { const x = r.q[k]; r.q[k] = r.q[k - 1]; r.q[k - 1] = x; } }
   // Whoever works from a truck stands in the second row at the customer's door, both blinkers on: beside another lane, or in a quiet street with nobody close behind. Then they drive on like the others.
   rest(c) {
     const p = c.piece, { R } = this, n = R.lanes(p.link), s = c.s + c.v * c.v / 2.6 + 4, y = p.q[p.q.indexOf(c) + 1]; if (this.quiet || c.e.P.d.dx[c.e.i] !== act.van || p.lane !== n - 1 || s > p.len - 14 || hyp(c.x - this.x, c.z - this.z) > 420) return; if (n < 2 ? R.rank(p.link) < 5 || y && c.s - y.s < 60 : R.rank(p.link) < 3) return; // not on the arteries, and in a street with one lane only where nobody is close behind
