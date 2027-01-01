@@ -1,7 +1,7 @@
 // node tools/deformtest.mjs — one walker, an arriving cast and the motion kept between frames.
 import assert from 'node:assert/strict';
-import { Deform, SLOTS, WIDE, TALL, ROUNDS } from '../src/world/assets/folk/deform.js';
-import { NUMBERS, SCALE, JOINTS, flesh } from '../src/world/assets/folk/body.js';
+import { Deform, SLOTS, WIDE, TALL, ROUNDS, SHORT, LONG, REST } from '../src/world/assets/folk/deform.js';
+import { NUMBERS, SCALE, JOINTS, FRESH, CALM, flesh } from '../src/world/assets/folk/body.js';
 import { ROW } from '../src/world/assets/folk/pose.js';
 import { B } from '../src/world/assets/folk/rig.js';
 
@@ -25,7 +25,7 @@ function check(d, capacity) {
 
 for (const hz of [60, 120, 240]) for (const group of [false, true]) {
   const init = new Set(), copies = new Map(), draws = [];
-  let lost = false;
+  let lost = false, owed = 0;
   const gl = { fenceSync() {}, flush() {}, getSyncParameter: () => 1, SIGNALED: 1, deleteSync() {}, isContextLost: () => lost };
   const r = {
     domElement: new EventTarget(), compile: () => [], getContext: () => gl,
@@ -37,7 +37,9 @@ for (const hz of [60, 120, 240]) for (const group of [false, true]) {
   const frame = (n, fresh, pose = cast) => {
     draws.length = 0;
     d.frame(people.slice(0, n), people.slice(n - fresh, n), pose, null, null, 1 / hz, 3);
-    assert.equal(draws.length, n && !lost ? 4 + ROUNDS + (fresh ? 2 : 0) : 0);
+    // However fast the pictures come, a step of the clothes lasts at least SHORT; in between they go along with the body, without rounds of corrections.
+    const runs = n && !lost; if (runs) owed += 1 / hz; const steps = owed > SHORT; if (steps) owed = 0;
+    assert.equal(draws.length, runs ? 4 + (steps ? ROUNDS : 0) + (fresh ? 2 : 0) : 0);
   };
   const normals = [...d.nrm.textures];
   let disposed = 0;
@@ -77,10 +79,24 @@ for (const hz of [60, 120, 240]) for (const group of [false, true]) {
   frame(2, 0);
   lost = false;
   draws.length = 0;
-  d.frame(people.slice(0, 2), [], cast, null, null, 1 / hz, 3);
+  d.frame(people.slice(0, 2), [], cast, null, null, 1 / hz, 3); owed += 1 / hz; if (owed > SHORT) owed = 0;
   assert.equal(draws[1], 'folk-start');
   frame(2, 0);
   assert.equal(copies.size, group ? 0 : 3);
+}
+// The clock of the clothes. A picture of a film is exposed at 32 moments that lie a quarter of a millisecond apart; a step at each of them and a long one over the time while the shutter is closed threw hems and sleeves to and fro within every picture (found on 1 January 2027, on the boy in the film's flat).
+{
+  const gl = { fenceSync() {}, flush() {}, getSyncParameter: () => 1, SIGNALED: 1, deleteSync() {}, isContextLost: () => false }, draws = [], r = { domElement: new EventTarget(), compile: () => [], getContext: () => gl, initRenderTarget() {}, copyTextureToTexture() {}, setRenderTarget() {}, render(scene) { draws.push([scene.children[0].material.name.slice(5), ...d.uStep.value.toArray()]); } }, engine = { r, frameNo: 1 }, d = new Deform(engine, {}), rest = Array(REST).fill(['guess', ...Array(ROUNDS).fill('solve'), 'keep']).flat(), ride = ['move', 'guess', 'keep', 'turn'], step = ['move', 'guess', ...Array(ROUNDS).fill('solve'), 'keep', 'turn'];
+  const all = people.slice(0, 4).map((p, i) => ({ ...p, far: 9, light: i < 2 ? [.1, .1, .1] : null })), at = (time, since, young = []) => { draws.length = 0; d.frame(all, young, cast, null, null, since, time); return { names: draws.map(q => q[0]), last: draws.at(-1), fresh: all.map(p => d.faces[p.slot * NUMBERS + FRESH]), calm: all.map(p => d.faces[p.slot * NUMBERS + CALM]) }; };
+  // A film begins: everybody in it hangs before the first picture, in steps as long as its own will be.
+  const fps = 60, film = engine.shutter = { i: 0, n: 1, dt: 1 / fps }; let t = 1000, got = at(t, 0, all); assert.deepEqual(got.names, ['move', 'start', ...rest, ...ride]); assert(draws.slice(2, 2 + rest.length).every(q => Math.abs(q[1] - 1 / fps) < 1e-9 && q[3] === q[1] && q[4] === 1)); assert.deepEqual(got.last.slice(1), [0, t, 0, 0]); assert.deepEqual(got.calm, [1, 1, 0, 0], 'the wind of the street blows in a room');
+  for (let i = 0; i < 12; i++) { got = at(t, 0); assert.deepEqual(got.names, ride); } assert.deepEqual(got.fresh, [2, 2, 2, 2], 'who hangs already has to take up the way of the body with the first step');
+  // One step for each picture, at its first moment, as long as all that has passed since the one before.
+  let was = t; for (let k = 0; k < 4; k++) for (film.i = 0; film.i < 32; film.i++) { const now = 1000 + k / fps + film.i / 32 / 2 / fps; got = at(now, now - was); was = now; const begins = k > 0 && !film.i; assert.deepEqual(got.names, begins ? step : ride, `picture ${k}, moment ${film.i}`); assert(Math.abs(got.last[1] - (begins ? 1 / fps : 0)) < 1e-9); assert.deepEqual(got.fresh, k > 1 || k === 1 && film.i ? [0, 0, 0, 0] : [2, 2, 2, 2]); }
+  // The film is moved on, or back: everybody hangs anew, nobody is flung there. A draft with ten pictures a second has no such break, only longer steps.
+  film.i = 0; for (const to of [1005, 1001]) { assert.deepEqual(at(to, 1 / fps).names, ['move', 'start', ...rest, ...step]); t = to; } got = at(t += .1, .1); assert.deepEqual(got.names, step); assert.equal(got.last[1], LONG);
+  // Without a film: whoever comes round a corner far away begins as the tailor made them, whoever turns up close by hangs already.
+  engine.shutter = null; assert.deepEqual(at(t += 1 / 60, 1 / 60, [all[1]]).names, ['move', 'start', ...step]); all[1].far = 3; got = at(t += 1 / 60, 1 / 60, [all[1]]); assert.deepEqual(got.names, ['move', 'start', ...rest, ...step]); assert.deepEqual(got.fresh, [0, 2, 0, 0]); assert.deepEqual(at(t += .5, .5).names, step); assert.equal(draws.at(-1)[1], LONG);
 }
 // Somebody whose attitude is still missing for a picture (a row of zeros) must not keep broken numbers: neck, trunk and legs would be gone for good.
 {
@@ -105,4 +121,4 @@ for (const hz of [60, 120, 240]) for (const group of [false, true]) {
   // Somebody else in the same slot starts with an anchor of their own, for both pictures.
   const q = { v: { it, base: 0, n: 3 }, seed: 2, row: 9, slot }; out.fill(3, 9 * ROW, 10 * ROW); d.frame([q], [q], out, null, null, 1 / 60, 21); for (let c = 0; c < 3; c++) { assert.equal(now(c), 3); assert.equal(was(c), 3); }
 }
-console.log('Single walker, cast growth, retained motion, an empty attitude and context restart at 60/120/240 Hz passed; at x = 2200 poses are known to a thousandth of a millimetre.');
+console.log('One step of the clothes for each picture of a film, newcomers hang before they are seen. Single walker, cast growth, retained motion, an empty attitude and context restart at 60/120/240 Hz passed; at x = 2200 poses are known to a thousandth of a millimetre.');

@@ -2,7 +2,7 @@
 // Each person fills one row of numbers: 48 face shapes, 32 muscles (metres the skin over the belly rises), 12 soft regions (offsets in the world), then what the cloth needs to know.
 import { B } from './rig.js';
 import { rnd } from './walk.js';
-export const FACES = 48, MUSCLES = 48, SOFT = 80, SIT = 116, SCALE = 117, LEGS = 118, FRESH = 119, JOINTS = 120, BIND = 138, NUMBERS = 160;
+export const FACES = 48, MUSCLES = 48, SOFT = 80, SIT = 116, SCALE = 117, LEGS = 118, FRESH = 119, JOINTS = 120, BIND = 138, CALM = 156, NUMBERS = 160; // FRESH: 1 clothes begin anew where the tailor put them, 2 they hang already and only take up the way of the body. CALM: 1 no wind (indoors)
 const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, ease = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 const A = new Float64Array(3), C = new Float64Array(3), R = new Float64Array(3), T0 = new Float64Array(3), T2 = new Float64Array(3), E = new Float64Array(3);
 // Where point x, y, z of the bind pose is now if it hangs on bone b. M: poses, o: this person's row in it.
