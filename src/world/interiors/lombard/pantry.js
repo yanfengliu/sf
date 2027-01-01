@@ -119,7 +119,7 @@ function hood(b) {
   if (pen.lod < 2) { stuff(b, '#3a3632', 130); for (const x of [W - 0.10, W - 0.065]) pen.box(x - 0.011, 0.020, D - 0.001, x + 0.011, 0.036, D + 0.0045, { r: 0.0015 }); }
   // the pipe
   const up = (p.room3 ?? 3.33) - (p.y ?? 0) / 1000; enamel(b, blend(col, '#a89f8a', 0.25), 90); pen.lathe(0, -D + 0.10, [[0.080, top - 0.004], [0.080, up]], { n: pen.lod ? 14 : 48, hard: true }); for (const y of [top + 0.004, top + (up - top) * 0.52, up - 0.012]) pen.lathe(0, -D + 0.10, [[0.0803, y - 0.006], [0.0835, y - 0.004], [0.0835, y + 0.004], [0.0803, y + 0.006]], { n: pen.lod ? 14 : 48 });
-  pen.block(-W, 0.01, -D, W, rim, D).block(-W * 0.6, rim, -D, W * 0.6, top, 0).block(-0.07, top, -D + 0.03, 0.07, up, -D + 0.17); pen.small(-W, 0, D - 0.004, W, rim, D); for (const s of [-1, 1]) pen.small(s * W - 0.003, 0, -D, s * W + 0.003, rim, D);
+  /* these boxes end 45 mm before the wall: what lies inside a box sees the light as if the box were not there, and so the wall beside the slope mirrored the window in two white wedges */ pen.block(-W, 0.01, -D + 0.045, W, rim, D).block(-W * 0.6, rim, -D + 0.045, W * 0.6, top, 0).block(-0.07, top, -D + 0.045, 0.07, up, -D + 0.17); pen.small(-W, 0, D - 0.004, W, rim, D); for (const s of [-1, 1]) pen.small(s * W - 0.003, 0, -D, s * W + 0.003, rim, D);
 }
 
 Object.assign(STOCK, PRINTED);
