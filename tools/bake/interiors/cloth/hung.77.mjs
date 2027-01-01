@@ -16,9 +16,9 @@ const FRONT = { flow: 0.34, swell: 0.55, aslant: 0.14, still: 0.05, seed: 5 }, B
 // from, to: where along the rod it is gathered; rod: its height, its distance from the wall. Everything else: hang() in hang.mjs
 const long = { stuff: 'voile', h: 1.83 }, heavy = { stuff: 'drape', look: 'linen', h: 2.415, rod: { y: 2.47, z: 0.150, r: 0.011 }, tape: 0.05, pleat: 0.085, folds: 0.21, cell: [0.0115, 0.019], hem: 0.06, side: 0.02, apart: 0.0085, lead: 0, firm: 3, shapes: 8, air: { still: 0.07 } };
 export const HUNG = {
-  // the open front window: the lens of the film comes in between them, 25 cm of air on either side
-  frontA: { ...long, no: 0, win: WINDOWS[0], w: 1.06, h: 1.82, rod: { y: 2.47, z: 0.10 }, from: -0.775, to: -0.465, seed: 11, air: FRONT },
-  frontB: { ...long, no: 0, win: WINDOWS[0], w: 1.10, rod: { y: 2.47, z: 0.10 }, from: 0.287, to: 0.727, seed: 12, air: FRONT },
+  // the open front window: the lens of the film comes in between them, 25 cm of air on either side; tied back with a ribbon at the jambs, so that one sees into the room below the tie
+  tiedA: { ...long, no: 0, win: WINDOWS[0], w: 1.06, h: 1.84, rod: { y: 2.47, z: 0.10 }, from: -0.755, to: -0.225, tie: { x: -0.600, y: 1.22 }, apart: 0.0042, settle: 16, seed: 11, air: FRONT },
+  tiedB: { ...long, no: 0, win: WINDOWS[0], w: 1.10, h: 1.84, rod: { y: 2.47, z: 0.10 }, from: 0.180, to: 0.735, tie: { x: 0.600, y: 1.25 }, apart: 0.0042, settle: 16, seed: 12, air: FRONT },
   // kitchen: pushed aside from the open window by which the lens leaves, and a short one over the sink; both end above the worktop, which stands higher than the sill
   sinkA: { no: 18, win: WINDOWS[18], stuff: 'voile', w: 1.20, h: 1.30, rod: { y: 2.28, z: 0.10 }, from: 0.30, to: 0.74, seed: 13, air: BACK },
   sinkB: { no: 17, win: WINDOWS[17], stuff: 'voile', w: 1.62, h: 1.065, rod: { y: 2.28, z: 0.085 }, from: -0.50, to: 0.40, seed: 14, folds: 0.13, shapes: 14, air: { still: 0.06, seed: 21 } },
@@ -26,8 +26,8 @@ export const HUNG = {
   cafeA: { no: 19, win: WINDOWS[19], stuff: 'cotton', look: 'batiste', w: 0.98, h: 0.60, rod: { y: 1.625, z: 0.075, r: 0.005 }, from: -0.31, to: 0.30, seed: 15, below: 0.016, tape: 0.026, pleat: 0.045, folds: 0.10, shapes: 10, air: { ...QUIET, seed: 31 } },
   cafeB: { no: 20, win: WINDOWS[20], stuff: 'cotton', look: 'batiste', w: 0.98, h: 0.60, rod: { y: 1.625, z: 0.075, r: 0.005 }, from: -0.31, to: 0.02, seed: 16, below: 0.016, tape: 0.026, pleat: 0.045, folds: 0.12, shapes: 10, air: { ...QUIET, seed: 32 } },
   // the bay of the living room, windows shut: nets drawn, and heavy linen on a second rod before them
-  bayA: { ...long, no: 9, win: WINDOWS[9], w: 1.95, rod: { y: 2.43, z: 0.060, r: 0.006 }, h: 1.79, from: -0.50, to: 0.53, seed: 17, folds: 0.12, shapes: 14, air: { ...QUIET, seed: 33 } },
-  bayB: { ...long, no: 10, win: WINDOWS[10], w: 2.02, rod: { y: 2.43, z: 0.060, r: 0.006 }, h: 1.79, from: -0.53, to: 0.50, seed: 18, folds: 0.12, shapes: 14, air: { ...QUIET, seed: 34 } },
+  bayA: { ...long, no: 9, win: WINDOWS[9], w: 1.95, cell: [0.0112, 0.018], rod: { y: 2.43, z: 0.060, r: 0.006 }, h: 1.79, from: -0.50, to: 0.53, seed: 17, folds: 0.12, shapes: 14, air: { ...QUIET, seed: 33 } },
+  bayB: { ...long, no: 10, win: WINDOWS[10], w: 2.02, cell: [0.0112, 0.018], rod: { y: 2.43, z: 0.060, r: 0.006 }, h: 1.79, from: -0.53, to: 0.50, seed: 18, folds: 0.12, shapes: 14, air: { ...QUIET, seed: 34 } },
   sideA: { ...long, no: 6, win: WINDOWS[6], w: 0.60, rod: { y: 2.43, z: 0.060, r: 0.006 }, h: 1.79, from: -0.31, to: -0.04, seed: 19, folds: 0.12, shapes: 8, air: { ...QUIET, seed: 35 } },
   sideB: { ...long, no: 12, win: WINDOWS[12], w: 0.60, rod: { y: 2.43, z: 0.060, r: 0.006 }, h: 1.79, from: 0.04, to: 0.31, seed: 20, folds: 0.12, shapes: 8, air: { ...QUIET, seed: 36 } },
   drapeA: { ...heavy, no: 9, win: WINDOWS[9], w: 1.25, from: 0.435, to: 0.745, seed: 21 },
