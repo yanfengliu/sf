@@ -34,7 +34,7 @@ export class Yards {
   }
   // Sends lines until `room` bytes are used up. Returns the bytes left; the list is empty when all has arrived.
   send(todo, room) {
-    const r = this.engine.r, gl = r.getContext(); if (todo.length && room > 0) { r.state.activeTexture(gl.TEXTURE0); r.state.bindTexture(gl.TEXTURE_2D_ARRAY, r.properties.get(this.tex).__webglTexture); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); }
+    const r = this.engine.r, gl = r.getContext(); if (todo.length && room > 0) { r.state.activeTexture(gl.TEXTURE0); r.state.bindTexture(gl.TEXTURE_2D_ARRAY, r.properties.get(this.tex).__webglTexture); r.state.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); r.state.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); r.state.pixelStorei(gl.UNPACK_ALIGNMENT, 1); }
     while (todo.length && room > 0) { const t = todo[0], [a, y, left, l] = t, n = Math.min(left, Math.max(1, Math.floor(room / W))), from = t[4] ?? 0; gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, y, l, W, n, 1, gl.RED_INTEGER, gl.UNSIGNED_BYTE, a, from); room -= n * W; t[1] += n; t[4] = from + n * W; if (!(t[2] -= n)) todo.shift(); } return room;
   }
   show(name, on) { const l = this.of.get(name); if (l === undefined) return; table[WHERE * COLS * 4 + name.charCodeAt(0) - 65 + (+name.slice(1) - 1) * GRID.cols] = on ? l : -1; paving.tPave.value.needsUpdate = true; }
