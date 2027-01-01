@@ -3,6 +3,7 @@ import { POTS } from '../cooking.js';
 import { GOODS } from '../family.js';
 import { strap, through, tube } from '../forms.js';
 import { lay } from '../laid.js';
+import { fork, teacup, wedge } from './feast.js';
 import { M, byte } from '../looks.js';
 import { blend } from '../pen.js';
 
@@ -44,6 +45,16 @@ export const STOCK = {
     const { pen, R } = b, [c, l, c2] = KEPT[what], f = h * 0.80 * full, n = pen.lod ? 18 : 56; if (pen.lod > 1) { stuff(b, c, 60); pen.cyl(0, 0, 0, h, r, r, { n: 8 }); return; } pen.mat(M.STONE, c, byte(R()), 4, 30, l); pen.lathe(0, 0, [[0, 0.004], [r - 0.006, 0.004], [r - 0.0035, 0.009], [r - 0.0035, f * 0.5], [r - 0.0035, f], [r * 0.7, f + 0.006], [r * 0.3, f + 0.003], [0, f + 0.007]], { n }); if (c2 && !pen.lod) for (let i = 0; i < 9; i++) { const a = R() * TAU, q = r * 0.7 * R() ** 0.5; stuff(b, blend(c, c2, R()), 60); pen.at({ p: [cos(a) * q, f + 0.006, sin(a) * q], yaw: R() * 6, tilt: (R() - 0.5) }, () => pen.ball(0, 0, 0, l * 6e-5, { n: 10, ry: l * 3.4e-5, rz: l * 4.4e-5 })); }
     pen.mat(M.GLASSY, '#e8f0ee', 4, 140); pen.lathe(0, 0, [[r - 0.004, 0], [r - 0.0006, 0.003], [r, 0.010], [r, h * 0.78], [r - 0.003, h * 0.84], [r * 0.80, h * 0.89], [r * 0.80, h * 0.92]], { n }); enamel(b, top, 180); pen.lathe(0, 0, [[r * 0.82, h * 0.885], [r * 0.87, h * 0.89], [r * 0.88, h * 0.905], [r * 0.88, h * 0.985], [r * 0.85, h], [0, h + 0.0006]], { n }); pen.can([0, 0, 0], [0, h, 0], r, 2);
   },
+  // A wooden tray with a rim, and the small cups for the tea on it, each put down as it came
+  tray(b, W = 0.150, D = 0.105) {
+    const { pen, R } = b; pen.mat(M.WOOD, '#5d3a22', byte(R()), 60); pen.box(-W + 0.004, 0.003, -D + 0.004, W - 0.004, 0.008, D - 0.004, { r: 0.001 }); for (const e of [-1, 1]) { pen.box(-W, 0.001, e * D - 0.005, W, 0.022, e * D + 0.005, { r: 0.0025 }); pen.box(e * W - 0.005, 0.001, -D, e * W + 0.005, 0.024, D, { r: 0.0025, g: 2 }); } if (pen.lod > 1) return;
+    for (const [x, z] of [[-0.098, -0.046], [-0.020, -0.056], [0.064, -0.044], [-0.066, 0.038], [0.018, 0.030]]) teacup(b, x, 0.0082, z, 0); pen.mat(M.WOOD, '#a07a48', byte(R()), 40); if (!pen.lod) tube(pen, through([[0.072, 0.0125, 0.050], [0.098, 0.0130, 0.026], [0.128, 0.0165, 0.002]], 6), through([[0.0034], [0.0026], [0.0030]], 6).map(v => v[0]), 10);
+    pen.can([0, 0, 0], [0, 0.02, 0], Math.min(W, D), 1);
+  },
+  // A small plate with what has been cut for the one who makes the tea
+  bite(b) { const { pen } = b; lay.plate(b, 0, 0, 0, 0.066, '#eef0ea'); wedge(b, -0.016, 0.0056, 0.004, 0.9); fork(b, 0.022, 0.0070, -0.012, 2.2, 0.0056); void pen; },
+  // Only the shade of what is drawn by itself (../close/set.js): the big pot, and its lid beside it
+  shade(b, r = 0.085, h = 0.12, low = 0) { const { pen } = b; pen.can([0, low, 0], [0, h, 0], r, 3); pen.can([0, 0, 0], [0, 0.012, 0], r * 0.72, 1); },
   // A tin for tea or biscuits, square or round, its paint rubbed off at the edges
   caddy(b, w = 0.05, h = 0.14, col = '#2f5a4a', trim = '#c8a04a') { const { pen } = b; enamel(b, col, 170); pen.loft([oval(0, w - 0.001, w - 0.001, 9), oval(0.001, w, w, 9), oval(h * 0.80, w, w, 9)], { n: pen.lod ? 24 : 80 }); pen.mat(M.METAL, trim, 9, 90); pen.loft([oval(h * 0.80, w + 0.0012, w + 0.0012, 9), oval(h * 0.815, w + 0.0016, w + 0.0016, 9), oval(h * 0.83, w + 0.0012, w + 0.0012, 9)], { n: pen.lod ? 24 : 80 }); enamel(b, blend(col, '#000000', 0.12), 170); pen.loft([oval(h * 0.825, w + 0.001, w + 0.001, 9), oval(h - 0.004, w + 0.001, w + 0.001, 9), oval(h, w - 0.003, w - 0.003, 8), oval(h, 0.001, 0.001, 2)], { n: pen.lod ? 24 : 80, cap: 'U' }); if (!pen.lod) { pen.mat(M.PAPERS, '#e8dcb8', 3, 0, 0); pen.box(-w * 0.58, h * 0.20, w - 0.001, w * 0.58, h * 0.66, w + 0.0004, { skip: 'B' }); pen.mat(M.PAPERS, '#a8332a', 3, 0, 0); pen.box(-w * 0.50, h * 0.50, w, w * 0.50, h * 0.62, w + 0.0007, { skip: 'B' }); } pen.can([0, 0, 0], [0, h, 0], w, 2); },
   // A bottle with a paper label. kind: see SAUCES

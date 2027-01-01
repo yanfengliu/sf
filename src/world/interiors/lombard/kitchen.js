@@ -3,11 +3,11 @@ import { M } from '../looks.js';
 import { KITCHEN } from './plan.js';
 
 export function kitchen({ L, P, F, add, in_, near, rm, seat, use }) {
-  // Kitchen: an old butcher's table before the window in place of two cupboards; on it the coffee is made. The eating table moves out of the way.
+  // Kitchen: an old butcher's table before the window in place of two cupboards; on it the tea is made. The eating table moves out of the way.
   const K = in_(KITCHEN); for (const x of [5970, 5230]) rm(near(K, 'counter', x, 12465));
   add(KITCHEN, 'block', [6005, 12365], [-1, 0], 810, 810, 910);
-  use(KITCHEN, 'cook', [5440, 12280], [1, 0], { piece: 'block', what: 'coffee' });
-  L.close.push({ kind: 'brew', room: KITCHEN, at: [5440, 12280], n: [1, 0], top: [-0.32, 0.49, -0.97, -0.16] }); // coffee by hand. at: where whoever pours stands, n: where they look, top: the edges of the table in their frame (left, right, far, near), metres
+  use(KITCHEN, 'cook', [5440, 12280], [1, 0], { piece: 'block', what: 'tea' });
+  L.close.push({ kind: 'brew', room: KITCHEN, at: [5440, 12280], n: [1, 0], top: [-0.32, 0.49, -0.97, -0.16] }); // kettle and pot, close/brew.js. at: where whoever pours stands, n: where they look, top: the edges of the table in their frame (left, right, far, near), metres
   const T = near(K, 'table', 5211, 11458); T.at = [4480, 11110]; T.lay = 'feast'; for (const [x, z, X, Z] of [[5716, 11733, 4985, 11385], [5716, 11183, 4985, 10835], [4706, 11733, 3975, 11385], [4706, 11183, 3975, 10835]]) seat(near(K, 'chair', x, z), [X, Z]);
   // Three chairs of one set, dark and rubbed, each with the cushion that was left; the fourth is a find from the street and was painted white once
   [[4985, 11385, 0.03, 0.02], [4985, 10835, 0.05, 0.62], [3975, 11385, 0.34, 0.30, 'plain'], [3975, 10835, 0.02, 0.44]].forEach(([x, z, wood, hue, style = 'classic']) => { near(K, 'chair', x, z).taste = { wood, hue, style }; });
@@ -31,6 +31,11 @@ export function kitchen({ L, P, F, add, in_, near, rm, seat, use }) {
   stock([7625, 10890], [-1, 0], 700, 620, 910, [['waterpot', -215, -120, 0.10], ['cooker', 100, -60, -0.12], ['jar', 330, -215, 0, 0.050, 0.190, 'mushrooms', '#a33a2c', 0.9], ['jar', 335, -100, 0.4, 0.040, 0.128, 'dates', '#3f5f4a', 0.7]], { cables: [[[-215, 30, -222], [-260, 6, -262], [-180, 8, -285], [-60, 60, -296], [-40, 190, -300]], [[100, 24, -215], [60, 6, -250], [10, 10, -282], [-10, 90, -298], [-16, 190, -300]]] });
   stock([7625, 11600], [-1, 0], 700, 620, 910, [['jar', -290, -205, 0.3, 0.046, 0.160, 'sugar', '#b9b9b4', 0.8], ['jar', -190, -218, 0, 0.052, 0.215, 'rice', '#a33a2c', 0.85], ['caddy', -80, -210, 0.15, 0.048, 0.125], ['bottle', 20, -225, 0, 'oyster'], ['block', 60, 40, 0.35], ['garlic', 200, -165, 0.5], ['chopsticks', 290, -235, 0], ['greens', 360, 60, 0.4]]);
   stock([7630, 12420], [0, -1], 620, 600, 910, [['drying', -10, -50, 0], ['washing', 220, 185, 0.2]]);
+  // On the butcher's table, beyond the pot that is being filled: the tray with the cups, the tin the tea came out of, a plate
+  stock([6005, 12365], [-1, 0], 800, 800, 910, [['tray', -195, -212, 0.10], ['caddy', 150, -190, 0.35, 0.043, 0.128, '#7d2f26', '#c8a04a'], ['bite', 262, -66, 0.6], ['shade', -85, 145], ['shade', -285, 235, 0, 0.050, 0.016]]);
+  // The built-in cupboards are those of the house, painted over and over (cupboards.js). One door of the wall cupboards never stays shut. On the front of the sink a rail for the towel
+  for (const p of in_(KITCHEN)) { const s = { counter: 'base', sink: 'sink', uppers: 'wall' }[p.kind]; if (!s) continue; Object.assign(p, { kind: 'cupboard', sort: s, was: p.kind }); if (s === 'sink') Object.assign(p, { rail: [-0.20, 0.22, 0.790, 0.318], post: -1 }); }
+  Object.assign(near(K, 'cupboard', 7770, 11120), { ajar: [0, 0.25, 1], which: [0, 1] }); Object.assign(near(K, 'cupboard', 7625, 11120), { pulled: 1 }); near(K, 'cupboard', 7625, 11830).which = [1, 0];
   // Beside the way into the hall what one takes along when one goes out.
   add(KITCHEN, 'coats', [3270, 7570], [0, 1], 400, 60, 90, { y: 1690, flat: true, spread: [0.12, 1.20, 0.10], list: [['coat', -5, { len: 1.06, wide: 0.72, col: '#3a463c', seed: 2.1 }], ['coat', 165, { len: 0.62, wide: 0.52, col: '#d8a21c', rain: true, hood: true, seed: 4.4, lining: '#7a6a3a' }], ['hat', -5, { out: 0.095 }]], under: [[85, 140, 0.58, '#b3261e', 0.1]] });
 }

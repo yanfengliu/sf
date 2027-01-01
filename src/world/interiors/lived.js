@@ -8,6 +8,7 @@ import { apron, hung as towel } from './cloth.js';
 import { M, byte } from './looks.js';
 import { blend, tone } from './pen.js';
 import { ARTS, INK, KIDS, PAINT, PHOTOS, Sheet } from './pictures.js';
+import { CUPBOARDS } from './lombard/cupboards.js';
 import { PANTRY } from './lombard/pantry.js';
 
 const { PI, sin, cos, min, max, hypot, abs, atan2, sqrt, floor } = Math, TAU = 2 * PI, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), step = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
@@ -149,7 +150,7 @@ export const LIVED = {
     hang.forEach((q, i) => { if (HANGING[q] && q !== 'copper') HANGING[q](b, tip(i), z); });
   },
   // What the kitchen of the flat in the film has (lombard/pantry.js)
-  get pantry() { return PANTRY.pantry; }, get hood() { return PANTRY.hood; },
+  get pantry() { return PANTRY.pantry; }, get hood() { return PANTRY.hood; }, get cupboard() { return CUPBOARDS.cupboard; },
 };
 // A day by the sea: water, sand, and a family from behind
 function beach(s, w, h) {
