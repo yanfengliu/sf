@@ -2,27 +2,37 @@
 
 One minute, one unbroken take, one day. The owner asked for it on 30 December 2026: "a 1 min video showcasing the city, with extraordinary details in every single frame. The flight path should be creative, such as passing through cars, people's homes, slow motion, zooming in and out, etc." This page is the plan. The plan file the city plays is `films/showcase.json`. It is made by `node tools/film/route.mjs`: whoever wants another way changes it there, and `tools/filmtest.mjs` sees to it that both agree. How films work is in [film.md](film.md).
 
-## The one flight (prototype, waits for the owner's word)
+## The one flight (second prototype in the making)
 
-On 1 January 2027 the owner said of the calm version: "Actually the zooming in and out is weird, and you don't really do slow motion that well. Just a normal speed video, no birds, just the camera flying through the city. Remove the bee scene." So the film is laid out anew once more: `tools/film/flight.mjs` makes `films/showcase-flight.json`. Everything below this section describes the first film, and the calm one (`tools/film/calm.mjs`) was turned down. Both leave with their sources once the owner has accepted this one.
+On 1 January 2027 the owner said of the calm version: "Actually the zooming in and out is weird, and you don't really do slow motion that well. Just a normal speed video, no birds, just the camera flying through the city. Remove the bee scene." The first plain flight of 60 seconds followed the same day, and its idea was accepted. Then the owner asked for more: "Remove the fake laugh." "When going through the trolley it should be confident and straightforward instead of moving sideways with the trolley." "The actions inside the apartment seem suddenly triggered when the camera is close." "Really polish that apartment to make it look realistic." "Make chinese people live in it." "The camera should also go over more areas of san francisco and cover both points of interest and ordinary neighborhoods." "1080p is good enough for final product." "The cloth physics need to be perfect." A new quick prototype comes first, the film itself only after the owner's word.
 
-- **One lens, the city's own time.** 23 mm from the first picture to the last, nothing blurred by focus, one afternoon late in September at half past three: the sun stands behind the lens, and its beam through the front window reaches the flowers on the table and not yet the pale armchair, which turned into a white blob at four. What moves is the camera and the city.
-- **From one window to the whole city.** It goes east, downhill and with the sun behind it: a home, its back yard, the hill, a cable car, the crooked street, a car, and then the city opens up to Coit Tower, the Bay Bridge and the towers downtown. The view grows all the way, so no zoom is needed.
-- **Limits, kept by `tools/filmtest.mjs`:** it turns by at most 20 degrees a second (really 11), never leans, flies at most 50 metres a second high above the roofs (really 43) and at walking pace through rooms, and nobody in it flies.
+`tools/film/flight.mjs` (the home, the cable car, the crooked street, the car) and `tools/film/tour.mjs` (everything after it) make `films/showcase-flight.json`. Everything below this section describes the first film, and the calm one (`tools/film/calm.mjs`) was turned down. Both leave with their sources once the owner has accepted this one.
+
+- **One lens, the city's own time.** 23 mm from the first picture to the last, nothing blurred by focus. It is Friday, 25 September 2026, a quarter to five in the afternoon, the day of the Mid-Autumn Festival: the low sun reaches deep into the living room and stands behind the lens whenever it looks east over the city.
+- **From one window over the whole city.** A home, its back yard, the hill, a cable car, the crooked street, a car, then North Beach, Chinatown, downtown, the neighbourhoods in the middle of the city, the Marina and the Golden Gate Bridge, which at the end stands in full sun before everything we have crossed. Landmarks and ordinary streets take turns.
+- **As fast as the picture allows.** What one feels is not metres a second but how fast the picture moves. So the speed of every place follows from the distance of roofs and ground there: four fifths of the picture move by less than four tenths of its width in a second, as in the flight the owner liked, more only between the houses of Grant Avenue, where that is the point, and much less before the Painted Ladies and at the end. High up that makes 250 metres a second and looks calm.
+- **Straight through the cable car.** The car rolls to its stop at a quarter of its speed, the lens keeps one line, one height and four metres a second.
+- **Limits, kept by `tools/filmtest.mjs`:** it turns by at most 20 degrees a second (really 14), never leans, gains, loses or bends at most nine tenths of its speed in a second (really 0.73), crosses the cable car within 12 cm of a straight line, and nobody in it flies.
 - It starts two metres before the window because the neighbours' wall stands behind it, and leaves the kitchen on the north side of the big tree in the yard.
 
 | Second | What one sees |
 | --- | --- |
 | 0 to 1.5 | An open window in an old house front |
-| 1.5 to 5 | The living room: a man with his newspaper, a cat on the back of an armchair that lifts its head, a boy whose tower of bricks falls |
-| 5 to 11 | Through the hall into the kitchen: somebody at breakfast, somebody who pours coffee |
+| 1.5 to 5 | The living room of a Chinese American family on the afternoon before the festival dinner |
+| 5 to 11 | Through the hall into the kitchen, where the grandmother makes tea |
 | 11 to 15 | Out of the window, past a tree, washing and stairs, up over the yards |
-| 15 to 23 | Over the roofs of Russian Hill until the bay appears, and down along Lombard Street to its top |
-| 23 to 28 | Through a moving cable car, between its passengers |
-| 28 to 35 | Down over the flower beds of the crooked street, with the cars |
-| 35 to 40 | In at the window of a car that drives there, past the woman at the wheel, out at the other side |
-| 40 to 50 | The street falls away below, and North Beach opens |
-| 50 to 60 | On over the roofs, ever slower, to a last view of the whole city |
+| 15 to 24 | Over the roofs of Russian Hill until the bay appears, and down along Lombard Street to its top |
+| 24 to 26 | Straight through a cable car, between its passengers |
+| 26 to 33 | Down over the flower beds of the crooked street |
+| 33 to 37 | In at the window of a car that drives there, past the woman at the wheel, out at the other side |
+| 37 to 62 | The street falls away, North Beach opens: Washington Square, its church, Columbus Avenue with the pyramid at its end |
+| 62 to 78 | Low through Grant Avenue in Chinatown, between balconies and lanterns, past Old St. Mary's and the pagoda roofs |
+| 78 to 96 | Up over Union Square and Market Street to City Hall and Hayes Valley |
+| 96 to 108 | A wide bend over the Duboce Triangle and the Lower Haight, until the skyline stands in the sun |
+| 108 to 118 | Slowly over the lawn of Alamo Square, before the Painted Ladies |
+| 118 to 131 | The Western Addition, over the crest of Pacific Heights, and the bay opens |
+| 131 to 148 | Cow Hollow, the Palace of Fine Arts, low over the water off Crissy Field |
+| 148 to 165 | Across the Golden Gate Bridge and round, to a last long look back at the city |
 
 ## The idea
 
