@@ -17,28 +17,35 @@ c.remove();
 
 - `kind`: `short`, `slim` or `long` hair. `coat`: orange, tabby, tabbywhite, black, tuxedo (black and white), tortie, calico, grey, seal. `seed`: where the white ends and how the stripes run.
 - `pose`: `drape` (along the top of the back of an armchair), `loaf`, `sit`, `wash`, `side`, `curl`, `stand`. `at` is where the pose stands: for `drape` the middle of the top of the chair's back, for the others the ground under its middle. `dir` is the way it looks: 0 is +z, turning to +x.
-- `keys`: `[{ t, open: [left, right], ear: [[turn, tilt, fold], …], head, tail: [side, up], pupil, third, gaze }]`, every key at its own clock; what a key leaves out goes on as before. Lids open from 0 to 1, `third` is the inner lid, `pupil` half its width in millimetres, all turns in degrees.
-- `seen`: places of the lens. What none of them can see grows no hair, which saves time and memory. `loose`: how many single hairs lie beside it on what it lies on (110 for one in a room).
-- `behind`: a window that stands in its eyes, `{ at: its middle, along: [x, z] the way it runs, wide, high, times: 3, light: 0.5 }`. Without it the eye mirrors only what the room has.
-- `thick`: 1 is a whole coat (640,000 hairs on the film's cat), 0.05 is what the cats of the city have near by, 0 is none.
+- `keys`: `[{ t, open: [left, right], ear: [[turn, tilt, fold], …], head, look: [to its left, down], tail: [side, up], pupil, third, gaze }]`, every key at its own clock; what a key leaves out goes on as before. Lids open from 0 to 1, `third` is the inner lid, `pupil` half its width in millimetres, all turns in degrees. `head` turns the head on the neck, `look` the whole neck.
+- A cat whose keys lift its head by more than three degrees is grown with the head nearly all the way up (`lift` in `still.js`), so that there is fur where the chin lay; at rest it lies as the pose says.
+- `seen`: places of the lens. What none of them can see grows no hair, which saves time and memory. `loose`: how many single hairs lie beside it on what it lies on (6 for one in a room, only where the cloth faces up). The blue chair in house 77 brings 14 more of its own, on the ridge where the cat rubs (`backRest` in `src/world/interiors/pieces.js`).
+- `behind`: a window that stands in its eyes, `{ at: its middle, along: [x, z] the way it runs, wide, high, times: 2.4, light: 0.5, fill: 4 }`: how many times its size it is drawn in the eye, how bright, and how much of its light falls on the coat. Without it the eye mirrors only what the room has.
+- `thick`: 1 is a whole coat (660,000 hairs on the film's cat), 0.05 is what the cats of the city have near by, 0 is none.
 
 ## How one is made
 
 `bones.js` is the skeleton: 46 bones, in millimetres, measured from photographs of walking cats seen from the side: with the shoulder at 1, the way from the shoulder to the buttock is 1.29, the trunk is 0.5 deep, elbow and knee are at 0.47, the wrist at 0.17, the heel at 0.22, the tail is 0.9 to 1.1 long. The shoulder blades are free: they stand out over the back when it crouches and slide when it walks.
 
-`flesh.js` lays muscles, fat, skin folds, skull, cheeks, paws and pads round the bones as about 180 rounded bodies that flow into each other. `skin.js` draws a net over them: coarse on the trunk, one millimetre on the head, 0.4 on the nose. Where a cat rests its flesh spreads: a pose names its bed and how broad the weight presses the trunk.
+`flesh.js` lays muscles, fat, skin folds, skull, cheeks, paws and pads round the bones as about 180 rounded bodies that flow into each other. `skin.js` draws a net over them: coarse on the trunk, one millimetre on the head, 0.4 on the nose. Where a cat rests its flesh spreads: a pose names its bed, how broad the weight presses each part of the trunk and the thighs, and how far the belly sinks.
+
+The cat on the chair is measured on photographs of cats that lie on walls, sills and chairs: the trunk is 1.2 to 1.9 times as high as the head (ours 1.2 to 1.4), the thigh is one round form from the back to the knee, the elbow lies on the edge and the forearm hangs. A trunk lower than the head looks like a toy, however good the fur is. An open eye is a fifth of the face wide; the head is longer and rounder than one thinks.
 
 `pose.js` says a pose the way one would tell it to somebody who keeps cats: where the hips are and how they are turned, where the head lies, where each paw is and where it points, how the tail runs. Spine, neck and joints between follow.
 
 `face.js` holds what a face needs: lids that close over a round eye, thin ears with a pocket at the edge and long hair inside, whiskers in four rows, the hairs over the eyes. `coats.js` paints the coat in the frame of the standing cat, so stripes stay where they belong in every pose; each hair has three colours, at its foot, in its middle and at its tip.
 
-`grow.js` plants the hairs one by one. Each knows its tuft and lies in it, bends round the body, never goes into the body or into the chair, and knows how much light reaches it from six sides. Every triangle of the skin draws its numbers from its own place, so two helpers can share a cat and the result is the same byte for byte. The film's cat takes 2.8 seconds with two helpers (before: 13 to 18) and never holds up the page for longer than 7 ms.
+`grow.js` plants the hairs one by one. Each knows its tuft and the lock that tuft belongs to and lies in both, so the coat has partings and dark gaps; stripes end in torn edges because whole tufts take one colour or the other. It bends round the body, never goes into the body or into the chair, and knows how much light reaches it from six sides. Every triangle of the skin draws its numbers from its own place, so two helpers can share a cat and the result is the same byte for byte. The film's cat takes 2.8 seconds with two helpers (before: 13 to 18) and never holds up the page for longer than 7 ms.
 
 ## How it is drawn
 
-`near.js` puts one cat into the picture, `look.js` holds the shaders. In a room it takes the light of the windows and of the room from the tables of `src/world/interiors/`; outdoors it goes through the same steps as people and dogs, with the hair light of the engine. Hairs are ribbons whose corners the card works out from twelve numbers. Farther away fewer of them are drawn, each as much wider. A hair thinner than a dot covers only its share of the dots.
+`near.js` puts one cat into the picture, `look.js` holds the shaders. In a room it takes the light of the windows and of the room from the tables of `src/world/interiors/`; outdoors it goes through the same steps as people and dogs, with the hair light of the engine. Hairs are ribbons whose corners the card works out from twelve numbers. Farther away fewer of them are drawn, each as much wider. A hair thinner than a dot is there only in its share of the moments, in even steps, so that few moments make no specks.
 
-The eye is a ball with a cornea in front of it: the iris lies deeper and moves against the pupil when the lens moves, the pupil is a slit, the inner corner is wet, the upper lid throws a shadow. In the film all windows of the living room stand behind the cat, and an eye without a point of light looks stuffed. In front of it, 10.9 m away through the two doors the lens has come through, are the two kitchen windows: they stand over the pupil with their bars. The cornea would show them five dots wide in a picture of 3840 dots; they are drawn three times as large and much brighter than optics allow, as a photographer's lamp would do it. The nose is grained like leather and wet. Light from behind comes red through the ears, less where veins are.
+Whiskers and single loose hairs in a room are laid over the lit picture, as thin as they are and as much there as that is of a dot (`SOFT_FRAG`): they are whole lines in 1280 x 720 with eight moments as well as in the final size, standing and moving. Outdoors they are drawn like the other hairs.
+
+`shade.js` lays the shade of a cat on the cloth of a room: the light of a room is worked out without knowing who is in it, and without that shade a cat looks pasted on. The body comes with the cat as a cloud of distances, the tail throws its own shade. The cloud is a texture of one number a place, with rows of odd length: somebody who sets the upload switches of the graphics card behind the back of three.js empties it, and the chair shows a black patch. That happened once; since cc7c4a1 and a66374d it is mended, and `tools/texturetest.mjs` watches over it.
+
+The eye is a ball with a cornea in front of it: the iris lies deeper and moves against the pupil when the lens moves, the pupil is a slit, the inner corner is wet, the upper lid throws a shadow. The iris ends in a dark ring, and the cornea gathers the light of a window on the side of the iris that is away from it. The lids have a dark wet edge, so a closed eye is a dark bow. In the film all windows of the living room stand behind the cat, and an eye without a point of light looks stuffed. In front of it, 10.9 m away through the two doors the lens has come through, are the two kitchen windows: they stand over the pupil with their bars. The cornea would show them five dots wide in a picture of 3840 dots; they are drawn 2.4 times as large and much brighter than optics allow, as a photographer's lamp would do it. The nose is grained like leather and wet. Light from behind comes red through the ears, less where veins are.
 
 White fur lights itself: what its folds hide from the window it gives back in its own colour (`given` in `look.js`), so white stays white in the hollows, orange gets warmer there and black stays black. Along the edge of the cat the light of a window behind it comes through the outer hairs.
 
@@ -78,7 +85,15 @@ Of 145 places on real walls that were tried with somebody walking past or straig
 
 `sf.cats` is the town in the page: `sf.cats.cats` who is there, `sf.cats.look(sf.engine.camera.position)` who should be.
 
+## The cat on the chair against photographs
+
+The owner said of the first version: it looks fake. What was wrong, in the order in which it counted: the coat was even as a carpet with painted stripes, legs were tubes, paws socks, the face was one flat board, nothing glued the cat to the chair, and the trunk was lower than the head. Each was found by laying the picture beside photographs of ginger cats in the same view and writing down what differs, before anything was changed.
+
+On the calm flight the lens passes at 2.4 m (40.5 s), 1.4 m (41.2 s) and 1.1 m (41.4 s). At 1.4 m the still stands beside a photograph. Nearer than 1.1 m nobody has looked on this flight.
+
 ## What is still weak
+
+- The cat on the chair: its two hind paws lie on each other like one long white slipper, and the back runs nearly straight from the shoulder to the hip.
 
 - Cats on a landing do not walk down its steps, and cats on a car do not jump down from it; they stay and look.
 - Warm places on roofs have no cats. The garden walls of the detailed streets round the start have none either; there cats lie on landings, on cars and behind the glass.
