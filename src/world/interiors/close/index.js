@@ -9,12 +9,15 @@
 import { byHand } from '../byhand.js';
 import { Brew } from './brew.js';
 import { Bricks } from './bricks.js';
+import { Hands } from './hands.js';
 import { Nets } from './net.js';
 import { NEAR, Perch } from './perch.js';
+import { Prints } from './prints.js';
 import { same, span } from './tea.js';
 import { HIGH } from './topple.js';
+import { Vapour } from './vapour.js';
 
-const KINDS = { brew: Brew, bricks: Bricks }, OUTSIDE = { perch: Perch };
+const KINDS = { brew: Brew, bricks: Bricks, hands: Hands, vapour: Vapour, prints: Prints }, OUTSIDE = { perch: Perch }, SHARED = new Set(['prints']); // SHARED: one and the same for every room that asks for it
 export class Close {
   constructor(inside) { this.inside = inside; this.pours = new Map(); this.falls = new Map(); this.things = {}; this.rooms = new Set(); this.nets = new Nets(inside.engine, inside.light); }
   find(i, kind) { for (const r of this.inside.houses.get(i)?.rooms?.values() ?? []) for (const q of r.close ?? []) if (q.kind === kind) return [r, q]; return null; }
@@ -32,5 +35,5 @@ export class Close {
   // Is all of it there that has been asked for?
   whole() { return !this.out?.some(q => q.thing && !q.ready && !q.lost); }
   // Is everything there that belongs to this room?
-  there(r) { return (this.nets.on || !r.parts.some(p => this.nets.parts.has(p))) && !(r.close ?? []).some(q => { const t = this.things[q.kind]; return KINDS[q.kind] && !(t?.lost || t?.ready && t.at?.[0] === r); }); }
+  there(r) { return (this.nets.on || !r.parts.some(p => this.nets.parts.has(p))) && !(r.close ?? []).some(q => { const t = this.things[q.kind]; return KINDS[q.kind] && !(t?.lost || t?.ready && (SHARED.has(q.kind) || t.at?.[0] === r)); }); }
 }
