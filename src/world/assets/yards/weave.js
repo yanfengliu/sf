@@ -4,16 +4,26 @@
 // Metres, kilos, seconds, newtons; y up.
 const { abs, floor, hypot, max, min, sign, sqrt } = Math;
 
-// mass: kilos per square metre; bend: newton metres; pull, shear: metres per newton for a strip as wide as it is long; drag: how much of the wind it stops (1.2 is a board, a net lets much of it through); added: kilos of air per square metre that move with it; thick: metres; rub: on wood or on itself; slack: how fast folds come to rest, seconds
+// mass: kilos per square metre; bend: newton metres; pull, shear: metres per newton for a strip as wide as it is long; drag: how much of the wind it stops (1.2 is a board, a net lets much of it through); slow: what slow air does besides, newton seconds per cubic metre (it creeps past the threads of a net, so a net that swings in a still room comes to rest soon); added: kilos of air per square metre that move with it; thick: metres; rub: on wood or on itself; slack: how fast folds come to rest, seconds
 export const STUFF = {
-  voile: { mass: 0.065, bend: 3.2e-6, pull: 1.2e-3, shear: 0.045, drag: 0.85, added: 0.085, thick: 0.0025, rub: 0.25, slack: 0.030 },
-  lace: { mass: 0.090, bend: 5e-6, pull: 1.6e-3, shear: 0.030, drag: 0.80, added: 0.085, thick: 0.0030, rub: 0.30, slack: 0.030 },
+  voile: { mass: 0.065, bend: 3.2e-6, pull: 1.2e-3, shear: 0.045, drag: 0.85, slow: 0.3, added: 0.085, thick: 0.0025, rub: 0.25, slack: 0.030 },
+  lace: { mass: 0.090, bend: 5e-6, pull: 1.6e-3, shear: 0.030, drag: 0.80, slow: 0.3, added: 0.085, thick: 0.0030, rub: 0.30, slack: 0.030 },
   cotton: { mass: 0.145, bend: 9e-6, pull: 6e-4, shear: 0.022, drag: 1.15, added: 0.13, thick: 0.0025, rub: 0.35, slack: 0.022 },
   linen: { mass: 0.210, bend: 2.2e-5, pull: 5e-4, shear: 0.018, drag: 1.15, added: 0.13, thick: 0.0025, rub: 0.38, slack: 0.025 },
   drape: { mass: 0.330, bend: 6.5e-5, pull: 5e-4, shear: 0.014, drag: 1.2, added: 0.13, thick: 0.0035, rub: 0.40, slack: 0.030 },
   wool: { mass: 0.420, bend: 8.5e-5, pull: 1.4e-3, shear: 0.022, drag: 1.2, added: 0.10, thick: 0.0050, rub: 0.60, slack: 0.040 },
   knit: { mass: 0.360, bend: 3.5e-5, pull: 5e-3, shear: 0.040, drag: 1.1, added: 0.10, thick: 0.0060, rub: 0.60, slack: 0.045 },
   terry: { mass: 0.460, bend: 6.0e-5, pull: 1.2e-3, shear: 0.018, drag: 1.2, added: 0.10, thick: 0.0045, rub: 0.55, slack: 0.030 },
+  // the washing, still a little damp (its weight: KILOS in cuts.js)
+  sheet: { mass: 0.185, bend: 3e-5, pull: 6e-4, shear: 0.022, drag: 1.15, added: 0.16, thick: 0.0025, rub: 0.40, slack: 0.022 },
+  poplin: { mass: 0.150, bend: 9e-6, pull: 6e-4, shear: 0.020, drag: 1.15, added: 0.13, thick: 0.0025, rub: 0.40, slack: 0.022 },
+  jersey: { mass: 0.200, bend: 5e-6, pull: 4e-3, shear: 0.060, drag: 1.1, added: 0.09, thick: 0.0030, rub: 0.50, slack: 0.030 },
+  waffle: { mass: 0.260, bend: 2e-5, pull: 1.4e-3, shear: 0.018, drag: 1.15, added: 0.08, thick: 0.0035, rub: 0.50, slack: 0.028 },
+  quilt: { mass: 0.400, bend: 1.6e-4, pull: 6e-4, shear: 0.010, drag: 1.2, added: 0.14, thick: 0.0080, rub: 0.45, slack: 0.040 },
+  denim: { mass: 0.520, bend: 1.4e-4, pull: 6e-4, shear: 0.006, drag: 1.1, added: 0.10, thick: 0.0040, rub: 0.50, slack: 0.045 },
+  twill: { mass: 0.340, bend: 6e-5, pull: 7e-4, shear: 0.009, drag: 1.1, added: 0.10, thick: 0.0030, rub: 0.45, slack: 0.035 },
+  viscose: { mass: 0.150, bend: 4e-6, pull: 1.6e-3, shear: 0.040, drag: 1.1, added: 0.10, thick: 0.0020, rub: 0.35, slack: 0.022 },
+  net: { mass: 0.070, bend: 2e-5, pull: 2e-3, shear: 0.020, drag: 0.85, added: 0.05, thick: 0.0020, rub: 0.30, slack: 0.030 },
   tweed: { mass: 0.480, bend: 2.0e-4, pull: 6e-4, shear: 0.010, drag: 1.2, added: 0.10, thick: 0.0050, rub: 0.50, slack: 0.045 },
 };
 
@@ -29,13 +39,13 @@ export class Weave {
     for (const [g, e, a, b, h, d, c, q] of cut.seams ?? []) { const m = abs(b - a) * f, x = sign(b - a), y = sign(q - c); for (let k = 0; k <= m; k++) { const i = find(edge(g, e, a * f + x * k)), j = find(edge(h, d, c * f + y * k)); if (i !== j) root[max(i, j)] = min(i, j); } }
     for (const { g, e, h, col, row, n: long } of cut.inner ?? []) for (let k = 0; k <= (long - 1) * f; k++) { const { o, nu } = this.nets[h], i = find(edge(g, e, k)), j = find(o + (row * f + k) * nu + col * f); if (i !== j) root[max(i, j)] = min(i, j); }
     const id = this.id = new Int32Array(n), num = new Map(); for (let i = 0; i < n; i++) { const r = find(i); if (!num.has(r)) num.set(r, num.size); id[i] = num.get(r); } const N = this.N = num.size; this.all = n;
-    for (const k of ['x', 'v', 'p', 'normal', 'air']) this[k] = new Float64Array(N * 3); for (const k of ['w', 'm', 'area', 'drag', 'thick', 'rub']) this[k] = new Float64Array(N);
+    for (const k of ['x', 'v', 'p', 'normal', 'air']) this[k] = new Float64Array(N * 3); for (const k of ['w', 'm', 'area', 'drag', 'slow', 'thick', 'rub']) this[k] = new Float64Array(N);
     const flat = this.flat = new Float64Array(n * 2), many = this.many = new Uint8Array(N), { x, m, area } = this, inert = new Float64Array(N);
     for (const g of this.nets) for (let j = 0; j < g.nv; j++) for (let i = 0; i < g.nu; i++) { const k = g.o + j * g.nu + i, q = id[k], c = g.p(i / f, j / f), a = g.at(i / f, j / f), e = many[q]++; flat[k * 2] = c[0]; flat[k * 2 + 1] = c[1]; for (let d = 0; d < 3; d++) x[q * 3 + d] = (x[q * 3 + d] * e + a[d]) / (e + 1); }
     for (let i = 0; i < N * 3; i++) x[i] += (rnd() - 0.5) * rough;
-    for (const g of this.nets) { const { nu, nv, o, F } = g; for (let j = 0; j + 1 < nv; j++) for (let i = 0; i + 1 < nu; i++) { const a = o + j * nu + i, P = [a, a + 1, a + nu + 1, a + nu]; let A = 0; for (let k = 0; k < 4; k++) { const q = P[k] * 2, r = P[(k + 1) % 4] * 2; A += flat[q] * flat[r + 1] - flat[r] * flat[q + 1]; } A = abs(A) / 8; const t = g.thick?.((i + 0.5) / f, (j + 0.5) / f) ?? 1; for (const k of P) { const q = id[k]; area[q] += A; m[q] += A * F.mass * t; inert[q] += A * (F.mass * t + F.added); this.drag[q] += A * F.drag; this.thick[q] = max(this.thick[q], F.thick); this.rub[q] = F.rub; } } }
+    for (const g of this.nets) { const { nu, nv, o, F } = g; for (let j = 0; j + 1 < nv; j++) for (let i = 0; i + 1 < nu; i++) { const a = o + j * nu + i, P = [a, a + 1, a + nu + 1, a + nu]; let A = 0; for (let k = 0; k < 4; k++) { const q = P[k] * 2, r = P[(k + 1) % 4] * 2; A += flat[q] * flat[r + 1] - flat[r] * flat[q + 1]; } A = abs(A) / 8; const t = g.thick?.((i + 0.5) / f, (j + 0.5) / f) ?? 1; for (const k of P) { const q = id[k]; area[q] += A; m[q] += A * F.mass * t; inert[q] += A * (F.mass * t + F.added); this.drag[q] += A * F.drag; this.slow[q] += A * (F.slow ?? 0.06); this.thick[q] = max(this.thick[q], F.thick); this.rub[q] = F.rub; } } }
     for (let i = 0; i < N; i++) { this.w[i] = 1 / inert[i]; this.drag[i] /= area[i]; } this.inert = inert; this.threads(); this.places();
-    const c = this.cell = sqrt(area.reduce((a, v) => a + v, 0) / N); this.apart = apart ?? 0.72 * c; this.solids = []; this.held = []; this.time = 0; this.calm = 0; this.g = 9.81;
+    const c = this.cell = sqrt(area.reduce((a, v) => a + v, 0) / N); this.apart = apart ?? 0.72 * c; this.solids = []; this.held = []; this.time = 0; this.calm = 0; this.g = 9.81; this.press = null; // press: newtons a square metre along the way each point faces, air caught between two layers
   }
   // Every thread is a list of points with the length of each of its pieces; then the diagonals, then three points each that want to lie in a line
   threads() {
@@ -71,10 +81,10 @@ export class Weave {
   }
   // h seconds in n small steps. air(t, W): writes the speed of the air at every point into W; every: after how many steps the layers are looked for anew
   step(h, n, air = null, every = 4) {
-    const { N, x, v, p, w, m, inert, area, drag, normal, S, B, held, air: W, calm } = this, dt = h / n, k2 = 1 / (dt * dt), c = 1 - min(1, (0.08 + calm * 6) * dt), R = this.apart; if (air) air(this.time, W);
+    const { N, x, v, p, w, m, inert, area, drag, slow, normal, S, B, held, air: W, calm, press } = this, dt = h / n, k2 = 1 / (dt * dt), c = 1 - min(1, (0.08 + calm * 6) * dt), R = this.apart; if (air) air(this.time, W);
     for (let s = 0; s < n; s++) {
       if (s % every === 0) { this.faces(); if (R) this.crowd(R + 0.006); } this.time += dt;
-      for (let i = 0, a = 0; i < N; i++, a += 3) { if (!w[i]) { p[a] = x[a]; p[a + 1] = x[a + 1]; p[a + 2] = x[a + 2]; continue; } const rx = W[a] - v[a], ry = W[a + 1] - v[a + 1], rz = W[a + 2] - v[a + 2], nx = normal[a], ny = normal[a + 1], nz = normal[a + 2], vn = rx * nx + ry * ny + rz * nz, A = area[i], most = 0.5 * abs(vn) * inert[i] / dt, f = 0.6 * drag[i] * A * abs(vn) * vn + 0.05 * A * vn, F = max(-most, min(most, f)), g = A * (0.03 * sqrt(rx * rx + ry * ry + rz * rz) + 0.008), q = dt * w[i]; v[a] = (v[a] + q * (F * nx + g * (rx - vn * nx))) * c; v[a + 1] = (v[a + 1] + q * (F * ny + g * (ry - vn * ny) - this.g * m[i])) * c; v[a + 2] = (v[a + 2] + q * (F * nz + g * (rz - vn * nz))) * c; p[a] = x[a] + dt * v[a]; p[a + 1] = x[a + 1] + dt * v[a + 1]; p[a + 2] = x[a + 2] + dt * v[a + 2]; }
+      for (let i = 0, a = 0; i < N; i++, a += 3) { if (!w[i]) { p[a] = x[a]; p[a + 1] = x[a + 1]; p[a + 2] = x[a + 2]; continue; } const rx = W[a] - v[a], ry = W[a + 1] - v[a + 1], rz = W[a + 2] - v[a + 2], nx = normal[a], ny = normal[a + 1], nz = normal[a + 2], vn = rx * nx + ry * ny + rz * nz, A = area[i], most = 0.5 * abs(vn) * inert[i] / dt, f = 0.6 * drag[i] * A * abs(vn) * vn + slow[i] * vn, F = max(-most, min(most, f)) + (press ? press[i] * A : 0), g = A * (0.03 * sqrt(rx * rx + ry * ry + rz * rz) + 0.008), q = dt * w[i]; v[a] = (v[a] + q * (F * nx + g * (rx - vn * nx))) * c; v[a + 1] = (v[a + 1] + q * (F * ny + g * (ry - vn * ny) - this.g * m[i])) * c; v[a + 2] = (v[a + 2] + q * (F * nz + g * (rz - vn * nz))) * c; p[a] = x[a] + dt * v[a]; p[a + 1] = x[a + 1] + dt * v[a + 1]; p[a + 2] = x[a + 2] + dt * v[a + 2]; }
       for (const q of held) if (q.way) { const P = q.points; for (let k = 0; k < P.length; k++) { const o = q.way(this.time, k), a = P[k] * 3; p[a] = o[0]; p[a + 1] = o[1]; p[a + 2] = o[2]; } }
       this.bends(B, k2, dt); this.cross(S, k2, s & 1); this.line(this.lines[s & 1], k2); this.line(this.lines[1 - (s & 1)], k2); if (R) this.layers(R); for (const q of this.solids) q.push(this, dt);
       const top = 12 * dt; for (let i = 0; i < N * 3; i++) { let d = p[i] - x[i]; if (d > top) d = top; else if (d < -top) d = -top; v[i] = d / dt; x[i] += d; }
@@ -84,7 +94,7 @@ export class Weave {
   cross(L, k2, back) { const { p, w } = this; for (let q = back ? L.length - 4 : 0; q >= 0 && q < L.length; q += back ? -4 : 4) { const a = L[q], b = L[q + 1], s = w[a] + w[b]; if (!s) continue; const i = a * 3, j = b * 3, dx = p[i] - p[j], dy = p[i + 1] - p[j + 1], dz = p[i + 2] - p[j + 2], l = sqrt(dx * dx + dy * dy + dz * dz) + 1e-12, z = (L[q + 2] - l) / (l * (s + L[q + 3] * k2)), ka = z * w[a], kb = z * w[b]; p[i] += ka * dx; p[i + 1] += ka * dy; p[i + 2] += ka * dz; p[j] -= kb * dx; p[j + 1] -= kb * dy; p[j + 2] -= kb * dz; } }
   // All pieces of a thread at once: each of them wants its length, and what one corrects moves the next. Three numbers in every row of these equations, so they are solved by going down the thread once and up again.
   line({ id, rest, give, start }, k2) {
-    const { p, w } = this, [X, Y, Z, C, D] = this.room, soft = 0.05 * k2; for (let s = 0; s + 1 < start.length; s++) { const o = start[s], n = start[s + 1] - o - 1; let ox = 0, oy = 0, oz = 0, inv = 0, d = 0;
+    const { p, w } = this, [X, Y, Z, C, D] = this.room, soft = 0.005 * k2; for (let s = 0; s + 1 < start.length; s++) { const o = start[s], n = start[s + 1] - o - 1; let ox = 0, oy = 0, oz = 0, inv = 0, d = 0;
       for (let k = 0; k < n; k++) { const a = id[o + k], b = id[o + k + 1], i = a * 3, j = b * 3, wa = w[a], wb = w[b]; let x = p[j] - p[i], y = p[j + 1] - p[i + 1], z = p[j + 2] - p[i + 2]; const l = sqrt(x * x + y * y + z * z) + 1e-12; x /= l; y /= l; z /= l; const e = l - rest[o + k], f = k ? -wa * (x * ox + y * oy + z * oz) : 0, q = f * inv; if (k) C[k - 1] = q; inv = 1 / (wa + wb + (e < 0 ? soft : give[o + k] * k2) + 1e-9 - f * q); d = (e - f * d) * inv; X[k] = ox = x; Y[k] = oy = y; Z[k] = oz = z; D[k] = d; }
       let t = 0; for (let k = n - 1; k >= 0; k--) { const l = D[k] - (k + 1 < n ? C[k] * t : 0), b = id[o + k + 1], j = b * 3, q = w[b]; p[j] += q * ((k + 1 < n ? X[k + 1] * t : 0) - X[k] * l); p[j + 1] += q * ((k + 1 < n ? Y[k + 1] * t : 0) - Y[k] * l); p[j + 2] += q * ((k + 1 < n ? Z[k + 1] * t : 0) - Z[k] * l); t = l; } const a = id[o], i = a * 3; p[i] += w[a] * X[0] * t; p[i + 1] += w[a] * Y[0] * t; p[i + 2] += w[a] * Z[0] * t; }
   }
@@ -116,6 +126,10 @@ export class Bar {
   at(x, y, z) { const { a, d, n } = this, X = x - a[0], Y = y - a[1], Z = z - a[2], t = max(0, min(1, (X * d[0] + Y * d[1] + Z * d[2]) / this.l2)), dx = X - d[0] * t, dy = Y - d[1] * t, dz = Z - d[2] * t, l = sqrt(dx * dx + dy * dy + dz * dz) + 1e-12; n[0] = dx / l; n[1] = dy / l; n[2] = dz / l; return l - this.r; }
   push(C) { pushed(this, C); } deep(C) { return deepest(this, C); }
 }
+// A ribbon tied round a bundle of cloth: these points stay within r of its middle c, seen from above, and within h of its height. c and r may be changed while time goes on, to draw it tight
+export class Tie { constructor(points, c, r, { h = 0.008, rub = 1 } = {}) { Object.assign(this, { points: Int32Array.from(points), c, r, h, rub, n: [0, 1, 0] }); } at() { return 1; }
+  push(C) { const { p, w, rub } = C, { c, r, h } = this; for (const i of this.points) { if (!w[i]) continue; const a = i * 3, dx = p[a] - c[0], dz = p[a + 2] - c[2], d = sqrt(dx * dx + dz * dz), dy = p[a + 1] - c[1]; if (d > r) C.out(a, min(d - r, 0.004), -dx / d, 0, -dz / d, rub[i] * this.rub); if (abs(dy) > h) p[a + 1] -= sign(dy) * min(abs(dy) - h, 0.004); } }
+  deep(C) { const { x } = C, { c, r } = this; let m = 0; for (const i of this.points) m = max(m, hypot(x[i * 3] - c[0], x[i * 3 + 2] - c[2]) - r); return m; } }
 // Everything behind a wall, or below a floor: out of it points n
 export class Wall { constructor(at, n, { rub = 1 } = {}) { this.o = at; this.n = n; this.rub = rub; } at(x, y, z) { const { o, n } = this; return (x - o[0]) * n[0] + (y - o[1]) * n[1] + (z - o[2]) * n[2]; } push(C) { pushed(this, C); } deep(C) { return deepest(this, C); } }
 // A ground given by its height: f(x, z) on a grid of `cell` from (x0, z0), nx by nz points

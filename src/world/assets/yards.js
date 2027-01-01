@@ -5,7 +5,7 @@ import { Group, aim, merge, release, sees } from '../../engine/batch.js';
 import { compiled } from '../../engine/common.js';
 import { frame, gMaterial } from '../../engine/materials.js';
 import { gust } from './garden/small/air.js';
-import { LAP, edges, sewn } from './yards/cuts.js';
+import { edges, lap, sewn } from './yards/cuts.js';
 import { PIECE, PINS, clothMaterial, surface, woven } from './yards/draw.js';
 import { RAIL, VERTS, disc, gearMaterial, loop, peg, pulley, spreader, stick } from './yards/gear.js';
 import { FIRST, WEAVE, basket, cutOf, make, out } from './yards/hang.js';
@@ -47,7 +47,7 @@ export class Yards {
     const ends = [['iEnd', 3]], lines = [['iLine', 1]], pegs = [['iPeg', 4], ['iKind', 4]]; this.sets = { peg: [this.add(peg(), mat.pegs, pegs, 512), this.add(stick(), mat.pegs, pegs, 1024)], rope: [this.add(loop(), mat.rope, lines, LINES, 1), this.add(loop(56, 4, 4), mat.rope, lines, LINES)], wheel: [this.add(pulley(), mat.wheel, ends, LINES * 2), this.add(disc(), mat.wheel, ends, LINES * 2)], spread: [this.add(spreader(), mat.spread, [['iSpread', 2]], LINES * 2)] };
     (e.sets ??= []).push(this); this.on = true;
   }
-  net(name, grade) { const cut = cutOf(name); return surface(cut, this.first[name], PARTS[grade], i => cut.held.has(i) ? LAP[name] : 0); }
+  net(name, grade) { const cut = cutOf(name); return surface(cut, this.first[name], PARTS[grade], i => cut.held.has(i) ? lap(name) : 0); }
   // A mesh for many things alike, in the picture and in the shadows. attrs: what each of them brings; far: the last of the shadow maps fine enough for them
   add(geo, mat, attrs, most, far = 0) {
     for (const [k, size] of attrs) { const a = new THREE.InstancedBufferAttribute(new Float32Array(size * most), size); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, a); } geo.instanceCount = 0; const s = { geo, attrs, most, far, n: 0, l: [[this.e.opaque, mat.main], [this.e.casters, mat.shadow]].map(([scene, m]) => { const o = new THREE.Mesh(geo, m); o.name = m.name; o.frustumCulled = false; o.matrixAutoUpdate = false; o.moves = true; o.visible = false; scene.add(o); return o; }) };
@@ -55,7 +55,7 @@ export class Yards {
   }
   // The fine mesh of one kind of piece for the picture and for the maps of the shade, or the one for somebody who stands right before it (close). A few rows are woven with every picture, unless there is time (now); until it is done the next coarser one does
   finest(name, now, close = false) {
-    const key = close ? name + ', close' : name, had = this.fine.get(key); if (had || this.built && !now) return had; this.built = true; const cut = cutOf(name), rows = this.loom.get(key) ?? woven(cut, this.first[name], close ? [cut.w > 1.2 ? 5 : 6, 6] : PARTS[0], i => cut.held.has(i) ? LAP[name] : 0), t = performance.now(); let r; do r = rows.next(); while (!r.done && (now || performance.now() - t < 2)); if (!r.done) { this.loom.set(key, rows); return; } this.loom.delete(key);
+    const key = close ? name + ', close' : name, had = this.fine.get(key); if (had || this.built && !now) return had; this.built = true; const cut = cutOf(name), rows = this.loom.get(key) ?? woven(cut, this.first[name], close ? [cut.w > 1.2 ? 5 : 6, 6] : PARTS[0], i => cut.held.has(i) ? lap(name) : 0), t = performance.now(); let r; do r = rows.next(); while (!r.done && (now || performance.now() - t < 2)); if (!r.done) { this.loom.set(key, rows); return; } this.loom.delete(key);
     const geo = r.value, two = [[this.e.opaque, 'main'], [this.e.casters, 'shadow']].map(([scene, what]) => { const g = new Group(this.e, scene, geo, this.mat.cloth[what], { start: [0], count: [geo.index.count] }, { name: `washing-${what} ${key}` }); g.moves = true; return g; }); release(geo); this.fine.set(key, two); return two;
   }
   // What hangs on a line on that day, and how much room it takes: rows for its cloth, numbers for its pieces and for itself
@@ -66,7 +66,7 @@ export class Yards {
     for (const [i, p] of l.pieces.entries()) if (!(slots[i] = this.pose.take(p.name, l.start - p.late, l.gain))) { for (const s of slots) if (s) this.pose.give(s); this.moved(); return null; }
     const d = this.pieces.image.data, row = l.row = this.rows.pop(), line = o => { d.fill(0, o, o + PIECE * 4); d.set([0, row, 0, 1, ...l.a, l.L, ...l.e, ...l.side, l.dy / l.L, l.n * 0.37 + 0.11, 0, 0], o); };
     l.t = [NaN, NaN]; l.lean = new Float64Array(l.pieces.length); l.id = this.free.pop(); line(l.id * PIECE * 4);
-    for (const [i, p] of l.pieces.entries()) { p.slot = slots[i]; p.id = this.free.pop(); const o = p.id * PIECE * 4, k = p.look, c = p.cut, deep = c.deep ??= Math.max(...c.nets.map(g => g.p((g.nu - 1) / 2, g.nv - 1)[1])); line(o); p.part = this.kinds.get(p.name); p.x = l.a[0] + l.e[0] * p.s; p.y = l.a[1] - 0.2 - deep * p.size * 0.45; p.z = l.a[2] + l.e[1] * p.s; p.r = 0.4 + 0.6 * Math.hypot(c.w, deep) * p.size; const pins = l.pegs.filter(q => q.piece === p.i).slice(0, PINS).map(q => q.s); d.set([p.slot.row, row, p.s, p.turn], o); d.set([l.dy / l.L, p.seed, k.sheer, k.weave ?? WEAVE[c.fabric] ?? 0, ...k.tone, k.print, ...k.more, k.pitch, c.w / 2, 1 - (c.slack ?? 0), LAP[p.name], c.over ?? 0, p.size, k.wet ?? 0, k.third ?? 0, pins.length, ...pins], o + 12); }
+    for (const [i, p] of l.pieces.entries()) { p.slot = slots[i]; p.id = this.free.pop(); const o = p.id * PIECE * 4, k = p.look, c = p.cut, deep = c.deep ??= Math.max(...c.nets.map(g => g.p((g.nu - 1) / 2, g.nv - 1)[1])); line(o); p.part = this.kinds.get(p.name); p.x = l.a[0] + l.e[0] * p.s; p.y = l.a[1] - 0.2 - deep * p.size * 0.45; p.z = l.a[2] + l.e[1] * p.s; p.r = 0.4 + 0.6 * Math.hypot(c.w, deep) * p.size; const pins = l.pegs.filter(q => q.piece === p.i).slice(0, PINS).map(q => q.s); d.set([p.slot.row, row, p.s, p.turn], o); d.set([l.dy / l.L, p.seed, k.sheer, k.weave ?? WEAVE[c.fabric] ?? 0, ...k.tone, k.print, ...k.more, k.pitch, c.w / 2, 1 - (c.slack ?? 0), lap(p.name), c.over ?? 0, p.size, k.wet ?? 0, k.third ?? 0, pins.length, ...pins], o + 12); }
     l.by = new Map(l.pieces.map(p => [p.i, p])); l.mid = new THREE.Vector3((l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2 - 0.8, (l.a[2] + l.b[2]) / 2); l.r = l.L / 2 + 2; l.bare = bare; l.place = place; l.day = day; this.pieces.needsUpdate = true; this.lines.push(l); this.moved(); return l;
   }
   drop(l) { for (const p of l.pieces) { this.pose.give(p.slot); this.free.push(p.id); } this.free.push(l.id); this.rows.push(l.row); this.lines.splice(this.lines.indexOf(l), 1); }
