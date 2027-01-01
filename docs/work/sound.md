@@ -17,7 +17,7 @@ There are two films at the moment: `films/showcase.json` and the calmer `films/s
 
 A WAV that exists already is used as it is. After a change of the film or of a handle make it anew first.
 
-`--begin 12.5` says that the film's file is only a part and begins at that second. `--only bee,car` and `--mute calls` choose layers, `--stems <folder>` writes each layer as a file of its own, `--picture <file.png> --from 12 --to 20` draws what one would hear, `--rows <file.png>` draws how loud each layer is.
+`--begin 12.5` says that the film's file is only a part and begins at that second. `--only bee,car` and `--mute calls` choose layers, `--stems <folder>` writes each layer as a file of its own, `--picture <file.png> --from 12 --to 20` draws what one would hear, `--rows <file.png>` draws how loud each layer is. `--who 26-32` writes down who is heard how loudly there in the finished mix, with a star before whoever leads: the quickest way to find out what covers what before a handle is turned.
 
 ## The handles
 
