@@ -150,7 +150,11 @@ const cast = {
   ironworkers: { ...copy(was.ironworkers), from: 44.5, to: 53, t: 49.6 },
   terrace: { ...copy(was.terrace), from: 30.5, to: 34.8, turns: [[32.9, 34, 'chase']] }, stairs: { ...copy(was.stairs), from: 31, to: 35.2 },
   flat: { ...copy(was.flat), from: 33, to: 44.8, open: [{ no: 18, t: 36.05 }, { no: 0, t: 42.82 }], pour: 35.9, bricks: 40.6, homes: [{ people }] },
-  cat: { ...copy(was.cat), from: 36.5, to: 44, keys: was.cat.keys.map(k => ({ ...k, t: r3(k.t < was.cat.keys[10].t ? k.t + INDOORS : k.t + 40.75 - was.cat.keys.find(q => q.open?.[0] === .88).t) })) }, // dozes again when the parrot has flown over it, and opens its eye as we come
+  cat: { ...copy(was.cat), from: 36.5, to: 44, keys: [
+    { t: 38.73, open: [.06, .04], ear: [[-4, 0, 0], [24, 6, 4]], tail: [0, 0], head: [0, 0, 0], look: [0, 0], third: [.8, .5], pupil: 3.2, gaze: [0, 3] }, { t: 39.08, ear: [[-4, 0, 0], [24, 6, 4]], open: [.06, .04], third: [.8, .5], gaze: [0, 3] }, { t: 39.18, ear: [[-14, 0, 0], [-4, 0, 0]] },
+    { t: 39.205, open: [.36, .05], third: [.5, .5], gaze: [14, 30] }, { t: 39.247, ear: [[-14, 0, 0], [6, 0, 0]] }, { t: 39.305, gaze: [-8, 32] }, { t: 39.389, ear: [[-6, 0, 0], [52, 8, 0]], gaze: [-24, 12], open: [.3, .05], third: [.6, .5] }, { t: 39.501, tail: [8, 18] }, { t: 39.528, ear: [[-6, 0, 0], [52, 8, 0]] }, { t: 39.581, open: [.08, .04], third: [.8, .5], gaze: [0, 3] },
+    { t: 40.1, ear: [[-6, 0, 0], [52, 8, 0]], tail: [8, 18] }, { t: 40.45, ear: [[-13, 0, 0], [1, 0, 0]] }, { t: 40.6, open: [.08, .04], third: [.8, .5], gaze: [4, 14], pupil: 3.2, look: [0, 0], head: [0, 0, 0] }, { t: 41, open: [.86, .15], third: [.14, .45], gaze: [4.1, 29.8], pupil: 2.9 }, { t: 41.2, gaze: [-2.5, 30.1] },
+    { t: 41.4, open: [.86, .15], third: [.1, .45], gaze: [-11.9, 34.8], pupil: 2, look: [2, -10], head: [0, -5, -3], tail: [-10, 30] }, { t: 42.4, open: [.3, .05], third: [.5, .5], gaze: [-4, 12] }, { t: 43, look: [0, 0], head: [0, 0, 0] }] }, // an ear and half an eye for the parrot that flies over it; then it turns its ears to us, and its eye opens as we come
 };
 for (let i = 1; i <= 9; i++) cast[`early${i}`] = { ...copy(was[`early${i}`]), from: 0, to: 9.6 }; // early birds on Telegraph Hill
 // The crooked block has its visitors, and four more cars creep down before and behind ours
