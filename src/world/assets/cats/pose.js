@@ -43,6 +43,16 @@ export const drape = {
   hindR: { paw: [52, 9, -140], way: [0.72, -0.2, 0.62], up: [-0.3, 0.9, 0.3], bend: [0.5, 0, 1], toes: 10 },
   tail: [[24, 67, -152], [62, 35, -174], [101, 9, -186], [129, -28, -187], [135, -74, -181], [140, -108, -169], [152, -112, -149], [160, -96, -139]],
   earL: [0, 0, 0], earR: [0, 0, 0] };
+// The same pose with left and right exchanged
+export const mirrored = o => {
+  const flip = v => v && [-v[0], ...v.slice(1)], turned = v => v && [-v[0], v[1], -v[2]], limb = f => f && { ...f, paw: flip(f.paw), ...(f.way && { way: flip(f.way) }), ...(f.up && { up: flip(f.up) }), ...(f.bend && { bend: flip(f.bend) }) }, other = n => n.endsWith('L') ? n.slice(0, -1) + 'R' : n.endsWith('R') ? n.slice(0, -1) + 'L' : n;
+  const flesh = m => m && Object.fromEntries(Object.entries(m).map(([n, v]) => [other(n), v.map((q, i) => i === 3 ? -q : q)])), { bed, hips, chest, arch, head, neck, tail, ...more } = o, out = {};
+  if (bed) { out.bed = { ...bed, at: (x, y, z) => bed.at(-x, y, z) }; if (bed.spread) out.bed.spread = flesh(bed.spread); if (bed.legs) out.bed.legs = flesh(bed.legs); }
+  Object.assign(out, { hips: { at: flip(hips.at), turn: turned(hips.turn) }, chest: { turn: turned(chest.turn), ...(chest.at && { at: flip(chest.at) }) }, head: { at: flip(head.at), turn: turned(head.turn) } }); if (arch) out.arch = [arch[0], -arch[1]]; if (neck) out.neck = flip(neck); if (tail) out.tail = tail.map(flip);
+  for (const [n, v] of Object.entries(more)) out[/^(fore|hind|ear)[LR]$/.test(n) ? other(n) : n] = /^(fore|hind)/.test(n) ? limb(v) : v; return out;
+};
+// On the same chair, but its chin and its arm over the front edge. Its middle then lies 34 mm nearer to the rear of the chair
+export const drapeR = mirrored(drape);
 // Standing still, as the skeleton is laid out
 export const stand = { hips: { at: [0, 215, -97], turn: [0, 0, 0] }, chest: { turn: [0, 0, 0] }, head: { at: [0, 235.5, 231.5], turn: [0, 11.459, 0] } };
 // On the ground: how far above it a place is
@@ -83,4 +93,4 @@ export const curl = {
   hindR: { paw: [46, 14, -92], way: [1, 0, 0.5], up: [0, 1, 0.2], bend: [0.2, 0.1, 1], toes: 8 },
   hindL: { paw: [60, 24, -106], way: [1, -0.1, 0.4], up: [0, 1, 0.2], bend: [0.4, 0.4, 1], toes: 8 },
   tail: [[24, 26, -146], [72, 12, -152], [120, 10, -124], [146, 10, -70], [150, 10, -8], [132, 10, 46]] };
-export const POSES = { stand, drape, loaf, sit, wash, side, curl };
+export const POSES = { stand, drape, drapeR, loaf, sit, wash, side, curl };
