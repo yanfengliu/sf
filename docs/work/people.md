@@ -63,7 +63,16 @@ Skin, eyes and hair for a lens at arm's length, 35 cm to 4 m, for all 49 bodies 
 - Hairs of the hairline lie close on the skin and shine half as much as one that stands alone, those of a brow a quarter; black brows were grey in the sun.
 - Switches, one line each: `GROWN` (lashes) and `HAIRS` (all others) in `who.js`, `rooms` in the constructor of `index.js`.
 
-Still weak: painted hair keeps its painted folds, a bun has a spiky edge, fair hair in full sun ends a little torn at the forehead, lower lashes are dots from half a metre on, tears and the inside of the mouth are as before. Not measured yet on the card: what eight near heads cost.
+Still weak: painted hair keeps its painted folds, a bun has a spiky edge, fair hair in full sun ends a little torn at the forehead, lower lashes are dots from half a metre on, tears and the inside of the mouth are as before. Cost at 2560 by 1440: eight near heads take 0.25 ms on the card, 0.06 ms of it their hairs, and 0.01 ms on the main thread.
+
+## The family of the film's flat
+
+Four people who are in no street and in no list: a grandmother, a grandfather, a daughter and a boy of seven (`Family_Grandmother`, `Family_Grandfather`, `Family_Daughter`, `Family_Boy`). They come only to who asks: `await crowd.invite([names])` gives back the names that are still missing. Until then nothing of them is loaded and nobody else changes.
+
+- `tools/bake/folk/family.mjs` makes them out of heads and bodies of the old cast, by rule and without new photographs: `--only id,id` bakes some of them, `--look` only puts them together, `--pack` only writes the two common files (`family.bin` bodies, `family.wear.bin` small pictures; close pictures are `<id>.big`). Who they are stands in `family/who.mjs`, ageing of a head by shape in `age.mjs`, skin and lines in `paint.mjs`, hair in `hair.mjs`, apron, glasses, collar, bangle in `dress.mjs`.
+- A body near the lens may have 5120 points (`WIDE` times `TALL` in `deform.js`). With more of them the rest flies about in shards, so the bake refuses it; the grandmother is thinned to 4951, her hands are left alone, and what lies well behind the apron is taken away.
+- The permanent wave is grown strand by strand near the lens (`face/curls.js`): centres about 1.65 cm apart, each with an axis of its own, strands of one curl turning side by side. A strand whose bend is longer than `TURN` is a curl, and the length of its bend is the angle it turns by. Deep between the others it is dark. From afar the body draws a cap with the mean grey of these strands; near the lens the cap lies in their shade, or her hair would change its colour on the way.
+- Weak: the hair of the grandfather is a painted cap with a hard line at the temple, the ponytail of the daughter is jagged from behind within a metre.
 
 # Hands at work, and the light of a room
 
@@ -88,7 +97,7 @@ Made for the film (`showcase.md`, part H): somebody's hands and face may fill th
 - `drive` (`wheels.js`): `on.turn` in radians, a function of the clock (then the hands know what is coming) or a number; hands go along for about 60 degrees and take the rim again. `on.mirror` for looks into the mirror at certain seconds.
 - `cook` (`on.lid === false`, `on.laid`), `chop`, `dishes`, `teeth` (`counter.js`), `fold` (`linen.js`: `on.deep`, `on.show`, `on.turned`), `paint` (`painter.js`), `sofa`, `bricks` (`on.falls`, `on.reach`, `on.aside`: the tower itself is in `interiors/close/topple.js`), `marvel`, `piano` (`piano.js`), `homework` with `over` for the grown-up beside it (`study.js`: `on.to`, `on.by`, `on.ends`), `pole` and `ropes` for riders and bridge workers, `paper` with a printed newspaper (`news.js`, set in type by a helper when a reader is within 14 m).
 - Made for the flat of the film: `tea` (`steep.js`, `tea.js`: hot water from a kettle into a teapot; `teaAt(clock, when)` says where the kettle is, `on.when` from when to when the water runs in one piece), `bridge` (`bridge.js`: a boy builds with small bricks; `on.out: 1` holds a brick further out, so that one sees his face), `gazette` (`gazette.js`: an old man with a Chinese newspaper, legs crossed; `on.leg`, `on.over`, `on.slippers`), `mooncake` (`mooncake.js`: a cake is cut into wedges). None of them begins or ends anything: whoever looks sees the middle of a round. The paper is printed by `tools/bake/folk/gazette.mjs` (`--see` writes its pages for reading) into `gazette.webp`, which is fetched only when somebody near holds it.
-- `on.says`: `[[from, to], …]` in seconds of the clock: a few quiet words over what they do (`say.js`).
+- `on.says`: `[[from, to], …]` in seconds of the clock: a few quiet words over what they do (`say.js`), only where a voice is heard; `on.nods`: one small nod in each span, lips at rest.
 - Seconds: `on.at` is the second of the clock at which the key moment of an act happens (`st.key`), `on.falls` the same for the tower of bricks; a film's `cue` sets `on.at`. Names in `live` of an act are read anew in every picture without a new plan.
 - `p.look`: where somebody looks; `nod` in it says how far the head goes along (0: the eyes alone), `shut` how far the lids are closed.
 - Movement is a function of the clock and a seed. An act may ask only for `t`: hands try out moments that lie ahead (`Body.rehearse`).
