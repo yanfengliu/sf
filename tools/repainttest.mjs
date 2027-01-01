@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { made } from '../src/world/ground/made.js';
+import { made, without } from '../src/world/ground/made.js';
 import { repaint } from '../src/world/ground/repaint.js';
 import { coats } from '../src/world/ground/outlines.js';
 import { FINE, H, SOFT, STONE, W, growing } from '../src/world/ground/yards.js';
@@ -25,6 +25,11 @@ const box = [0, 0, W, H], fresh = () => { const id = new Uint8Array(W * H).fill(
 }
 { // bare: takes the paint in there away, its hole with it, but not the court
   const Y = repaint(fresh(), [{ box: [0, 0, 200, 200], ring: [[0, 0], [200, 0], [200, 200], [0, 200]], bare: true, look: null }], box), c = coats(Y, box); assert.equal(c.length, 1); assert.equal(c[0].x0, 70);
+}
+{ // water: a lawn goes green, stone stays as it is; grown: a look goes only where something grows; paths: their asphalt is as light as somebody says, and nobody else's
+  const all = [[0, 0], [200, 0], [200, 200], [0, 200]], L = hand({ yards: [{ ring: [[20, 20], [80, 20], [80, 80], [20, 80]], pave: { stone: 'lawn', colour: '#8a7b50' } }, { ring: all, water: 1, paths: 1.5 }, { ring: [[10, 25], [90, 25], [90, 35], [10, 35]], pave: { stone: 'lawn', colour: '#123456' }, grown: true }] }).all.yards, Y = repaint(fresh(), L, box), of = (x, z) => { const k = Y.id[z * W + x]; return k < SOFT ? k : [...Y.soft.slice((k - SOFT) * 6 + 1, (k - SOFT) * 6 + 4)]; };
+  assert.deepEqual(of(30, 70), [86, 102, 66], 'watered'); assert.deepEqual(of(30, 30), [0x12, 0x34, 0x56], 'over the lawn'); assert.equal(of(15, 30), 1, 'nothing grows there'); assert.equal(of(10, 90), 1);
+  const D = { pp: Float32Array.of(10, 10, 20, 10, 30, 10, 300, 300, 310, 300), pn: Uint8Array.of(3, 2), pa: Uint8Array.of(1, 0, 19, 0, 1, 0, 19, 0) }, E = without(D, { drop: [], yards: L }); assert.deepEqual([...E.pa], [1, 0, 19, 192, 1, 0, 19, 0]); assert.equal(D.pa[3], 0);
 }
 { // mistakes are told, not drawn
   wrong.length = 0; hand({ yards: [{ ring: [[0, 0], [1, 1]] , pave: 'lawn' }, { ring: [[0, 0], [1, 1], [1, 0]], pave: 'marble' }, { ring: [[0, 0], [1, 1], [1, 0]] }, { ring: [[0, 0], [1, 1], [1, 0]], pave: { stone: 'lawn', colour: 'green' } }] }); assert.equal(wrong.length, 4, wrong.join('\n'));
