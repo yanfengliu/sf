@@ -6,6 +6,7 @@ import { terrainMaterial } from './city.js';
 import { PATCH, heightIn } from './heights.js';
 import { GRID, boxOf } from './sheets.js';
 import { FREE_HOLE, freeHoles } from './freeways/hole.js';
+import { Cliff } from './ground/cliff/index.js'; import { BOX as CLIFF } from './ground/cliff/place.js';
 
 const { FINE, LEVELS, SIDE } = PATCH, CELLS = 32, SEA = 0.95, REACH = [280, 640, 1400, 3000, 6400, 1e9], OUT = [[-420, -900, 620, 420], [-590, -3040, -60, -2560]]; // detailed streets, Alcatraz
 // Sheets whose own streets are there: uLeft says how much of the plain ground is left, 1 all, 0 nothing. In between the two share the pixels.
@@ -43,17 +44,23 @@ export class Terrain {
     const I = new Uint16Array(CELLS * CELLS * 6); let e = 0; for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) { const p = j * (CELLS + 1) + i, d = p + CELLS + 1; I.set([p, d, p + 1, p + 1, d, d + 1], e); e += 6; } const geo = new THREE.BufferGeometry(); geo.setIndex(new THREE.BufferAttribute(I, 1));
     this.holes = { tHole: { value: mask }, uHole: { value: new THREE.Vector4(h.box[0], h.box[1], h.w, h.h) }, ...freeHoles };
     const mat = terrainMaterial(engine, { vert: VERT, hole: HOLE, uniforms: { ...this.holes, tList: { value: null }, tLand: { value: this.tLand = spend(dataTexture(F, W, H, THREE.RedFormat, THREE.FloatType)) }, uLand: { value: new THREE.Vector4(x0, z0, res, 0) }, uEye: { value: new THREE.Vector4() }, uReach: { value: REACH }, tSlope: { value: slope }, uSlope: { value: new THREE.Vector4(x0, z0, W * res, H * res) }, uLeft: { value: this.left = new Float32Array(Math.ceil(GRID.cols * GRID.rows / 4) * 4).fill(1) } } }); this.gone = new Map(); for (const x of [mat.main, mat.shadow]) x.vertexShader = EXT + x.vertexShader;
-    const group = (scene, m, name) => new Group(engine, scene, geo, m, { start: [0], count: [I.length] }, { name, uniforms: { uEye: { value: new THREE.Vector4() } } }); this.view = group(engine.opaque, mat.main, 'terrain'); this.casts = engine.shadows.cams.map((_, i) => group(engine.casters, mat.shadow, 'terrain-shadow' + i)); this.engine = engine; this.land = land; (engine.sets ??= []).push(this);
+    const group = (scene, m, name) => new Group(engine, scene, geo, m, { start: [0], count: [I.length] }, { name, uniforms: { uEye: { value: new THREE.Vector4() } } }); this.view = group(engine.opaque, mat.main, 'terrain'); this.casts = engine.shadows.cams.map((_, i) => group(engine.casters, mat.shadow, 'terrain-shadow' + i)); this.engine = engine; this.land = land; (engine.sets ??= []).push(this); this.cliff = new Cliff(engine); this.drawn = 0;
   }
   // The sheet of this name has streets of its own, seen to this share (0 to 1).
   cover(name, share) { const [x0, z0, x1, z1] = boxOf(name), k = Math.round((z0 - GRID.z0) / GRID.h) * GRID.cols + Math.round((x0 - GRID.x0) / GRID.w), a = this.left; if (a[k] === 1 - share) return; a[k] = 1 - share; if (share < 1) this.gone.delete(name); else this.gone.set(name, [x0, z0, x1, z1]); }
+  // The cliffs of the Marin side have a ground of their own (ground/cliff). Once it is there, this one keeps below it. Only on the graphics card: trees and cars go on asking for the heights as they were.
+  sink() {
+    const { x0, z0, res, W, H, a, k, b } = this.land, i0 = Math.max(0, Math.floor((CLIFF.x0 - x0) / res)), i1 = Math.min(W - 1, Math.ceil((CLIFF.x0 + CLIFF.w - x0) / res)), j0 = Math.max(0, Math.floor((CLIFF.z0 - z0) / res)), j1 = Math.min(H - 1, Math.ceil((CLIFF.z0 + CLIFF.h - z0) / res)), w = i1 - i0 + 1, h = j1 - j0 + 1, D = new Float32Array(w * h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) D[j * w + i] = a[(j0 + j) * W + i0 + i] * k + b - this.cliff.sunk(x0 + (i0 + i + 0.5) * res, z0 + (j0 + j + 0.5) * res); this.write(D, w, h, i0, j0); this.sunken = true;
+  }
+  write(D, w, h, i, j) { const t = new THREE.DataTexture(D, w, h, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; this.engine.r.copyTextureToTexture(t, this.tLand, null, new THREE.Vector2(i, j)); t.dispose(); }
   // At the outer edge of the map this ground meets that of a sheet, which is surveyed more finely. It takes on the height of that edge and returns to its own within thirty metres.
   // k: 2 the edge runs from west to east at z = at, 0 from north to south at x = at. line: [[x or z, height], ...] along it, in order.
   meet(k, at, line) {
     const { x0, z0, res, W, H, a, k: step, b } = this.land, u0 = k ? x0 : z0, v0 = k ? z0 : x0, nu = k ? W : H, nv = k ? H : W, R = 30, i0 = Math.max(0, Math.ceil((line[0][0] - u0) / res - 0.5)), i1 = Math.min(nu - 1, Math.floor((line.at(-1)[0] - u0) / res - 0.5)), j0 = Math.max(0, Math.ceil((at - R - v0) / res - 0.5)), j1 = Math.min(nv - 1, Math.floor((at + R - v0) / res - 0.5)), n = i1 - i0 + 1, m = j1 - j0 + 1; if (n < 1 || m < 1) return;
     let q = 0; const off = new Float32Array(n); for (let i = 0; i < n; i++) { const u = u0 + (i0 + i + 0.5) * res; while (q < line.length - 2 && line[q + 1][0] < u) q++; const [ua, ya] = line[q], [ub, yb] = line[q + 1], y = ya + (yb - ya) * Math.max(0, Math.min(1, (u - ua) / Math.max(ub - ua, 1e-6))), own = heightIn(this.land, k ? u : at, k ? at : u); off[i] = Math.min(y, own) < 1.2 ? 0 : Math.max(-8, Math.min(8, y - own)); }
-    const w = k ? n : m, h = k ? m : n, D = new Float32Array(w * h); for (let j = 0; j < m; j++) { const s = Math.max(0, Math.abs(v0 + (j0 + j + 0.5) * res - at) / R - 0.16) / 0.84, f = 1 - s * s * (3 - 2 * s); for (let i = 0; i < n; i++) { const o = k ? (j0 + j) * W + i0 + i : (i0 + i) * W + j0 + j; a[o] = Math.max(0, Math.min(65535, Math.round(a[o] + off[i] * f / step))); D[k ? j * n + i : i * m + j] = a[o] * step + b; } }
-    const t = new THREE.DataTexture(D, w, h, THREE.RedFormat, THREE.FloatType); t.needsUpdate = true; this.engine.r.copyTextureToTexture(t, this.tLand, null, new THREE.Vector2(k ? i0 : j0, k ? j0 : i0)); t.dispose();
+    const w = k ? n : m, h = k ? m : n, D = new Float32Array(w * h); for (let j = 0; j < m; j++) { const s = Math.max(0, Math.abs(v0 + (j0 + j + 0.5) * res - at) / R - 0.16) / 0.84, f = 1 - s * s * (3 - 2 * s); for (let i = 0; i < n; i++) { const o = k ? (j0 + j) * W + i0 + i : (i0 + i) * W + j0 + j; a[o] = Math.max(0, Math.min(65535, Math.round(a[o] + off[i] * f / step))); D[k ? j * n + i : i * m + j] = a[o] * step + b - (this.sunken ? this.cliff.sunk(x0 + (o % W + 0.5) * res, z0 + (Math.floor(o / W) + 0.5) * res) : 0); } }
+    this.write(D, w, h, k ? i0 : j0, k ? j0 : i0);
   }
   fill(G, eye, zoom) {
     const { land: { x0, z0 }, at, lo, hi } = this; G.own.uEye.value.set(eye.x, eye.y, eye.z, zoom); G.begin();
@@ -62,6 +69,6 @@ export class Terrain {
       for (const o of OUT) if (X >= o[0] && Z >= o[1] && X + s <= o[2] && Z + s <= o[3]) return; for (const o of this.gone.values()) if (X >= o[0] && Z >= o[1] && X + s <= o[2] && Z + s <= o[3]) return; G.put(0, l << 14 | z << 7 | x, 1); };
     const w = SIDE >> (LEVELS - 1); for (let z = 0; z < w; z++) for (let x = 0; x < w; x++) visit(LEVELS - 1, x, z); G.end();
   }
-  main(cam) { aim(cam); this.zoom = Math.max(1, Math.min(4, Math.tan(25 * Math.PI / 180) / Math.tan(cam.fov * Math.PI / 360))); this.fill(this.view, cam.position, this.zoom); }
+  main(cam) { if (!this.sunken) { if (this.cliff.shown === 1) this.sink(); else if (++this.drawn > 30) this.cliff.open(); /* not before the first pictures */ } aim(cam); this.zoom = Math.max(1, Math.min(4, Math.tan(25 * Math.PI / 180) / Math.tan(cam.fov * Math.PI / 360))); this.fill(this.view, cam.position, this.zoom); }
   shadow(cam, eye) { const n = this.engine.shadows.cams.indexOf(cam), G = this.casts[Math.max(n, 0)]; this.casts.forEach(g => { g.visible = false; }); aim(cam); this.fill(G, eye, this.zoom || 1); }
 }
