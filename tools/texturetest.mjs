@@ -155,3 +155,7 @@ try {
   for (const [key, value] of Object.entries(original)) if (value === undefined) delete globalThis[key]; else globalThis[key] = value;
 }
 console.log('Sign, reed and street light tables released once after upload. Camera and shadow updates kept working.');
+
+// The library remembers how the upload switches of the graphics card stand (row alignment, flipping) and only touches them when it believes that they change. Whoever sets one behind its back makes a later texture with odd rows arrive empty, without a word: that was the black patch under the cat of the showcase film. Only files with a graphics context of their own may do it.
+{ const fs = await import('node:fs'), own = new Set(['world/assets/folk/pictures.card.js', 'world/photos.card.js']), root = new URL('../src/', import.meta.url), wrong = fs.readdirSync(root, { recursive: true }).map(f => f.replaceAll('\\', '/')).filter(f => f.endsWith('.js') && !own.has(f) && /\bgl\.pixelStorei\(/.test(fs.readFileSync(new URL(f, root), 'utf8')));
+  assert.deepEqual(wrong, [], 'set upload switches with state.pixelStorei of the renderer'); console.log('Nobody sets the upload switches of the card behind the back of the library.'); }
