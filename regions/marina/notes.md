@@ -50,7 +50,7 @@ All in `data/raw/photos/landmarks/fine-arts*`, with authors in `credits.json`. B
 ### Weak
 - One lone flowering plant or two stand on the edge of the lawn instead of in a bed.
 - Willows of the south lawn and of the rotunda stand in as olives until the plants session has a willow (wish 399).
-- The tall columns under the boxes have a capital of 7,400 triangles (`palace-capital.js`), drawn block by block within 25 m at 1440 lines; up to 56 m stands one of 1,830 with the same shapes, farther off the plain one of 1,200. The fifth block keeps the full one up to 33 m, because it stands largest in the film's picture: recordings and visitors share one limit in pixels to a metre, `finer` of the film does not reach landmarks. Women, small ornament and shafts of a colonnade (200,000 triangles) have no such levels and are drawn whole from far off.
+- The tall columns under the boxes have a capital of 7,400 triangles (`palace-capital.js`), drawn block by block within 25 m at 1440 lines; up to 56 m stands one of 1,830 with the same shapes, farther off the plain one of 1,200. The fifth block keeps the full one up to 33 m, because it stands largest in the film's picture: recordings and visitors share one limit in pixels to a metre, `finer` of the film does not reach landmarks. Women, small ornament and shafts of a colonnade (190,000 triangles) have no such levels and are drawn whole from 100 m and more. So a visitor at 1440 lines draws 280,000 triangles of a colonnade on average at 10 to 25 m (350,000 at most) and 240,000 to 250,000 from there to 90 m; a landmark should have 250,000 at most.
 - Ornament of the same colour as its ground cannot be seen in flat light: the band of keys at the foot of the boxes lies on a ground half as light.
 - Gunnera, sedges and ferns are drawn as single leaves; closer than a metre their edges are straight, and the leaves of the low bushes are diamonds.
 - No swans or ducks.
@@ -93,6 +93,7 @@ One jet, 5.0 m high, at palace (−95.2, 68.8), which is (−2458.6, −59.7) in
 - Baker Street at the horseshoe hedge, eye (−2424.5, 3.7, −98.8) towards (−2541.9, 24, −142.3): gunnera in front, the rotunda in the water, sun from the left until noon.
 - Through the west arch from the hall's middle door, eye (−2587, 4.4, −136) towards the lagoon.
 - Under the dome, eye (−2533.7, 4.5, −147.7) up to (−2556, 30, −130), at night.
+- Shot 8 of the minute, `films/minute/08-palace.json`. Committed on the evening of 1 January 2027 but not yet seen in the city: the white jet, the leaves in lines, the terracotta of the shafts, the capitals of the colonnade. Not measured: what six mirrored faces cost in a picture with the dial `rays`; if it is more than half a second, four faces are enough.
 
 ## Marina Green: places for sport
 
