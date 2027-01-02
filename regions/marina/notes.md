@@ -50,7 +50,7 @@ All in `data/raw/photos/landmarks/fine-arts*`, with authors in `credits.json`. B
 ### Weak
 - One lone flowering plant or two stand on the edge of the lawn instead of in a bed.
 - Willows of the south lawn and of the rotunda stand in as olives until the plants session has a willow (wish 399).
-- The tall columns under the boxes have a capital of 7,400 triangles (`palace-capital.js`), drawn block by block only where a metre covers 28 pixels (within 55 m in the page, 100 m in the film); everybody farther off sees the plain one of 1,200. Each colonnade has 470,000 triangles near by because of it, more than landmarks should have.
+- The tall columns under the boxes have a capital of 7,400 triangles (`palace-capital.js`), drawn block by block within 25 m at 1440 lines; up to 56 m stands one of 1,830 with the same shapes, farther off the plain one of 1,200. The fifth block keeps the full one up to 33 m, because it stands largest in the film's picture: recordings and visitors share one limit in pixels to a metre, `finer` of the film does not reach landmarks. Women, small ornament and shafts of a colonnade (200,000 triangles) have no such levels and are drawn whole from far off.
 - Ornament of the same colour as its ground cannot be seen in flat light: the band of keys at the foot of the boxes lies on a ground half as light.
 - Gunnera, sedges and ferns are drawn as single leaves; closer than a metre their edges are straight, and the leaves of the low bushes are diamonds.
 - No swans or ducks.
