@@ -11,6 +11,7 @@
 //                                   glass: as dark as its shaded side is beside the sky (measured: glass gives back a quarter of the sky, a third at most)
 //   blank(wall, fh)                 a wall without windows
 //   any of them with decks: [P, w]  balconies above each other, columns of them w metres wide, about every P metres
+//                    slits: 1       and a side of its own: sides with slits from floor to floor instead of balconies (flanks.js)
 // and what else is known: mat, sash (the colour of the frames), blind (metres without windows at the top), base, side (colour of the walls towards the neighbours), depth of the windows, balcony ('solid', 'glass').
 // Tops that a grid of levels cannot hold, heights in metres over the foot of the building:
 //   hat { y, top, d, col, spire: [half its width, y0, y1] }   a steep roof from y at the edge to top, d metres further in, on the highest body
@@ -174,6 +175,29 @@ const LINES = [
   paint(806, 1414, 'Medico-Dental Building, 490 Post Street', OFFICE_DECO, 'C9B897'),
   paint(1037, 1305, '450 Sutter Street', OFFICE_DECO, 'C4B294'),
   paint(2183, 836, 'Southern Pacific Building', OFFICE_EARLY, '93594A', { wallMat: MAT.BRICK, sideMat: MAT.BRICK }),
+  // ---- Round Union Square and down Powell Street (a panorama of the square of 2005 by Peter Kaminski, walks of 2008 to 2026, all on Wikimedia Commons)
+  at(1124, 1574, 'I. Magnin Building', OFFICE_DECO, holes('DCDAD3', 2.0, 2.3, 3.0, 4.35, { mat: STONE, sash: '2B2C2E', depth: 0.06, blind: 5, parapet: 0.5 })), // white marble of 1946, smooth, eight windows a floor
+  at(1074, 1582, 'Macy\'s, Union Square', OFFICE_DECO, bands('C6C3BC', 3.3, 4.4, { mat: STONE, sash: '8E9496' })), // floors of glass between piers of grey marble
+  paint(1101, 1620, 'Macy\'s, O\'Farrell Street', OFFICE_DECO, 'CFC2A9', { side: 'C3B9A6' }),
+  at(1053, 1417, '350 Post Street', OFFICE_DARK, holes('BDB6AE', 2.6, 2.6, 1.05, 3.9, { mat: STONE, sash: '2A2A2B', depth: 0.25, blind: 2.6 })), // grey granite, square panes
+  at(1151, 1364, 'Campton Place Hotel', TOWER_60S, holes('D2CCC3', 1.15, 1.6, 2.0, 2.95, { mat: MAT.STUCCO, sash: 'E2DFD8', depth: 0.1 })),
+  paint(1158, 1464, '234 Stockton Street', OFFICE_EARLY, 'DEDBCB', { side: 'D0CCBC', trim: '6F9A82', sash: '2E3230', tiers: { base: 2, cap: 1 } }), // cream, belts and cornice green
+  paint(1155, 1445, '275 Post Street', OFFICE_EARLY, 'B58F60', { side: '96805F', trim: '4A4236', wallMat: MAT.BRICK }),
+  paint(1151, 1402.5, '278 Post Street', OFFICE_EARLY, 'E6E5E0', { side: 'CFC9BD', trim: 'E6E5E0', sash: '3A3C3C' }),
+  paint(1071, 1416.5, '340 Post Street', OFFICE_EARLY, 'E4E1D8', { side: 'C7BAA6', trim: 'E4E1D8' }),
+  paint(1139.5, 1345, '391 Sutter Street', OFFICE_EARLY, 'A07C5A', { side: '8C6C50', trim: 'D8CDB8', sash: 'D8CFBC', wallMat: MAT.BRICK, sideMat: MAT.BRICK }),
+  paint(985, 1588.5, '301 Geary Street', OFFICE_EARLY, 'C9A686', { side: 'B2987F', trim: 'D2B598', sash: 'D8D2C4' }), // rose and tan terra cotta
+  paint(1031, 1581, '285 Geary Street', OFFICE_EARLY, 'C8B896', { side: 'B8AA8E', trim: 'D6CAAE', sash: '3A3630', wallMat: MAT.STUCCO, sideMat: MAT.STUCCO, escape: true, iron: 'D8CDB2' }),
+  paint(990, 1610, '235 Powell Street', T.HOTEL, 'DCCFAE', { side: 'CBBE9F', trim: 'E8DFC6' }),
+  paint(985, 1628.5, '225 Powell Street', T.HOTEL, 'D4C9B2', { side: 'C4B9A3' }),
+  paint(998, 1644.5, '207 Powell Street', OFFICE_EARLY, '6E5C4C', { side: '8A7866', trim: '8E7C68' }),
+  at(1211, 1561, 'Neiman Marcus, 150 Stockton Street', OFFICE_EARLY, blank('BFA48A', 4.6, { mat: STONE })), // a skin of travertine and granite in lozenges, hardly a window
+  at(1162, 1270, 'Sutter-Stockton Garage', OFFICE_MID, bands('B5AEA0', 1.3, 2.95, { sash: '1E1F20', depth: 0.5 })), // open decks of concrete
+  // ---- Market Street at Sixth and Seventh Street (walks of 2011 to 2023)
+  paint(757.5, 2102, 'Golden Gate Theatre', T.CIVIC, '7C5F4B', { side: '85675A', trim: 'CDBDA2', sash: 'E0DBCF', wallMat: MAT.BRICK, sideMat: MAT.BRICK }), // brown brick under a top floor of cream terra cotta
+  paint(862.5, 2139, 'David Hewes Building, 995 Market Street', OFFICE_EARLY, 'DEDED8', { side: 'CDC9BF', trim: 'DEDED8', sideMat: MAT.STUCCO }),
+  paint(816, 2206, '1019 Market Street', OFFICE_EARLY, 'DAD6CB', { side: '97654F', trim: 'DAD6CB', sideMat: MAT.BRICK }), // white terra cotta before bare brick
+  at(652, 2444.5, 'San Francisco Federal Building', OFFICE_EARLY, skin('76868A', 'B7BEBD', 4.1, { edge: 'C6CDCB' })), // a slab of glass of 2007; the walks between its fins, one at every storey
 ];
 // The survey cuts some towers in two, and the smaller part belongs to the outline next door: it wears the same dress. aloft: only what stands on the roof of that old house does, the house itself stays what it is.
 const HALVES = [['525 Market Street', 1787, 1238], ['Grand Hyatt', 1097, 1389], ['88 Kearny Street', 1435, 1410], ['Hyatt Regency', 2102, 790], ['One Sansome Street', 1648, 1211, 1], ['Four Seasons', 1369, 1649, 1]].map(([name, x, z, aloft]) => { const q = LINES.find(l => l.name === name); return aloft ? { at: [x, z], set: { aloft: q.set.look } } : { ...q, at: [x, z], set: { ...q.set, shop: 0 } }; });
@@ -214,7 +238,7 @@ export function topped(S, [u0, v0, u1, v1], l, highest, put) {
 }
 export function dressed(st, W, l) {
   const wall = hex(l.wall), mat = l.mat ?? CONCRETE, side = l.side ? hex(l.side) : wall;
-  Object.assign(st, { wallMat: mat, wallCol: wall, sideMat: mat, sideCol: side, baseMat: l.base ? STONE : mat, baseCol: l.base ? hex(l.base) : wall, trimCol: wall, board: 1, upper: null, bays: 0, bay: null, half: null, big: null, gable: null, pent: null, crest: null, arch: null, tiers: null, quoin: null, frieze: null, lines: null, chim: null, shut: null, iron: null, sign: null, pair: false, group: 0, escape: false, belt: false,
+  Object.assign(st, { wallMat: mat, wallCol: wall, sideMat: mat, sideCol: side, baseMat: l.base ? STONE : mat, baseCol: l.base ? hex(l.base) : wall, trimCol: wall, board: 1, upper: null, bays: 0, bay: null, half: null, big: null, gable: null, pent: null, crest: null, arch: null, tiers: null, quoin: null, frieze: null, lines: null, chim: null, shut: null, iron: null, sign: null, pair: false, group: 0, escape: false, belt: false, slits: !!l.slits,
     balcony: l.balcony ?? null, fins: l.fins ? hex(l.fins) : null, glazed: !!l.glazed, round: !l.side, grid: l.P ? { P: l.P, w: l.pw, d: l.pd, ...(l.over ? { over: 1 } : {}) } : null, pierCol: wall, spandrel: l.dark ? { col: hex(l.dark) } : null, winW: l.w, winH: l.h, sillH: l.sill, gap: l.gap, fh: l.fh, op: 'fx', cornice: l.cornice ?? 'coping', parapet: l.parapet ?? 1.2, blind: l.blind ?? 0, edge: l.edge ? 1 : 0, belts: l.belts ?? 0, decks: l.decks ? { P: l.decks[0], w: l.decks[1] } : null, slabCol: l.decks ? [206, 208, 204] : undefined, railCol: l.decks ? [152, 158, 160] : undefined, brace: l.brace ? { ...l.brace, col: hex(l.brace.col) } : null });
   Object.assign(W, { depth: l.depth ?? 0.14, trim: 0, head: 0, sill: false, nx: 1, ny: 1, lx: 1, ly: 1, mull: l.gap < 0.2 && l.w < 3 ? l.w : 9, revealMat: mat, revealCol: wall, trimCol: wall, sashCol: st.sash = hex(l.sash ?? '3A3D40') });
 }

@@ -107,6 +107,13 @@ export const KNOWN = [
   { at: [1157, 855], set: { hang: 0 } },
   // 2750 Polk Street, an apartment house of 1923 on Russian Hill: smooth taupe stucco in front, its frames off-white (KartaView, 2016); what its sides wear is not known, boards were the rule. The film of docs/work/showcase.md leaves a kitchen window a metre and a half from the end of its side wall: two metres and a half of it stand free there, and everything such a wall can have hangs on them (yardend.js).
   { at: [-289.4, -77.3], name: '2750 Polk Street', set: { wall: 'A89987', trim: 'E8E4DA', side: 'C6BCA4', sideMat: MAT.SIDING, sideBoard: 2, yardEnd: 2.6 } },
+  // The houses behind that yard and along the same flight which stand large in it (KartaView, 2016 to 2021, and Wikimedia Commons): 1185 Chestnut Street, a light green grey under brown tiles;
+  // 2677 Larkin Street of 1923, smooth and white, its sashes brown, its iron white; 1090 Chestnut Street, a buff tower with belts and round arches at the top; 1080 Chestnut Street, cream concrete with balconies behind thin rails; 2140 Taylor Street, a tan slab with slits.
+  { at: [-275.41, -93.22], name: '1185 Chestnut Street', set: { wall: 'C3C4B2', side: 'B9BAA8', trim: 'E9E5D8', tileCol: '7E5A44' } },
+  { at: [-186.42, -106.75], name: '2677 Larkin Street', set: { sash: '5E4A3C', trim: '9C8A76', iron: 'E4E2DA', tiers: { base: 1, cap: 1 }, arch: { k: 'round', on: 'top' } } },
+  { at: [-155.45, -168.65], name: '1090 Chestnut Street', set: { wall: 'CDB794', side: 'C4AE8C', trim: 'E3D6BA', sash: 'E9E4D8', bays: 0, pair: true, winW: 0.95, winH: 1.6, gap: 1.4, cornice: 'dentil', parapet: 1.1, tiers: { base: 2, cap: 2 }, arch: { k: 'round', on: 'top' } } },
+  { at: [-134.43, -172.13], name: '1080 Chestnut Street', set: { wall: 'E6E1D2', side: 'DED8C8', balcony: 'bars' } },
+  { at: [466.7, -71.87], name: '2140 Taylor Street', set: { wall: 'BCA98E', side: 'B2A087', winW: 0.62, winH: 1.5, sillH: 0.8, gap: 2.3, slits: true, balcony: null, win: { sill: false } } },
   // Buildings newer than the city's survey, found late (tools/bake/houses/stock.mjs): what the lot's old record cannot say.
   { at: [-238.25, 1715.5], type: T.CLINIC, name: 'CPMC Van Ness Campus', set: { wall: 'C9C7C0' } }, { at: [1485, 1707.25], type: T.TOWER_NEW, name: 'Four Seasons Private Residences' }, { at: [541.5, 2565.5], type: T.TOWER_NEW, name: '33 8th at Trinity Place' },
   { at: [956.5, 2064.75], type: T.OFFICE_GLASS, name: 'Livat Mall' }, { at: [-3407, 4177.5], type: T.PARKING, name: 'UCSF Main Parking Garage' }, { at: [-529.75, 2593], type: T.CONDO_NEW, name: '555 Fulton' },

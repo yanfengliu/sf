@@ -28,7 +28,7 @@ export function rearOf(r, lv, roof) {
     const edge = Math.min(0.25, (L - wide) / 2), s0 = k === ESCAPE ? L * (f ? 0.62 : 0.38) - wide / 2 : f ? L - wide - edge : edge, s1 = s0 + wide; if (s0 < 0.1 || s1 > L - 0.1) continue; let clear = true; for (const s of [s0 + 0.1, (s0 + s1) / 2, s1 - 0.1]) for (const d of [0.4, D * 0.6, D]) if (inPoly(r.ring, p[0] + t[0] * s + t[1] * d, p[1] + t[1] * s - t[0] * d)) clear = false; if (!clear) continue;
     const high = Math.max(lo(s0), lo(s1)), low = Math.min(lo(s0), lo(s1)), roofed = top(s0, s1), fl = []; for (let i = -8; i < nf + 3; i++) { const y = G + i * fh; if (y > high + 0.5 && y + 2.2 < roofed) fl.push(y); }
     if (k === DECK) { const flat = Math.abs(G - high) <= 0.5 ? Math.max(G - 0.06, high + 0.12) : null, y = flat ?? fl.find(v => Math.abs(v - G) < 0.1) ?? fl[0]; if (y === undefined || y - high > 6.5 || y + 2.2 > roofed) return out; fl.length = 0; fl.push(y); }
-    else if (k === ESCAPE) { while (fl.length && fl[0] < high + 2.6) fl.shift(); if (fl.length < 2 || fl.length > 8) return out; } else if (!fl.length || fl.length > 5) return out;
+    else if (k === ESCAPE) { while (fl.length && fl[0] < high + 2.6) fl.shift(); if (fl.length < 2 || fl.length > (nf < 6 ? 8 : 14)) return out; } else if (!fl.length || fl.length > 5) return out;
     // Use the same wall and end as the survey. If even a short deck
     // would stand in the street, draw ordinary rear windows instead.
     const limit = r.e[e].backLimit;
