@@ -8,7 +8,7 @@ const dome = (spring, r) => x => spring + Math.sqrt(Math.max(0, r * r - x * x));
 
 // One of the five doors: arch on imposts, medallion above it, two leaves deep in the wall. a, b: how far its piece of the wall reaches.
 function door(G, D, x, a, b) {
-  const f = Y.floor, w = 0.6, sp = 110.9; G.at(x, 0, w); brick(G); arched(G, a - x, b - x, f, () => Y.beam + 0.5, 0, 1.02, f, sp, 0, { depth: 0.9, seg: 12 }); stone(D, C.gold, 7); D.at(x, 0, w); steps(D, 0, f, sp, [1.42, 1.3, 1.16, 1.02], 0.1, 0.03, [], 14); for (const s of [-1, 1]) { D.box(s * 1.23 - 0.24, sp - 0.36, 0, s * 1.23 + 0.24, sp, 0.16, 'k'); D.box(s * 1.23 - 0.22, f, 0, s * 1.23 + 0.22, f + 0.3, 0.14, 'k'); } ring(D, 0, 113.32, 0.07, 0, 0.33, 0.07, 18); ring(D, 0, 113.32, 0.12, 0.27, 0.42, 0.12, 18);
+  const f = Y.floor, w = 0.6, sp = 110.9; G.at(x, 0, w); brick(G); arched(G, a - x, b - x, f, () => Y.beam + 0.56, 0, 1.02, f, sp, 0, { depth: 0.9, seg: 12 }); stone(D, C.gold, 7); D.at(x, 0, w); steps(D, 0, f, sp, [1.42, 1.3, 1.16, 1.02], 0.1, 0.03, [], 14); for (const s of [-1, 1]) { D.box(s * 1.23 - 0.24, sp - 0.36, 0, s * 1.23 + 0.24, sp, 0.16, 'k'); D.box(s * 1.23 - 0.22, f, 0, s * 1.23 + 0.22, f + 0.3, 0.14, 'k'); } ring(D, 0, 113.32, 0.07, 0, 0.33, 0.07, 18); ring(D, 0, 113.32, 0.12, 0.27, 0.42, 0.12, 18);
     G.use(C.door, { sty: STY.dark, rough: 0.6 }); leaf(G, 0, f, sp, 1.02, -0.9, 12); D.use(0x5d5142, { sty: STY.smooth, rough: 0.6 }); for (const s of [-1, 1]) for (const [p, q] of [[0.15, 1.5], [1.7, 3.4], [3.6, 5.2]]) D.box(s * 0.5 - 0.36, f + p, -0.9, s * 0.5 + 0.36, f + q, -0.86, 'k'); D.box(-1.02, f + 5.35, -0.9, 1.02, f + 5.55, -0.78, 'k'); D.use(0x2a2621, { sty: STY.dark }); D.box(-0.012, f, -0.9, 0.012, f + 5.35, -0.885, 'k'); glass(D, { x: 0, sill: f + 5.6, spring: sp, w: 1.8, rise: 0.9 }, -0.88, { nx: 5, ny: 2, ex: 26 }); G.at(0, 0, 0); D.at(0, 0, 0);
     const M = D.afar; stone(M, C.gold, 7); steps(M, x, f, sp, [1.42, 1.02], w + 0.1, 0.06, [], 7); ring(M, x, 113.32, w + 0.06, 0, 0.42, 0, 8);
 }
@@ -22,7 +22,7 @@ export function middle(G, D, B, S, P, near) {
   // wall with the doors, ceiling
   brick(G); const X = [0, 1.83, 5.49, 10.45], O = [0, 3.66, 7.32];
   if (near) for (let k = 1; k < 3; k++) door(G, D, O[k], X[k], X[k + 1]);
-  else { G.quad(0, f, w, 10.45, f, w, 10.45, 114.7, w, 0, 114.7, w, 0, f, 10.45, 114.7); for (const x of O.slice(1)) farDoor(G, x); }
+  else { G.quad(0, f, w, 10.45, f, w, 10.45, 114.76, w, 0, 114.76, w, 0, f, 10.45, 114.76); for (const x of O.slice(1)) farDoor(G, x); }
   stone(G, 0xb8a988, 2, 0.7); G.quad(0, 114.72, w, 10.45, 114.72, w, 10.45, 114.72, 3.6, 0, 114.72, 3.6); G.wall(10.45, 3.58, 0, 3.58, Y.beam, 114.72); G.quad(0, Y.beam, 3.58, 10.45, Y.beam, 3.58, 10.45, Y.beam, 3.66, 0, Y.beam, 3.66);
   // terrace, balustrade, wall above
   G.use(C.felt, { sty: STY.concrete }); G.quad(0, Y.cornice - 0.02, 4.3, 10.45, Y.cornice - 0.02, 4.3, 10.45, Y.cornice - 0.02, 0.35, 0, Y.cornice - 0.02, 0.35); balustrade(G, B, S, near, [[0, 4.1], [10.42, 4.1]], Y.cornice, P.bal, { bay: 3.6, pier: 0.8 });
