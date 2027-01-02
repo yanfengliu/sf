@@ -53,7 +53,7 @@ export function squares(G, x, z, prof, { hz = 0, top = false, bottom = false } =
 
 // ---- the Ionic order ----
 // Attic base on a square plinth, foot at y = 0; r: radius of the shaft. Its height is 1.13 r.
-export function atticBase(G, r, { seg = 16, plinth = 0.43 } = {}) { const p = r * plinth, k = r / 0.3; G.box(-1.5 * r, 0, -1.5 * r, 1.5 * r, p, 1.5 * r, 'b'); G.lathe(0, 0, [[0.38, 0], [0.412, 0.045], [0.352, 0.095], [0.343, 0.118], [0.374, 0.165], [0.3, 0.262]].map(([a, b]) => [a * k, p + b * k]), seg, { smooth: true }); }
+export function atticBase(G, r, { seg = 16, plinth = 0.43 } = {}) { const p = r * plinth, k = r / 0.3; G.box(-1.5 * r, 0, -1.5 * r, 1.5 * r, p, 1.5 * r, 'b'); G.lathe(0, 0, [[0.385, 0], [0.412, 0.03], [0.41, 0.066], [0.364, 0.094], [0.342, 0.11], [0.366, 0.135], [0.375, 0.162], [0.35, 0.189], [0.318, 0.2], [0.3, 0.262]].map(([a, b]) => [a * k, p + b * k]), seg, { smooth: true }); }
 // Smooth shaft from y0 to y1 with entasis: r below, t above.
 export const shaft = (G, r, t, y0, y1, seg = 20) => { const h = y1 - y0; G.lathe(0, 0, [[r, y0], [mix(r, t, 0.1), y0 + h * 0.4], [t, y1]], seg, { smooth: true }); };
 // Capital with canal and volutes in front and behind and bolsters at the sides, as in the court of the Legion of Honor. Its top is at y = 0, its faces look along z; r: upper radius of the shaft, which has to reach up to y = -1.02 r.
@@ -67,10 +67,11 @@ export function ionicCapital(G, r) {
     net(G, m, 1, (i, j) => pt(T[i], j ? R(T[i]) : F(T[i]), zc(T[i])), { tone: () => 1.01 });
     net(G, m, 2, (i, j) => { const q = T[i]; return j === 1 ? pt(q, F(q) * 0.46 + S(q) * 0.54, zf - 0.034 * k) : j ? pt(q, F(q), zc(q)) : pt(q, S(q), zc(q + 360)); }, { tone: (i, j) => j === 1 ? 0.86 : 0.97, open: (i, j) => j === 1 ? 0.5 : 0.9 });
     G.C = tint(C, 1.02); const o = G.v(ex, ey, zf + 0.006 * k, 0, 0, 1, 0, 0); for (let i = 0; i <= 8; i++) { const a = i / 8 * TAU; G.v(ex + 0.031 * k * Math.cos(a), ey + 0.031 * k * Math.sin(a), zf - 0.02 * k, Math.cos(a) * 0.7, Math.sin(a) * 0.7, 0.7, 0, 0); if (i) G.t(o, o + i, o + i + 1); }
+    G.C = tint(C, 0.72); G.ao = 60; { const c = G.v(ex, ey, zf - 0.037 * k, 0, 0, 1, 0, 0); for (let i = 0; i <= 8; i++) { const a = i / 8 * TAU; G.v(ex + 0.09 * k * Math.cos(a), ey + 0.09 * k * Math.sin(a), zf - 0.037 * k, 0, 0, 1, 0, 0); if (i) G.t(c, c + i, c + i + 1); } } G.ao = 127; // ground of the innermost turns, or the sky looks through
     // canal over the eggs
     const y0 = -0.045 * k, y1 = -0.123 * k, yf = y0 - 0.014 * k, ym = mix(yf, y1, 0.5), zv = zf - 0.034 * k; G.C = tint(C, 1.01); G.quad(0, yf, zf, ex, yf, zf, ex, y0, zf, 0, y0, zf); net(G, 1, 2, (i, j) => [i * ex, [y1, ym, yf][j], [zf - 0.006 * k, zv, zf][j]], { tone: (i, j) => j === 1 ? 0.86 : 0.97, open: (i, j) => j === 1 ? 0.5 : 0.9 }); G.C = tint(C, 0.6); G.ao = 70; G.quad(0, y1, zf - 0.08 * k, ex, y1, zf - 0.08 * k, ex, y1, zf - 0.006 * k, 0, y1, zf - 0.006 * k); G.ao = 127;
     // front half of the bolster
-    G.C = C; const A = [12, 48, 86, 130, 180, 235, 290], Q = [[1, zf], [0.72, zf * 0.36], [0.8, zf * 0.14], [0.8, 0]]; net(G, A.length - 1, Q.length - 1, (i, j) => pt(A[A.length - 1 - i], Math.min(turn(A[A.length - 1 - i]), 0.16) * Q[Q.length - 1 - j][0], Q[Q.length - 1 - j][1]), { tone: (i, j) => j === 2 ? 0.82 : 0.96, open: (i, j) => j === 2 ? 0.7 : 1 });
+    G.C = C; const A = [12, 40, 70, 102, 136, 172, 210, 250, 290], Q = [[1, zf], [0.72, zf * 0.36], [0.8, zf * 0.14], [0.8, 0]]; net(G, A.length - 1, Q.length - 1, (i, j) => pt(A[A.length - 1 - i], Math.min(turn(A[A.length - 1 - i]), 0.16) * Q[Q.length - 1 - j][0], Q[Q.length - 1 - j][1]), { tone: (i, j) => j === 2 ? 0.82 : 0.96, open: (i, j) => j === 2 ? 0.7 : 1 });
   };
   const n0 = G.n, m0 = G.m; half(); mirror(G, n0, m0);
   // egg and dart, between the volutes only; beads below

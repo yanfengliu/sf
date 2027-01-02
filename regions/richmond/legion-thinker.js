@@ -312,7 +312,7 @@ const skin = (x, y, z) => {
   if (l < 0.06) { const [, U, F] = AXIS, u = p * U[0] + q * U[1] + r * U[2], f = p * F[0] + q * F[1] + r * F[2], h = Math.min(1, Math.max(0, Math.max((u + 0.04) * 40, (-0.05 - f) * 40))) * Math.min(1, (0.06 - l) * 60); if (h > 0) d += h * 0.012 * (noise(x * 27, u * 52, f * 34) - 0.5); } return d;
 };
 export function thinker(fine = 1, quick = true) {
-  const L = all(figure()), c = v => v * fine, q = k => c(k.startsWith('foot') ? 0.014 : 0.0125), M = { rock: carve([rock()], [-0.56, -0.05, -0.56, 0.56, 0.93, 0.56], c(0.0225), { open: 0.1, step: 0.006, quick, edge: 0.022 }), body: carve(L, BODY, c(0.0185), { open: 0.05, rough: skin, step: 0.0055, quick, edge: 0.02, holes: Object.entries(FINE).map(([k, b]) => whole(b, q(k))) }) };
+  const L = all(figure()), c = v => v * fine, q = k => c(k.startsWith('foot') ? 0.014 : 0.0125), M = { rock: carve([rock()], [-0.56, -0.05, -0.56, 0.56, 0.93, 0.56], c(0.026), { open: 0.1, step: 0.006, quick, edge: 0.022 }), body: carve(L, BODY, c(0.0195), { open: 0.05, rough: skin, step: 0.0055, quick, edge: 0.02, holes: Object.entries(FINE).map(([k, b]) => whole(b, q(k))) }) };
   for (const k in FINE) M[k] = carve(L, FINE[k], q(k), { open: 0.05, rough: skin, step: 0.0055, quick, edge: 0.013 }); return M;
 }
 const faraway = () => ({ rock: carve([rock()], [-0.56, -0.05, -0.56, 0.56, 0.93, 0.56], 0.08, { open: 0.1 }), body: carve(all(figure(MASS, null)), BODY, 0.06, { open: 0.06 }) });

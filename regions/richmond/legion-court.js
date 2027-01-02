@@ -28,7 +28,7 @@ export function paving(G, near) {
 }
 // Leaves of the eucalyptus trees in the park: blown together along the kerbs and at the Thinker's slab, a few all over the floor.
 export function leaves(G) {
-  const T = [0x7a6238, 0x947a48, 0x66613f, 0x7f5433, 0xa39362, 0x5b4a30]; let i = 0; G.at();
+  const T = [0x6b5533, 0x7d6a44, 0x57533a, 0x6f4a2f, 0x877a58, 0x4d4029]; let i = 0; G.at();
   const leaf = (x, z, y = Y.court) => { const r = n => rnd(i, n, 77), a = r(1) * 6.283, l = 0.04 + 0.045 * r(2), w = 0.007 + 0.006 * r(3), h = 0.003 + 0.02 * r(4) * r(4), b = (r(5) - 0.5) * 0.5 * l, c = Math.cos(a), s = Math.sin(a), at = (u, v, q) => [x + u * c - v * s, y + 0.003 + q, z + u * s + v * c]; i++; G.use(tint(T[i % 6], 0.8 + 0.4 * r(6)), { sty: STY.paint, rough: 0.62, seed: i }); const A = at(-l, 2.2 * b, h), B = at(-0.3 * l, 0.2 * b - w, 0), D = at(-0.3 * l, 0.2 * b + w, 0.002), E = at(0.4 * l, 0.35 * b - w * 0.8, 0), F = at(0.4 * l, 0.35 * b + w * 0.8, 0.002), K = at(l, 2 * b, h * 0.7); G.tri(...A, ...D, ...B); G.quad(...B, ...D, ...F, ...E); G.tri(...E, ...F, ...K); };
   const q = n => rnd(i, n, 41), near = n => q(n) ** 2 * 0.55 + 0.02; for (let k = 0; k < 90; k++) { const e = k % 2 ? 1 : -1; leaf(e * (14.88 - near(1)), 8 + 38 * q(2)); } for (let k = 0; k < 70; k++) { const e = k % 2 ? 1 : -1; leaf(e * (5.1 + 9.6 * q(1)), 46.58 - near(2)); }
   for (let k = 0; k < 46; k++) { const a = 1.38 + near(1), b = (q(2) * 2 - 1) * 1.6; k % 4 === 0 ? leaf(a, 36 + b) : k % 4 === 1 ? leaf(-a, 36 + b) : k % 4 === 2 ? leaf(b, 36 + a) : leaf(b, 36 - a); } for (let k = 0; k < 9; k++) leaf((q(1) < 0.5 ? 1 : -1) * (0.7 + 0.55 * q(2)), 36 + (q(3) * 2 - 1) * 1.2, 116.9); for (let k = 0; k < 110; k++) leaf((q(1) * 2 - 1) * 14, 25 + 21 * q(2));
@@ -43,7 +43,7 @@ export function patterns(ctx) {
   return {
     shaft: once(() => { const g = geo(); g.at(0, 0, 0); g.use(C.column, { sty: STY.lhShaft, rough: 0.85 }); shaft(g, 0.3, 0.262, F + 0.32, T - 0.27, 16); for (let i = 0; i < g.n; i++) g.U[i * 2] = 0.62; return g; }),
     base: once(() => { const g = geo(); g.use(0xb9b5a8, { sty: STY.lhCarved }); g.at(0, F, 0); atticBase(g, 0.3, { seg: 16 }); return g; }),
-    foot: once(() => { const g = geo(); g.use(C.light, { sty: STY.lhCarved }); g.box(-0.45, F, -0.45, 0.45, F + 0.13, 0.45, 'b'); g.box(-0.37, F + 0.13, -0.37, 0.37, F + 0.33, 0.37, 'b'); return g; }),
+    foot: once(() => { const g = geo(); g.use(C.light, { sty: STY.lhCarved }); squares(g, 0, 0, [[0.45, F], [0.45, F + 0.124], [0.443, F + 0.13], [0.37, F + 0.132], [0.37, F + 0.33]]); return g; }),
     capital: once(() => { const g = geo(); g.use(C.carved, { sty: STY.lhCarved }); g.at(0, T, 0); ionicCapital(g, 0.262); return g; }),
     block: once(() => { const g = geo(); g.use(C.carved, { sty: STY.lhCarved }); g.at(0, T, 0); ionicBlock(g, 0.262); return g; }),
     far: once(() => { const g = geo(); g.lathe(0, 0, [[0.33, F], [0.28, T - 0.3]], 5, { smooth: true }); g.use(C.carved, { sty: STY.lhCarved }); g.box(-0.39, T - 0.33, -0.31, 0.39, T, 0.31, 'tb'); return g; }),

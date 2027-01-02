@@ -45,13 +45,14 @@ Drawn at rest: x to the right as seen from the drive, z towards the drive, 0 on 
 | `legion-stone.js`, `kit.js` | axes, surfaces, colours, profiles; ashlar, orders, balustrades, garlands, copies |
 | `legion-front.js`, `legion-gate.js` | pavilions towards the drive, triumphal gateway with its vault |
 | `legion-court.js` | colonnades, portico, floor laid stone by stone, glass pyramid, pedestal |
-| `legion-walls.js`, `legion-rotunda.js` | long sides, rear front, roofs; rotunda with its dome |
+| `legion-walls.js` | long sides, rear front, roofs |
+| `legion-round.js`, `legion-rotunda.js` | the rotunda with its dome and what is carved on the rear front beside it: an entry of its own (`legion-rotunda`), because nobody sees the court and the golf course at once, and each side may then have as many corners as it needs |
 | `legion-figures.js`, `legion-boughs.js`, `legion-busts.js`, `legion-sculpt.js` | reliefs, Fames, branches, busts, statues; soft solids laid into triangles |
 | `legion-thinker.js` | the Thinker, an entry of his own with his own label |
 | `legion-lines.js` | the forecourt's lines and heights; building, ground and trees read them from here |
 | `legion-forecourt.js` | an entry of its own: balustrade round the lawns, rails and lamps of the walk, hedges and flowers, pedestals, signs of the parking places, rim of the basin |
 | `legion-riders.js` | El Cid, Joan of Arc, the lions: one list of solids for each, carved near by, drawn as prisms far away |
-| `ground.js`, `trees.js` | walk with its slabs, lawns, beds, steps, parking places, wood chips up to the drive, ground under the court (0.3 m below its floor); shrubs where the scan shows them, no trees on the lawns. Bare beds are `sand` and `gravel` in earth colours: `soil` and `mulch` grow weeds of their own |
+| `ground.js`, `trees.js` | walk with its slabs, lawns, beds, steps, parking places, wood chips up to the drive, ground a centimetre below the floors of court, passage and loggias, so that people stand on them; shrubs where the scan shows them, no trees on the lawns. Bare beds are `sand` and `gravel` in earth colours: `soil` and `mulch` grow weeds of their own |
 
 **Sources.** Laser scan of 2023: outline, heights, roofs; in the forecourt the balustrade's round ends (radius 13.73, fitted to 5 cm), the lawns' heights every five metres, height, length and place of every sculpture. Photographs of 2008 to 2023 (exterior series of 3 January 2015, rear front, court, night) and the pictures of the Library of Congress. The Thinker: four photographs whose standpoints were solved from the columns behind him, 330 points of his outline (about 1 cm). El Cid: two photographs from his right side, his outline from the left; Joan of Arc: her outline against the morning sun; the right lion from the drive (365 pixels a metre).
 
@@ -59,7 +60,9 @@ Drawn at rest: x to the right as seen from the drive, z towards the drive, 0 on 
 
 **Guesses.** Everything behind the doors (dark), the long sides' basement below the trees, colours in even light. In the forecourt: slabs of 1.83 by 1.22 m (from the perspective of one photograph), flowers beside the walk; the left lion is the right one mirrored; Joan's horse is El Cid's at two thirds with another neck, head and tail, her face and armour are plain.
 
-**Weak.** The busts in the round shells are plainer than the real ones, the relief of trophies under them is rounder; both are seen from ten metres and more. The riders have no inscriptions on their pedestals and no mail or ornament on their clothes. The basin's water is the city's: dark, without its jet (asked of the lead). 249,000 triangles near by, the most a building may have; the forecourt adds 151,000.
+**Close by.** The near versions of house and Thinker use the finer material of `src/world/assets/landmarks/fine.js`; the numbers are in `legion-stone.js`. Walls are laid in one piece there: the program draws blocks, mortar, channels, tones and replaced stones, `RUNS` says under which ledges rain runs down, `foot` how far dirt comes up from the floor. The Thinker is carved with cells of 1.6 cm; each corner knows how hollow (`open`) and how sharp (`edge`) it is, from that come green in the folds and rubbed ridges. His pedestal: granite of single crystals, mortar round the cap block, blue-green runs (`green`). Leaves lie along the kerbs, at the slab and here and there on the floor (`leaves`, seen up to about forty metres). The shot of the film (`films/minute/09-legion.json`) passes him at seven metres, 1.6 m above the floor.
+
+**Weak.** The pyramid is opaque and pale, the posters under the portico are fields of colour, the lions are soft. The busts in the round shells are plainer than the real ones, the relief of trophies under them is rounder; both are seen from ten metres and more. The riders have no inscriptions on their pedestals and no mail or ornament on their clothes. The basin's water is the city's: dark, without its jet (asked of the lead). 245,000 triangles near by, the most a building may have is 250,000; the rotunda adds 66,000, the Thinker 151,000, the forecourt 151,000.
 
 ## St. Ignatius (-2882, 2901), 1914
 

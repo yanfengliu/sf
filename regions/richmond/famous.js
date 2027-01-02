@@ -53,7 +53,7 @@ export default [
   },
   {
     id: 'legion-rotunda', name: 'Rotunda of the Legion of Honor', text: 'The rounded middle of the rear front, towards the golf course and the Golden Gate\nSix statues on the parapet, a low dome of painted copper with ribs of laurel',
-    at: [-7168.92, 1948.98], ground: 110.8, r: 8, top: 24.2, face: [-0.7515, 0.6598],
+    at: [-7168.75, 1948.75], ground: 110.8, r: 21, top: 24.2, face: [-0.7515, 0.6598],
     free: true, walls: [],
     open: () => import('./legion-round.js'),
   },

@@ -6,7 +6,7 @@ import { gateway, gate, plaque } from './legion-gate.js';
 import { floors, paving, leaves, loggias, balustrades, portico, porticoThings, pyramid, patterns, columns, COLUMNS } from './legion-court.js';
 import { figures } from './legion-figures.js';
 
-// Legion of Honor in Lincoln Park, 1924: court of honour behind a triumphal gateway, galleries on both sides. The rotunda towards the golf course is a landmark of its own (legion-round.js).
+// Legion of Honor in Lincoln Park, 1924: court of honour behind a triumphal gateway, galleries on both sides. The rotunda towards the golf course, with what is carved on the rear front beside it, is a landmark of its own (legion-round.js).
 // Drawn at rest, the right half first; its mirror image is the left one. What stands on one side only comes after that; at the end everything moves to its place (PLACE).
 export default (ctx, near) => {
   const G = ctx.geo(), pieces = [], piece = (name, opt) => { const g = ctx.geo(); if (near) pieces.push([name, g, opt]); return g; };
@@ -14,13 +14,13 @@ export default (ctx, near) => {
   const B = piece('legion balusters', { feature: 0.05 }), S = piece('legion balusters, simple', { until: 16 });
   // ---- right half ----
   walls(G, F, near); entablature(G, near); roofs(G, near); pavilion(G, F, near); gateway(G, F, near); if (near) gate(F); floors(G, near); loggias(G, K, near); balustrades(ctx, G, B, S, near);
-  const R = piece('legion rear', { feature: 0.08 }); rear(G, R, near); portico(ctx, G, H, near);
-  const P = patterns(ctx), all = [...COLUMNS.front, ...COLUMNS.side]; columns(G, P, all, near ? ['shaft'] : ['far']); for (const g of [G, F, K, H, B, S, R]) mirror(g);
+  rear(G, ctx.geo(), near); portico(ctx, G, H, near); // frames, sills and busts of the rear front: legion-round.js
+  const P = patterns(ctx), all = [...COLUMNS.front, ...COLUMNS.side]; columns(G, P, all, near ? ['shaft'] : ['far']); for (const g of [G, F, K, H, B, S]) mirror(g);
   if (near) { const a = piece('legion columns, front', { feature: 0.06 }), b = piece('legion columns, right', { feature: 0.06 }), c = piece('legion columns, left', { feature: 0.06 }), d = piece('legion columns, simple', { until: 0.8 / 0.06 }); columns(a, P, COLUMNS.front, ['base', 'capital']); mirror(a); columns(b, P, COLUMNS.side, ['base', 'capital']); reflect(b, c); columns(d, P, all, ['foot', 'block']); mirror(d); }
   // ---- the whole ----
   paving(G, near); if (near) leaves(piece('legion leaves', { feature: 0.012 })); porticoThings(near ? H : G, near); roofThings(G, near);
   const W = ctx.thin(); pyramid(G, T, W, near); if (near) { plaque(F); fences(W); }
-  if (near) figures(piece('legion figures', { feature: 0.24 }), H, R);
+  if (near) figures(piece('legion figures', { feature: 0.24 }), H);
   ctx.put('legion', settle(G, PLACE)); for (const [name, g, opt] of pieces) if (g.n) ctx.put(name, settle(g, PLACE), opt); if (near) ctx.wires('legion fences', settleLines(W, PLACE), { round: true });
   lights(ctx);
 };

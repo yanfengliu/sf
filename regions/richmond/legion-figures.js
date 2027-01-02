@@ -68,8 +68,8 @@ const FAME = [
 const WING = [[[452, 236], [468, 290], [455, 338]], [[500, 208], [530, 285], [515, 326]], [[560, 226], [578, 300], [560, 340]], [[612, 254], [628, 318], [610, 362]], [[700, 316], [700, 356], [680, 386]], [[776, 368], [777, 378], [742, 391]]], ROBE = [[[430, 380], [430, 440]], [[540, 380], [540, 446]], [[585, 425], [570, 492]], [[650, 458], [640, 506]], [[746, 453], [738, 514]]], HAIR = [[[432, 332], [440, 366]], [[520, 335], [520, 374]], [[590, 350], [582, 402]], [[616, 384], [602, 422]]];
 const field = (G, x0, y0, x1, y1, z, seed) => { G.use(0xaaa596, { sty: STY.lhCarved, seed }); G.quad(x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z, x0, y0, x1, y1); G.use(0xb3ae9f, { sty: STY.lhCarved, rough: 0.88, seed: seed + 1 }); };
 // ---- in their places: whole, at rest ----
-// D: things of the front, H: of the portico, R: of the rear, T: of the rotunda
-export function figures(D, H, R) {
+// D: things of the front, H: of the portico, R: of the rear front, T: of the rotunda
+export function figures(D, H) {
   // sunk fields of the pavilions: a frame round them, the raised work on their ground
   for (const [s, L] of [[-1, px(907.5, 430, 0.00386, 0.004, BUILD)], [1, px(900, 392, 0.00388, 0.0043, PLOUGH)]]) {
     const z = 51.82, d = z - 0.075, c = 23.58 * s, w = 3.49, y0 = 124.09, y1 = 125.94, b = 0.11, q = (a, e) => { D.quad(c - w + a[0], y0 + a[0], a[1], c + w - a[0], y0 + a[0], a[1], c + w - e[0], y0 + e[0], e[1], c - w + e[0], y0 + e[0], e[1]); D.quad(c - w + e[0], y1 - e[0], e[1], c + w - e[0], y1 - e[0], e[1], c + w - a[0], y1 - a[0], a[1], c - w + a[0], y1 - a[0], a[1]); D.quad(c - w + a[0], y0 + a[0], a[1], c - w + e[0], y0 + e[0], e[1], c - w + e[0], y1 - e[0], e[1], c - w + a[0], y1 - a[0], a[1]); D.quad(c + w - e[0], y0 + e[0], e[1], c + w - a[0], y0 + a[0], a[1], c + w - a[0], y1 - a[0], a[1], c + w - e[0], y1 - e[0], e[1]); };
@@ -81,12 +81,12 @@ export function figures(D, H, R) {
   D.at(0, 0, 0, Math.PI); boughs(D, -46.578); D.at();
   // under the portico
   field(H, -5.32, 123, 5.32, 124.93, 6.42, 316); bars(H, px(942.5, 460, 0.00631, 0.0068, PEACE), 0, 123, 6.42);
-  // busts in the shells of the rear front
-  [8.5, 11.6, 14.75, 17.8].forEach((x, i) => { for (const s of [1, -1]) { R.use(0xb6b1a2, { sty: STY.lhCarved, rough: 0.88, seed: 320 + i }); bust(R, [0, 1, 2, 1][s > 0 ? 3 - i : i], { x: s * x, y: SHELLS - 0.53, z: -34.27, rot: Math.PI, k: 1.22, side: i > 1 ? 1 : -1, nod: [0.2, 0.75, -0.35, -0.6][i] }); } });
   forget();
 }
-// Rotunda: trophies, busts, statues (legion-round.js).
-export function roundFigures(ctx, T) {
+// Rear front and rotunda: trophies, busts, statues (legion-round.js).
+export function roundFigures(ctx, T, R) {
+  // busts in the shells of the rear front
+  [8.5, 11.6, 14.75, 17.8].forEach((x, i) => { for (const s of [1, -1]) { R.use(0xb6b1a2, { sty: STY.lhCarved, rough: 0.88, seed: 320 + i }); bust(R, [0, 1, 2, 1][s > 0 ? 3 - i : i], { x: s * x, y: SHELLS - 0.53, z: -34.27, rot: Math.PI, k: 1.22, side: i > 1 ? 1 : -1, nod: [0.2, 0.75, -0.35, -0.6][i] }); } });
   const p0 = SHELLS - 6.5 * 0.2773, p1 = SHELLS - 3.5 * 0.2773, w = 1.12; // the panel under a shell is three courses high
   BAYS.forEach((a, i) => onBay(ctx, T, a, g => { for (const e of [-1, 0]) field(g, e * (w - 0.02), p0 + 0.02, (e + 1) * (w - 0.02), p1 - 0.02, 0.03, 330); { const n = g.n, m = g.m, y = (p0 + p1) / 2; g.at(0, y, 0.03); trophy(g, i % 2); g.at(); for (let q = n; q < g.n; q++) { g.P[q * 3] *= 0.93; g.P[q * 3 + 1] = y + (g.P[q * 3 + 1] - y) * 0.9; } if (i > 2) turnOver(g, n, m); }
     g.use(C.carved, { sty: STY.lhCarved }); for (const y of [p0 - 0.005, p1 - 0.025]) for (const e of [-1, 0]) g.box(e * w, y, 0, (e + 1) * w, y + 0.03, 0.05, 'k'); for (const e of [-1, 1]) g.box(e * (w - 0.015) - 0.015, p0 + 0.02, 0, e * (w - 0.015) + 0.015, p1 - 0.02, 0.05, 'ktb'); g.use(0xb6b1a2, { sty: STY.lhCarved, rough: 0.88, seed: 340 + i }); bust(g, [1, 0, 2, 1, 0][i], { y: SHELLS - 0.53, z: 0, k: 1.22, side: i > 2 ? 1 : -1, nod: [0.3, -0.5, 0.15, 0.9, -0.3][i] }); }));
