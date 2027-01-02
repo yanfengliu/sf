@@ -103,14 +103,15 @@ function ease(K, K2, p, q, r) { const d = p[0] - q[0]; if (d <= -r) return; let 
 export class Skin {
   constructor(o) {
     const L = o.L; this.L = L; this.side = new Side(o.side, L, o.W / 2); this.top = new Top(o.top, L); this.nose = new End(o.nose, 1, 1.4); this.roof = new Top(o.roof, L); this.wind = new End(o.wind, 1, 2.8); this.back = o.back ? new End(o.back, -1, 2.8) : null; this.tail = new End(o.tail, -1, 2.8);
-    const k = o.k || {}, T = (v, d) => new Tab(v ?? d, -0.4, L + 0.4, 72); this.kNose = T(k.nose, 0.05); this.kCorner = fix(k.corner ?? 0.09); this.kFender = T(k.fender, 0.1); this.kPillar = fix(k.pillar ?? 0.035); this.kRail = T(k.rail, 0.05); this.kHead = fix(k.head ?? 0.05); this.kBack = fix(k.back ?? 0.04); this.kTail = T(k.tail, 0.05); this.kTailCorner = T(k.tailCorner, 0.08); this.kCowl = T(k.cowl, 0.012); this.base = o.base; this.kBase = fix(0.02);
+    const k = o.k || {}, T = (v, d) => new Tab(v ?? d, -0.4, L + 0.4, 72); this.kNose = T(k.nose, 0.05); this.kCorner = fix(k.corner ?? 0.09); this.kFender = T(k.fender, 0.1); this.kPillar = fix(k.pillar ?? 0.035); this.kRail = T(k.rail, 0.05); this.kHead = fix(k.head ?? 0.05); this.kBack = fix(k.back ?? 0.04); this.kTail = T(k.tail, 0.05); this.kTailCorner = T(k.tailCorner, 0.08); this.kCowl = T(k.cowl, 0.012); this.base = o.base; this.kBase = fix(0.02); this.in0 = o.W * 0.30; this.in1 = o.W * 0.14;
     for (const n of ['A', 'B', 'C', 'E', 'K', 'J', 'Q']) this[n] = new Float64Array(4); this.H = new Float64Array(6);
   }
   // Signed distance (approximate off the surface, exact zero set). Gradient in A[1..3]; E holds side minus top, zero along the fender, pillar and roof edges.
   eval(x, y, s) {
     const { A, B, C, E, K, J, Q } = this; set(K, this.kFender, s);
     this.top.ev(x, y, s, A); this.nose.ev(x, y, s, B); ease(K, this.kCorner, B, A, 0.08); set(Q, this.kNose, s); smax(A, B, Q);
-    if (y > this.base - 0.12) { set(J, this.kRail, s); this.roof.ev(x, y, s, C); this.wind.ev(x, y, s, B); ease(J, this.kPillar, B, C, 0.09); smax(C, B, this.kHead); if (this.back) { this.back.ev(x, y, s, B); smax(C, B, this.kBack); } B[0] = this.base - y; B[1] = 0; B[2] = -1; B[3] = 0; smax(C, B, this.kBase); ease(K, J, A, C, 0.09); set(Q, this.kCowl, s); smin(A, C, Q); }
+    // The cabin stands on a floor of its own below the hood. Towards the flanks that floor sinks out of the round of the shoulder and the joint widens, or the feet of the pillars would leave a crease there with the marks of single cells in it.
+    if (y > this.base - 0.27) { const g = Math.max(0, Math.min(1, (Math.abs(x) - this.in0) / this.in1)), low = g * g * (3 - 2 * g), dl = 6 * g * (1 - g) / this.in1 * Math.sign(x); set(J, this.kRail, s); this.roof.ev(x, y, s, C); this.wind.ev(x, y, s, B); ease(J, this.kPillar, B, C, 0.09); smax(C, B, this.kHead); if (this.back) { this.back.ev(x, y, s, B); smax(C, B, this.kBack); } B[0] = this.base - 0.15 * low - y; B[1] = -0.15 * dl; B[2] = -1; B[3] = 0; smax(C, B, this.kBase); ease(K, J, A, C, 0.09); set(Q, this.kCowl, s); Q[0] += 0.06 * low; Q[1] = 0.06 * dl; smin(A, C, Q); }
     this.tail.ev(x, y, s, B); set(J, this.kTailCorner, s); ease(K, J, B, A, 0.08); set(Q, this.kTail, s); smax(A, B, Q); this.side.ev(x, y, s, B); E[0] = B[0] - A[0]; E[1] = B[1] - A[1]; E[2] = B[2] - A[2]; E[3] = B[3] - A[3]; smax(A, B, K); return A[0];
   }
   // March a ray (origin o, unit direction d pointing inwards, first guess l) to the surface. Result in H: x, y, s and the unit normal.

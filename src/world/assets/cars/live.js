@@ -51,6 +51,9 @@ ${PLACE}
     float climb = -M[2].y, u = hash12(floor(M[3].xz * 7.0) + 5.1) - 0.5, s = abs(climb) > 0.03 ? sign(climb) * (0.36 + 0.14 * u) : u * u * u * 2.6, R = 0.30 + (-aUv.z - 0.65) / 1.5; vec2 d = vec2(sign(position.x) * (0.105 * aUv.w + 0.05), 2.0 * R * aUv.y), t = vec2(cos(s), sin(s));
     place.xz += vec2(d.x * t.x + d.y * t.y, d.y * t.x - d.x * t.y) - d; facing.xz = vec2(facing.x * t.x + facing.z * t.y, facing.z * t.x - facing.x * t.y); }
 #endif
+#ifdef SHADOW
+  if (int(aMat.z + 0.5) == ${KIND.PAINT}) place -= normal.xyz * 0.016; // the body throws its shade from a little inside its skin, or the coarse map draws teeth on every shoulder that the sun only grazes
+#endif
   vFade = tint.a; vec3 w = (M * vec4(place, 1.0)).xyz, n = normalize(mat3(M) * facing);
 #ifndef SHADOW
   vCol = aCol; vTint = tint.rgb; vMat = aMat; vUv = aUv; vObj = vec4(position, aUv.z > -0.9 && aUv.z < -0.6 && abs(position.x) < 0.3 ? 0.33 + (mat3(M) * position).y : position.y); vObjN = normal.xyz; vTurn = mat3(M); // the fourth number: how high over the road, for a wheel too that turns by itself
@@ -108,7 +111,7 @@ void main() {
   if (vFade < 0.999 && faded(uFrameNo)) discard;
   int kind = int(vMat.z + 0.5); float rough = vMat.x / 255.0, metal = vMat.y / 255.0, aux = vMat.w / 255.0, flag = 0.0, oaux = 0.0, ao = 1.0; vec3 N = normalize(vN), n = normalize(vObjN), o = vObj.xyz; float high = vObj.w; if (!gl_FrontFacing) { N = -N; n = -n; }
   vec3 c = lin(mix(vCol.rgb, vTint, vCol.a)); bool letter = vUv.z > -0.5; if (letter) { vec4 t = texture(tDecal, vUv.xy, uMipBias); c = mix(c, t.rgb, t.a); }
-  float id = vCar.x, dirt = dirtOf(vCar), px = length(fwidth(o)), turn = max(length(dFdx(N)), length(dFdy(N))), edge = smoothstep(60.0, 160.0, turn / max(px, 1e-5)), up = sat(n.y), down = sat(-n.y);
+  float id = vCar.x, dirt = dirtOf(vCar), px = length(fwidth(o)), turn = max(length(dFdx(N)), length(dFdy(N))), edge = smoothstep(160.0, 330.0, turn / max(px, 1e-5)), up = sat(n.y), down = sat(-n.y);
   bool wheel = vUv.z > -0.9 && vUv.z < -0.6;
   // The car shades its own lower half: half of what a door sees is the road beside it, and close to the sill that lies in the dark.
   ao = (1.0 - 0.46 * smoothstep(0.80, 0.10, high) * sat(0.65 - n.y)) * (1.0 - 0.55 * smoothstep(0.2, 0.9, down) * smoothstep(0.55, 0.15, high));
@@ -118,13 +121,13 @@ void main() {
     ao = (1.0 - (0.72 - 0.38 * out_) * smoothstep(0.22, 0.62, high)) * mix(0.35, 1.0, smoothstep(-0.9, 0.45, x)); // the upper half stands in the arch
     ao = mix(ao, 1.0, 0.35 * out_ * smoothstep(0.55, 0.25, high));
     if (kind == ${KIND.RUBBER} || (kind == ${KIND.PLAIN} && rough > 0.85)) {
-      float k = sat((r - 0.67) / 0.33), ax = abs(x), d = 1.0, mm = px * 1000.0; c = vec3(0.058, 0.0565, 0.054) * (0.85 + 0.3 * n1); rough = 0.78; metal = 0.0;
+      float k = sat((r - 0.67) / 0.33), ax = abs(x), d = 1.0, mm = px * 1000.0; c = vec3(0.050, 0.049, 0.047) * (0.85 + 0.3 * n1); rough = 0.80; metal = 0.0;
       if (r > 0.962 && ax < 0.93) { // tread: blocks with slanted cuts between four grooves
         float t = a * 13.5 + (ax > 0.56 ? 0.75 * sign(x) + 0.55 * x : ax > 0.19 ? 1.9 * x : 0.0), f = abs(fract(t) - 0.5), g = min(abs(ax - 0.19), abs(ax - 0.56)); d *= 1.0 - 0.7 * seen(0.003, px) * (1.0 - smoothstep(0.03, 0.07, f)) * step(0.19, ax); d *= 1.0 - 0.8 * seen(0.008, px) * (1.0 - smoothstep(0.035, 0.05, g)); c *= 0.85; }
       else { d *= 1.0 - 0.45 * seen(0.0025, px) * (1.0 - smoothstep(0.004, 0.012, min(abs(k - 0.20), abs(k - 0.80)))); d *= 1.0 - 0.35 * seen(0.003, px) * smoothstep(0.81, 0.83, k) * smoothstep(0.95, 0.93, k) * smoothstep(0.25, 0.45, abs(fract(a * 30.0) - 0.5));
         // Raised lettering, read clockwise from outside on both sides of the car
         if (px < 0.006 && k > 0.37 && k < 0.67) { float l = textureLod(tWall, vec2(-sign(n.x) * a / 6.2831853 + id * 7.0, 1.0 - (floor(fract(id * 13.0) * 4.0) + (0.67 - k) / 0.30) * 0.25), max(0.0, log2(px * 1160.0) - 0.4)).r; c *= 1.0 + 0.40 * l; rough = mix(rough, 0.58, l); } c *= 1.0 + 0.35 * smoothstep(0.55, 0.50, abs(k - 0.50)) * seen(0.01, px) - 0.25 * smoothstep(0.90, 0.99, k); }
-      ao *= d; c *= mix(1.0, d, 0.65); float dust = sat((0.10 + 0.20 * n1 + 0.12 * n2 + 0.22 * smoothstep(0.80, 1.0, k) * (1.0 - step(0.962, r)) + 0.15 * smoothstep(0.16, 0.0, k)) * (0.45 + 0.8 * dirt)); c = mix(c, DUST * 0.75, dust * 0.55);
+      ao *= d; c *= mix(1.0, d, 0.65); float dust = sat((0.10 + 0.20 * n1 + 0.12 * n2 + 0.22 * smoothstep(0.80, 1.0, k) * (1.0 - step(0.962, r)) + 0.15 * smoothstep(0.16, 0.0, k)) * (0.45 + 0.8 * dirt)); c = mix(c, DUST * 0.75, dust * 0.34);
     } else { float brake = sat((0.25 + 0.5 * n1 + 0.35 * smoothstep(0.35, 0.60, r) * n2) * (0.5 + dirt)) * (1.0 - 0.6 * out_); // dust of the brakes: brown, in every corner that no brush reaches
       c = mix(c, vec3(0.060, 0.046, 0.034), 0.25 * brake + 0.45 * brake * (1.0 - out_)); rough = mix(max(rough, 0.30), 0.75, 0.6 * brake); c = mix(c, DUST, 0.10 * dirt); if (kind == ${KIND.PAINT}) { metal = max(metal, 0.45); flag = ${FLAG.PAINT}.0; oaux = 0.35 + 0.5 * brake; } }
   } else if (kind == ${KIND.PAINT}) {
@@ -139,7 +142,7 @@ void main() {
     } else { rough = max(rough, 0.25); film *= 0.8; }
     vec3 bent; vec4 mark = marksOn(o, n, vCar, px, bent); N = normalize(N + vTurn * bent); c = mix(c, mark.rgb, mark.a); film = max(film, mark.a); c = mix(c, DUST, film * 0.80 * (1.0 - mark.a)); metal *= 1.0 - film; rough = mix(rough, 0.8, film); dull = max(dull, film * 1.15);
     // A rolled edge mirrors the other side of its gap, not the sky; and where a pixel holds a whole bend, no single image
-    ao *= 1.0 - 0.55 * edge; dull = max(dull, 0.85 * edge); dull = max(dull, 0.8 * smoothstep(0.35, 1.2, turn));
+    ao *= 1.0 - 0.55 * edge; c *= 1.0 - 0.60 * edge; /* and lies in the shade of the panel beside it */ dull = max(dull, 0.85 * edge); dull = max(dull, 0.8 * smoothstep(0.35, 1.2, turn));
     oaux = -1.0 - sat(dull);
   } else if (kind == ${KIND.GLASS}) { flag = ${FLAG.GLASS}.0; rough = 0.05; c = mix(c, DUST, 0.10 * dirt); ao = 1.0; }
   else if (kind == ${KIND.LIGHT}) { oaux = aux * 24.0; rough = 0.3; }
@@ -147,7 +150,7 @@ void main() {
   else if (kind == ${KIND.PLAIN} && aux > 0.7) { // coloured glass of lamps and reflectors: prisms on its inner side throw the light back
     bool flank = abs(n.x) > 0.7; float w = seen(0.0045, px), f = fract((flank ? o.z : o.x) / 0.0042), g = fract(o.y / 0.0084); vec3 t = flank ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0); N = normalize(N + vTurn * (t * (f < 0.5 ? 0.42 : -0.42) + vec3(0.0, g < 0.5 ? 0.16 : -0.16, 0.0)) * w); c *= mix(0.80, 0.42 + 0.95 * abs(f - 0.5) * 2.0, w); rough = mix(0.34, 0.16, w); }
   else if (metal > 0.6) { if (rough > 0.05) { c = mix(c, DUST, 0.25 * dirt * (0.4 + smoothstep(0.7, 0.1, o.y))); rough = sat(rough + 0.15 * dirt); } } // all but the glass of the mirrors
-  else { float n1 = vnoise3(o * 5.0 + id * 11.0), film = filmOn(o, n, dirt, px, id); c *= 0.9 + 0.2 * n1; c = mix(c, vec3(0.055, 0.054, 0.052), (rough > 0.55 && metal < 0.1 && !letter && lum(c) < 0.05 ? 0.15 + 0.45 * vCar.w * (0.4 + 0.6 * up) : 0.0)); c = mix(c, DUST, film * (letter ? 0.35 : 0.40)); } // plastic greys in the sun
+  else { float n1 = vnoise3(o * 5.0 + id * 11.0), film = filmOn(o, n, dirt, px, id); c *= 0.9 + 0.2 * n1; c = mix(c, vec3(0.040, 0.039, 0.038), (rough > 0.55 && metal < 0.1 && !letter && lum(c) < 0.05 ? 0.10 + 0.40 * vCar.w * (0.4 + 0.6 * up) : 0.0)); c = mix(c, DUST, film * (letter ? 0.35 : 0.24)); } // plastic greys in the sun
   if (oaux < -0.5) { float k = floor((-1.0 - oaux) * 31.0 + 0.5) * 128.0 + floor(clamp(high, 0.05, 1.98) * 64.0 + 0.5); oaux = k * k * (64.0 / (4095.0 * 4095.0)); } // both numbers in the twelve bits of aux, see the light pass: how dull the varnish is, how high over the road
   else if (flag == ${FLAG.PAINT}.0) { float k = floor(sat(oaux) * 31.0 + 0.5) * 128.0 + floor(clamp(high, 0.05, 1.98) * 64.0 + 0.5); oaux = k * k * (64.0 / (4095.0 * 4095.0)); }
   writeG(c, N, rough, metal, flag, oaux, ao);
@@ -195,7 +198,7 @@ float roomFor(vec3 p, vec2 half_, float floor_, vec4 wheels) {
   vec2 a = abs(p.xz), b = half_ - vec2(0.22 * smoothstep(half_.y - 0.7, half_.y, a.y), 0.16 * smoothstep(half_.x - 0.5, half_.x, a.x)), i = b - a, j = b + a, e = max(-i, 0.0), h = vec2(floor_) + e.yx, w = mix(vec2(1.05), h, step(0.0, i)); // the corners are round
   vec2 s = 0.5 * (i / sqrt(i * i + w * w) + j / sqrt(j * j + h * h)); float v = 1.0 - sat(s.x) * sat(s.y) * smoothstep(1.25, 0.45, length(e));
   for (int k = 0; k < 2; k++) { vec2 d = vec2(max(abs(a.x - wheels.z) - wheels.w, 0.0), max(abs(p.z - wheels[k]) - 0.055, 0.0)); float u = length(d * vec2(1.25, 0.80)); v *= (1.0 - 0.93 * exp(-u * u / 0.0042)) * (1.0 - 0.38 * exp(-u / 0.16)); }
-  return max(v, 0.012); }
+  return 0.05 + 0.95 * v; } // never all dark: the road outside throws light under the car
 void main() {
   float d = texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r, ns = ign(gl_FragCoord.xy, uFrame); vec3 L = uSun;
   if (vKind > ${FLOOR - 0.5}) { // the far sides of the box, so that every pixel is asked once, from inside it too
@@ -205,11 +208,11 @@ void main() {
     o = vec4(0.0, 0.0, 0.0, mix(1.0, (lit + sky * v) / (lit + sky), vFade)); return; }
   if (d > gl_FragCoord.z * 1.0002) discard; vec3 v = uMacro.w > 0.5 ? uRay * vec3(gl_FragCoord.xy, 1.0) / gl_FragCoord.w : vW - uCam, wp = vW; float dist = length(v); vec3 dir = v / dist, V = -dir, N = normalize(vN), n = N; bool within = dot(N, V) < 0.0; if (within) N = -N;
   float nv = sat(dot(N, V)), f1 = 0.04 + 0.96 * pow(1.0 - nv, 5.0), F = 2.0 * f1 / (1.0 + f1), dirt = dirtOf(vCar), dark = smoothstep(0.55, 0.30, vC.g); // both faces of the sheet
-  vec3 R = reflect(dir, N), c, day = uSunCol * max(L.y, 0.0), sky = uSH[0] * 0.886; const float rough = 0.03; const bool leaf = false; float vis = 1.0; vec3 bounce = vec3(0.0), E = vec3(0.0); vec4 canyon = vec4(0.0), rf = vec4(0.0);
+  vec3 R = reflect(dir, N), c, day = uSunCol * max(L.y, 0.0), sky = uSH[0] * 0.886; const float rough = 0.03; const bool leaf = false; float vis = 1.0; vec3 bounce = vec3(0.0), E = vec3(0.0); vec4 canyon = vec4(0.0);
   if (within) { c = (day * 0.02 + sky * 0.05) * 0.35 / PI; F *= 0.8; } // from inside it mirrors the cabin
   else {
     @AMBIENT@
-    R.y = max(R.y, -0.98); rf = mirror(wp, N, R, 170.0, ns); vec3 q = normalize(vec3(R.x, max(R.y, 0.0) * 0.9 + 0.02, R.z)); c = textureLod(tEnv, vec2(atan(q.z, q.x) / (2.0 * PI), asin(clamp(q.y, -1.0, 1.0)) / PI + 0.5), 0.5).rgb;
+    R.y = max(R.y, -0.98); vec4 rf = mirror(wp, N, R, 170.0, ns); /* this line, letter for letter, is what engine/rays/glass.js looks for: in a recording it sends a ray */ vec3 q = normalize(vec3(R.x, max(R.y, 0.0) * 0.9 + 0.02, R.z)); c = textureLod(tEnv, vec2(atan(q.z, q.x) / (2.0 * PI), asin(clamp(q.y, -1.0, 1.0)) / PI + 0.5), 0.5).rgb;
     float opp = canyon.w > 0.0 ? smoothstep(canyon.w * 1.25 + 0.02, canyon.w * 0.55, max(R.y, 0.0) / max(length(R.xz), 1e-3)) : 0.0; c = mix(c, canyon.rgb, opp * 0.85);
     float below = smoothstep(0.03, -0.03, R.y); if (below > 0.0 && rf.a < 1.0) { float t = max(vObj.y, 0.1) / max(-R.y, 0.015); vec3 g = wp + R * min(t, 40.0) + vec3(0.0, 0.04, 0.0); float lit = L.y > 0.0 ? sunShadow(g, vec3(0.0, 1.0, 0.0), L, ns) : 0.0; c = mix(c, (day * lit + sky * mix(0.2, 0.8, smoothstep(0.1, 1.5, t * length(R.xz)))) * 0.09 / PI, below); } // the road, with the shade that lies on it
     c = mix(c, rf.rgb, rf.a); }
