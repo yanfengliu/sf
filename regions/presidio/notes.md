@@ -87,3 +87,15 @@ Seven small pieces, together 4,600 triangles far and 45,000 near. The generated 
 4. National cemetery (-3911, 236), Fort Winfield Scott (-4838, 29), batteries, Baker Beach.
 
 The large lawns look like gravel today. The quickest gain is a `ground.js` that turns the open map's grass into `lawn` areas and its foot paths into strips on top.
+
+## San Francisco National Cemetery (row 8 of docs/work/not-built.md, 1 January 2027)
+
+29,335 upright headstones and 632 flat markers, the stone wall round it with gates at the five gates of the map, flagpole with flag, monument to the unknown dead, older private monuments beside it. Code: `cemetery/`, page hook `landmarks.js` (copies of one stone need the page, `regions/grounds/field.js`).
+
+Measured: boundary, drives, walks, gates, flagpole and memorial places from the open map; the map's outline reaches past the eastern wall round the Golden Gate Club, there the wall is the boundary; trees and shrubs from the city's trees; heights from the ground the page draws. The stone is the government's (13 in wide, 4 in thick, about 25 in above the grass).
+
+Made by rule: sections are what hangs together between drives and walks (`cemetery/lay.mjs`), rows run along the slope and stand parallel to the drive beside them where that is almost the same; 1.13 m along a row, 2.44 m between rows. Which sections have flat markers is chosen, not known. Guessed: shape of memorial, gate and private monuments.
+
+Weak: the lettering is marks, not letters, on purpose; real sections differ more in their row directions and have a few gaps and replaced stones in other shades; residents may walk between the stones (their map does not know them); no flowers or small flags on graves (Memorial Day is not in the calendar).
+
+Check: `node regions/presidio/cemetery/test.mjs` (no grave in a road, house, tree, on another or outside; count).
