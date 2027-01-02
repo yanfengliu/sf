@@ -18,14 +18,16 @@ function sash(F, s0, s1, y0, y1, d, f, nx, ny, col, op, seed) {
   const g = F.g; g.pen(MAT.TRIM, col, seed, 1); F.box(s0, s0 + f, y0, y1, d - 0.035, d, 'FR'); F.box(s1 - f, s1, y0, y1, d - 0.035, d, 'FL'); F.box(s0 + f, s1 - f, y0, y0 + f * 1.25, d - 0.035, d, 'FT'); F.box(s0 + f, s1 - f, y1 - f, y1, d - 0.035, d, 'FB');
   const a0 = s0 + f, a1 = s1 - f, b0 = y0 + f * 1.25, b1 = y1 - f, m = 0.011; for (let i = 1; i < nx; i++) { const s = a0 + (a1 - a0) * i / nx; F.box(s - m, s + m, b0, b1, d - 0.03, d - 0.006, 'FLR'); } for (let j = 1; j < ny; j++) { const y = b0 + (b1 - b0) * j / ny; F.box(a0, a1, y - m, y + m, d - 0.03, d - 0.006, 'FTB'); }
   if (op.putty) for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) putty(F, i ? a0 + (a1 - a0) * i / nx + m : a0, i + 1 < nx ? a0 + (a1 - a0) * (i + 1) / nx - m : a1, j ? b0 + (b1 - b0) * j / ny + m : b0, j + 1 < ny ? b0 + (b1 - b0) * (j + 1) / ny - m : b1, d);
-  pane(F, a0, a1, b0, b1, d - 0.026, op);
+  pane(F, a0, a1, b0, b1, d - 0.026, op, kindOf(op) << 3 | (op.putty ? 128 : 0)); // its bars stand there: low bits 0, see glass.js
 }
 // Panes of old wooden sashes sit in putty: a slope a centimetre wide all round, from the wood down to the glass, painted over with the sash. Where two of them cross in a corner, the one in front shows, which is the mitre.
 function putty(F, s0, s1, y0, y1, d) {
   const u = d - 0.008, v = d - 0.0255, w = 0.0105, l = Math.hypot(w, u - v), side = (a, b, c, e, t, y) => F.g.quad(F.p(a[0], a[1], u), F.p(b[0], b[1], u), F.p(c[0], c[1], v), F.p(e[0], e[1], v), [(F.t[0] * t * (u - v) + F.out[0] * w) / l, y * (u - v) / l, (F.t[1] * t * (u - v) + F.out[2] * w) / l]);
   side([s0, y0], [s0, y1], [s0 + w, y1], [s0 + w, y0], 1, 0); side([s1, y0], [s1, y1], [s1 - w, y1], [s1 - w, y0], -1, 0); side([s0, y0], [s1, y0], [s1, y0 + w], [s0, y0 + w], 0, 1); side([s0, y1], [s1, y1], [s1, y1 - w], [s0, y1 - w], 0, -1);
 }
-const frameId = (op, w) => ({ dh: 1, cas: 2, sl: 3, fx: 4, tri: 5 }[op.k] || 1) | (Math.min(7, op.k === 'fx' && w.nx > 1 ? w.nx * Math.max(1, Math.round((op.s1 - op.s0) / (w.mull || 1.5))) : w.nx || 1) << 3) | ((w.ny || 1) > 1 ? 64 : 0);
+const kindOf = op => ({ dh: 1, cas: 2, sl: 3, fx: 4, tri: 5 }[op.k] || 1);
+// How a window is divided, and in bit 7 whether its glass is from before the war (glass.js). A slider has been put in later.
+const frameId = (op, w) => (w.putty && op.k !== 'sl' && !op.coat ? 128 : 0) | kindOf(op) | (Math.min(7, op.k === 'fx' && w.nx > 1 ? w.nx * Math.max(1, Math.round((op.s1 - op.s0) / (w.mull || 1.5))) : w.nx || 1) << 3) | ((w.ny || 1) > 1 ? 64 : 0);
 const pack332 = c => (c[0] >> 5) << 5 | (c[1] >> 5) << 2 | c[2] >> 6;
 // ---- arches. An opening is always cut square; the wall then fills its two upper corners down to the arch. how: 'round' or 'seg' (a flat segment of a circle); wall: { mat, col, sd, board }
 // Tiles or shingles on the pitched parts of a roof, and their colour. rc: the roof from the air
@@ -73,7 +75,7 @@ export function windowUnit(F, op, w, lod) {
   } else if (w.sill) { g.pen(MAT.TRIM, w.trimCol, sd, 0); F.box(s0 - 0.05, s1 + 0.05, y0 - 0.06, y0 + 0.006, -r - 0.045, 0.05, lod ? 'FT' : 'FLRTB'); /* it reaches under the frame, or bricks show between the two */ }
   if (!A && !w.trim && op.wing && w.lay) soldiers(F, s0, s1, y1, op.wing, w.lay, sd);
   if (lod) { pane(F, s0, s1, y0, y1, -r, { ...op, glass: col }, frameId(op, w)); return; }
-  const f = w.stile || 0.045, mid = y0 + H * (w.split || 0.5); op.putty = w.putty;
+  const f = w.stile || 0.045, mid = y0 + H * (w.split || 0.5); op.putty = w.putty && op.k !== 'sl' && !op.coat;
   if (op.k === 'dh') { sash(F, s0, s1, mid - 0.018, y1, -r, f, w.nx || 1, w.ny || 1, col, op, sd); sash(F, s0, s1, y0, mid + 0.018, -r - 0.036, f, w.lx || 1, w.ly || 1, col, op, sd); }
   else if (op.k === 'cas') { const n = Math.max(1, Math.round(W / 0.62)); for (let i = 0; i < n; i++) sash(F, s0 + W * i / n, s0 + W * (i + 1) / n, y0, y1, -r - (i % 2) * 0.004, f, w.nx || 1, w.ny || 1, col, op, sd); }
   else if (op.k === 'sl') { const m = s0 + W * (sd % 3 === 0 ? 0.36 : 0.5), a = (sd & 1) ? 0.03 : 0; sash(F, s0, m + 0.02, y0, y1, -r - a, f * 0.75, 1, 1, col, op, sd); sash(F, m - 0.02, s1, y0, y1, -r - (0.03 - a), f * 0.75, 1, 1, col, op, sd); }
