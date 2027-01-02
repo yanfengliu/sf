@@ -82,7 +82,7 @@ Four people who are in no street and in no list: a grandmother, a grandfather, a
 
 # Hands at work, and the light of a room
 
-Made for the film (`showcase.md`, part H): somebody's hands and face may fill the picture at a twentieth of the speed. Every act says in the first lines of its file what it takes in `on`; `poses.js` has the sizes that hold if nothing is said. This section says where things are, what they promise, and what is missing.
+Made to be seen from close by, as in the film of one minute (`showcase.md`): somebody's hands and face may fill the picture. Every act says in the first lines of its file what it takes in `on`; `poses.js` has the sizes that hold if nothing is said. This section says where things are, what they promise, and what is missing.
 
 ## The light of a room
 
