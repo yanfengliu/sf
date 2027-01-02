@@ -1,8 +1,8 @@
 import { shade } from '../../src/world/assets/landmarks/mesh.js';
 import { STY, plain } from '../../src/world/assets/landmarks/styles.js';
 import { ISLAND, ROCKS, W, arc, flip } from './palace-plan.js';
-import { length, pieces, skin, walk, wave } from './palace-shore.js';
-import { clump, cushion, dice, fern, mix, pick, settle } from './plants.js';
+import { away, length, pieces, skin, walk, wave } from './palace-shore.js';
+import { agapanthus, clump, cushion, dice, fern, mix, pick, settle } from './plants.js';
 
 // The palace's side of the lagoon of the Palace of Fine Arts: the boulders of its shore, ground cover that hangs over them, ferns and sedges on the bark, the island, stakes with a rope, stone desks that tell the story.
 // Places: palace-plan.js. Shapes and colours: photographs (notes.md). Heights of the banks: laser scan of 2023, 2.3 to 2.5 m behind the boulders; the water stands at 1.64 m.
@@ -39,6 +39,17 @@ function growth(Gs) {
     for (const o of [1.05, 1.95, 2.9]) { const k = R(); if (k < 0.17) put(o, (X, Z, y) => fern(G, R, X, Z, y, { high: 0.5, wide: 0.9, n: 9, cols: FERN })); else if (k < 0.26) put(o, (X, Z, y) => cushion(G, R, X, Z, y, { r: 0.42 + 0.3 * R(), h: 0.3 + 0.2 * R(), n: 96, leaf: 0.095, cols: R() < 0.5 ? DARK : GREY })); else if (k < 0.46) put(o, (X, Z, y) => clump(G, R, X, Z, y, { high: 0.48, wide: 0.75, n: 38, thick: 0.0064, cols: R() < 0.5 ? GOLD : DEW })); else if (k < 0.54) put(o, (X, Z, y) => cushion(G, R, X, Z, y, { r: 0.4 + 0.3 * R(), h: 0.13 + 0.08 * R(), n: 60, leaf: 0.08, cols: MAT })); }
   });
 }
+// Taller things before the two colonnades, in thickets with gaps between them: bushes of several heads, New Zealand flax with its stiff swords, lilies of the Nile in flower. k: share of the leaves, for the version from afar
+const BUSH = [[0x2e4220, 0x4c6a2e], [0x39521f, 0x6b8634], [0x33462b, 0x5c7548]], FLAX = [[0x37461f, 0x5c7032, 0x8f9a52], [0x3f2f22, 0x664633, 0x8c6b48]], FREE = [[-71.4, 34.5], [-72.7, 33.3], [-69.2, 27.8], [69.2, 27.8]];
+function tall(Gs, k = 1) {
+  const R = dice(47), L = length(ROCKS); walk(ROCKS, 1.35, (x, z, nx, nz, s) => {
+    const G = Gs[min(Gs.length - 1, floor(s / L * Gs.length))], roll = [R(), R(), R(), R()], thick = wave(s * 0.21 + 1.3, s * 0.083) * 0.6 + 0.4 * wave(s * 0.57, s * 0.31 + 2); if (Math.abs(x) < 39 && z > -6) return; // the shore before the rotunda stays low
+    const o = 1.0 + 1.7 * roll[0], px = x + nx * o, pz = z + nz * o; if (FREE.some(([a, b]) => hypot(px - a, pz - b) < 2.6) || LINES.some(l => away(l, px, pz) < 1.0) || roll[1] > 0.25 + 1.1 * thick) return; const [X, Z] = W(px, pz), y = 2.34;
+    if (roll[2] < 0.24) clump(G, R, X, Z, y, { high: 1.25 + 0.7 * roll[3], wide: 1.5 + 0.5 * roll[3], n: max(9, Math.round(38 * k)), thick: 0.024 / Math.sqrt(k), cols: FLAX[roll[3] < 0.72 ? 0 : 1], bow: 0.35 });
+    else if (roll[2] < 0.46) for (let i = 0; i < 3; i++) { const [a, b] = W(px + 1.1 * (R() - 0.5), pz + 1.1 * (R() - 0.5)); agapanthus(G, R, a, b, y, { high: 0.8 + 0.2 * R(), stems: 3 + floor(5 * R()), col: roll[3] < 0.7 ? 0x6a74bb : 0xd9dbd2, k }); }
+    else { const cols = BUSH[floor(roll[3] * 2.99)], r = 0.62 + 0.5 * R(); for (let i = 0; i < 4; i++) { const a = i * 1.9 + 6 * R(), d = i ? r * 0.75 : 0, [u, v] = W(px + d * cos(a), pz + d * sin(a)), q = i ? r * (0.55 + 0.3 * R()) : r; cushion(G, R, u, v, y - 0.05, { r: q, h: q * (1.05 + 0.45 * R()), n: Math.round(230 * q * k), leaf: 0.115 / Math.sqrt(k), cols }); } }
+  });
+}
 function island(G) { const R = dice(43); walk([...ISLAND, ISLAND[0]], 1.35, (x, z, nx, nz) => { for (const o of [0.25, 1.15]) { const [X, Z] = W(x + nx * (o + 0.3 * R()), z + nz * (o + 0.3 * R())), k = R(); if (k < 0.5) clump(G, R, X, Z, 1.8, { high: 0.66, wide: 0.95, n: 40, thick: 0.007, cols: R() < 0.5 ? GOLD : DEW }); else if (k < 0.75) fern(G, R, X, Z, 1.85, { high: 0.6, wide: 1, cols: FERN }); else cushion(G, R, X, Z, 1.8, { r: 0.5, h: 0.45, n: 96, leaf: 0.095, cols: DARK }); } }); }
 // The mass of those plants from afar.
 function rows(step) { const L = []; walk(ROCKS, step * 1.2, (x, z, nx, nz, s) => { const q = wave(s * 0.9, s * 0.31), h = 0.33 + 0.16 * q, col = mix(0x5c6a35, 0x77833f, wave(s * 1.7, s)); L.push([[0.55, -0.2, 0.6], [0.95, h * 0.8, 0.9], [2.0, h, 1], [3.1, h * 0.8, 0.9], [3.5, -0.2, 0.6]].map(([o, k, l], j) => [x + nx * o, z + nz * o, 2.36 + 0.05 * o + k, mix(shade(col, l), 0x6a5240, j === 2 ? 0.2 : 0.35), l])); }); return L; }
@@ -51,7 +62,7 @@ function desks(G) { for (const [x, z, d] of [[69.2, 27.8, 90], [-69.2, 27.8, -90
 
 export default (ctx, near) => {
   const put = (name, G, o) => ctx.put(name, settle(G), o);
-  const S = rows(2.6); if (!near) { const G = ctx.geo(), M = ctx.geo(); bank(G, 3.1, [0x7a7367, 0x5f5b4c], 0); desks(G); skin(M, S); far(M, 2.6); put('boulders from afar', G); put('plants from afar', M); return; }
+  const S = rows(2.6); if (!near) { const G = ctx.geo(), M = ctx.geo(); bank(G, 3.1, [0x7a7367, 0x5f5b4c], 0); desks(G); skin(M, S); far(M, 2.6); tall([M], 0.08); put('boulders from afar', G); put('plants from afar', M); return; }
   const A = ctx.geo(), B = ctx.geo(), I = ctx.geo(), J = ctx.geo(), L = ctx.thin(), P = Array.from({ length: PARTS }, () => ctx.geo()); bank(A, 2.4, [0x5f5846, 0x4b4536], 0.12); boulders(B); desks(A); fence(L); growth(P); island(I); far(J, 2.6);
-  put('bank', A); put('boulders', B); P.forEach((G, i) => { const M = ctx.geo(); skin(M, pieces(S, PARTS)[i]); put('plants from afar ' + i, M, { until: 13 }); put('plants ' + i, G, { feature: 0.064 }); }); put('island from afar', J, { until: 13 }); put('island', I, { feature: 0.064 }); ctx.wires('stakes and rope', L, { round: true });
+  put('bank', A); put('boulders', B); const T = Array.from({ length: PARTS }, () => ctx.geo()); tall(T); T.forEach((G, i) => put('bushes and flax ' + i, G, { feature: 0.12 })); P.forEach((G, i) => { const M = ctx.geo(); skin(M, pieces(S, PARTS)[i]); put('plants from afar ' + i, M, { until: 13 }); put('plants ' + i, G, { feature: 0.064 }); }); put('island from afar', J, { until: 13 }); put('island', I, { feature: 0.064 }); ctx.wires('stakes and rope', L, { round: true });
 };

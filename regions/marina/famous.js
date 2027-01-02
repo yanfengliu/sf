@@ -10,7 +10,7 @@ export default [
   { ...PALACE, id: 'fine-arts-terraces', at: [-2541.88, -142.31], ground: 2.8, r: 38.5, top: 9.6, free: true, ring: ngon(-2541.88, -142.31, 38, 32), open: () => import('./fine-arts-terraces.js') },
   { ...PALACE, id: 'fine-arts-north', at: AT(68.1, -0.3), ground: 2.8, r: 53.4, top: 22.9, over: [[-2575.3, -168.4], [-2546, -247.6]], ring: arm(1), open: () => import('./fine-arts-north.js') },
   { ...PALACE, id: 'fine-arts-south', at: AT(-68.1, -0.3), ground: 2.8, r: 53.4, top: 22.9, over: [[-2514.4, -65.9], [-2512, -41.5]], ring: arm(-1), open: () => import('./fine-arts-south.js') },
-  { ...PALACE, id: 'fine-arts-garden', name: 'Lagoon of the Palace of Fine Arts', at: AT(0, 47), ground: 1.6, r: 131, top: 3.2, free: true, walls: [], open: () => import('./fine-arts-garden.js') },
+  { ...PALACE, id: 'fine-arts-garden', name: 'Lagoon of the Palace of Fine Arts', at: AT(0, 47), ground: 1.6, r: 131, top: 4.6, free: true, walls: [], open: () => import('./fine-arts-garden.js') },
   { ...PALACE, id: 'fine-arts-lakeside', name: 'Lagoon of the Palace of Fine Arts', at: AT(0, 47), ground: 1.6, r: 131, top: 3.2, free: true, walls: [], open: () => import('./fine-arts-lakeside.js') },
   { ...PALACE, id: 'fine-arts-hall', text: 'Exhibition hall of 1915, for decades the home of the Exploratorium\nArchitect: Bernard Maybeck', at: AT(0, -30), ground: 2.8, r: 134.5, top: 18, over: [[-2608.5, -106.3]], ring: HALL, walls: [HALL], open: () => import('./fine-arts-hall.js') },
 ];

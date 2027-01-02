@@ -23,6 +23,7 @@ Sheets G3, H3, H4, I4. Owner: `region:marina`. Places are `x, z` in metres. Phot
 | `plants.js` | single plants made of triangles, for places where one stands right in front of them; other regions may use it |
 | `palace-plan.js` | plan of the grounds in the palace's axes: shore, paths, beds, trees; `ground.js`, `trees.js`, `things.js` read it |
 | `fine-arts-far.js`, `palace-night.js` | far versions, night lighting |
+| `fountain/` | the jet in the lagoon and the lagoon's own water; see "The jet in the lagoon" |
 
 ### Measured
 Frame: origin −2541.88, −142.31 (middle of the rotunda), turned 99.45°; x runs north along the lagoon, z east towards the water; the plan is the same on both sides of x = 0. Heights in metres above the sea. Source: laser points of 2023 unless something else is said; photographs give the parts between.
@@ -48,7 +49,7 @@ All in `data/raw/photos/landmarks/fine-arts*`, with authors in `credits.json`. B
 - One lone flowering plant or two stand on the edge of the lawn instead of in a bed.
 - Willows of the south lawn and of the rotunda stand in as olives until the plants session has a willow (wish 399).
 - Gunnera, sedges and ferns are drawn as single leaves; closer than a metre their edges are straight, and the leaves of the low bushes are diamonds.
-- No swans or ducks, no jet of water at (−2458, −60).
+- No swans or ducks.
 
 ### Decisions
 - Seven separate entries instead of one (rotunda, terraces, two colonnades, hall, two gardens): each keeps its own sunlight map and is drawn far or near by itself.
@@ -59,6 +60,26 @@ All in `data/raw/photos/landmarks/fine-arts*`, with authors in `credits.json`. B
 - Every plant goes through `settle` (0.74 of its colour): beside the page's lawns and trees the colours of photographs look bleached. On the stage they look too dark, because the stage has a bright floor.
 - The tree island is missing in the city's shore line; `ground.js` lays it over the water.
 - White paths of the first version were wrong: the paving is exposed-aggregate concrete under the rotunda and dark asphalt round the lagoon.
+
+## The jet in the lagoon
+
+One jet, 5.0 m high, at palace (−95.2, 68.8), which is (−2458.6, −59.7) in the city; water at 1.64 m. Measured in the photographs *San Francisco (39226585170)* and *(39226593540)* and the aerial picture: mouth 0.33 m above the water, column 7 cm wide at the mouth, 21 cm in the middle, crown 40 to 50 cm, veil of falling water 1.1 m wide at the foot, white water 2.5 m wide with ragged patches, single bubbles out to 4 m.
+
+| file in `fountain/` | what |
+| --- | --- |
+| `flight.js` | where every drop is at a given second: strands that leave the mouth, tear into clots and beads, sway in the wind, fall; the splash where they land. All of it follows from the second alone, so a film recorded in pieces fits together |
+| `light.js` | the light a clear drop sends on, towards and away from the sun |
+| `index.js` | `Fountain`: two textures with all drops, drawn as streaks behind and before the stream, the stream itself, mist, the mirror card |
+| `foot.js` | where it comes down: fourteen waves that run out, rings of single drops, foam, water that boils |
+| `lagoon.js` | the lagoon's water from close by: its own share of the ponds' mesh with a material of its own |
+| `drift.js` | leaves and twigs that float |
+| `place.js` | what the city loads within 400 m (`near` in `src/world/jets.list.js`); farther off the old streaks stay |
+| `test.mjs` | what must hold without a page: no seam in the clock, height, speed of the waves, the gust on the beat |
+| `stage.js` | the piece alone: `stage.html?asset=../../../regions/marina/fountain/stage&region=marina` |
+
+- Another fountain can use it: an entry of `src/world/jets.list.js` gets `jet: { up, mouth, at, wide, breeze, foot, wild }` (height in metres, radius and height of the mouth, width, breeze in m/s, radius of the boil, how wild it is there) and `near`, a module whose `open(engine, fountain)` builds `new Fountain(engine, fountain)`.
+- The clock is the city's, modulo 256 seconds. A gust bends the jet at second 234.4, which is the strong beat of the film's shot.
+- The page draws 2,200 strands of 24 drops and 12,288 drops of the splash, a recording 10,880 and 65,536.
 
 ## For the film
 - Baker Street at the horseshoe hedge, eye (−2424.5, 3.7, −98.8) towards (−2541.9, 24, −142.3): gunnera in front, the rotunda in the water, sun from the left until noon.

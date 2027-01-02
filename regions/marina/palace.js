@@ -7,15 +7,17 @@ import { frame } from '../../src/world/assets/landmarks/parts.js';
 export const TAU = Math.PI * 2, RAD = Math.PI / 180, PAL = frame(-2541.88, -142.31, 99.45 * RAD);
 const cos = Math.cos, sin = Math.sin, H = Math.hypot;
 
-// Cast concrete tinted ochre, red-brown on the outer shafts of the rotunda. Big blocks: courses 2.1 m high on the piers, half of that on the terraces, 1.04 m in the vaults.
-plain('pfaWall', 'stone', { joint: [2.55, 2.1, 0.028, 0.45], weather: [0.3, 0.45, 0.2, 0.75] });
-plain('pfaBase', 'stone', { joint: [1.9, 1.05, 0.022, 0.42], weather: [0.34, 0.85, 0.24, 0.75] });
-plain('pfaVault', 'stone', { joint: [1.1, 1.04, 0.016, 0.34], weather: [0.28, 0.1, 0.16, 0.6] });
-plain('pfaCast', 'concrete', { weather: [0.26, 0.42, 0.2, 0.75] });
-plain('pfaCarved', 'concrete', { weather: [0.26, 0.2, 0.26, 0.75] });
-plain('pfaShaft', 'concrete', { joint: [0, 2.75, 0.02, 0.4], weather: [0.34, 0.4, 0.18, 0.75] });
-plain('pfaDome', 'concrete', { joint: [1, 0, 0.012, 0.28], weather: [0.2, 0.7, 0.12, 0.2] });
-export const C = { wall: 0xb8936b, cast: 0xb79066, light: 0xbf9e75, dark: 0x7f6241, base: 0xad8b62, red: 0xa67161, leaf: 0xb99669, dome: 0xcdc7b6, flash: 0xc9c6bd, panel: 0xe2d2ae, rib: 0xbd8d52, stucco: 0xc0a68c, soil: 0x4d4632 };
+// Cast concrete tinted ochre, brick red on the outer shafts of the rotunda. Big blocks: courses 2.1 m high on the piers, half of that on the terraces, 1.04 m in the vaults.
+// Sixty years of fog and rain on it: dirt runs down below the cornices (LEDGES: height above the sea, how far down), soot sits in the hollows, dust and lichen on what lies open. What `fine` means says src/world/assets/landmarks/fine.js.
+const LEDGES = [37.1, 3.2, 30.0, 3.8, 19.9, 3.0, 9.4, 2.4], UPPER = [37.1, 3.2, 30.0, 3.8, 24.05, 3.0, 19.4, 1.7], AGED = { of: 'stone', pit: 0.3, sand: 0.8, soot: 0.75, grow: 0.7 };
+plain('pfaWall', 'stone', { joint: [2.55, 2.1, 0.02, 0.42], weather: [0.3, 0.38, 0.2, 0.75], more: [0, 0.12, 0, 0.62, ...LEDGES], fine: { ...AGED, mortar: 0.05, chip: 0.25, foot: [3.0, 1.1] } });
+plain('pfaBase', 'stone', { joint: [1.9, 1.05, 0.018, 0.42], weather: [0.32, 0.6, 0.24, 0.75], more: [0, 0.13, 0, 0.7, ...LEDGES], fine: { ...AGED, soot: 0.85, grow: 0.85, lichen: 0.2, mortar: 0.05, chip: 0.4, foot: [2.9, 1.5] } });
+plain('pfaVault', 'stone', { joint: [1.1, 1.04, 0.014, 0.34], weather: [0.28, 0.1, 0.16, 0.6], more: [0, 0.06, 0, 0], fine: { ...AGED, soot: 0.3, grow: 0.3 } });
+plain('pfaCast', 'stone', { weather: [0.26, 0.34, 0.2, 0.75], more: [0, 0, 0, 0.6, ...UPPER], fine: { ...AGED, soot: 0.9, grow: 0.75 } });
+plain('pfaCarved', 'stone', { weather: [0.26, 0.2, 0.26, 0.75], more: [0, 0, 0, 0.35, ...UPPER], fine: { ...AGED, soot: 0.95, grow: 0.9 } });
+plain('pfaShaft', 'stone', { joint: [0, 2.75, 0.016, 0.36], weather: [0.34, 0.36, 0.18, 0.75], more: [0, 0.05, 0, 0.42, 25.0, 3.0, 17.6, 2.4], fine: { ...AGED, soot: 0.4, grow: 0.5, foot: [3.0, 1.3] } });
+plain('pfaDome', 'stone', { joint: [1, 0, 0.010, 0.16], weather: [0.16, 0.28, 0.1, 0.2], fine: { ...AGED, pit: 0.2, soot: 0.3, grow: 0.5 } });
+export const C = { wall: 0xb58d60, cast: 0xb68b5c, light: 0xbf9a6c, dark: 0x7b5c3a, base: 0xab865a, red: 0x88543c, leaf: 0xb8925f, dome: 0xefe6d2, box: 0xb29d7f, flash: 0xc9c3b2, panel: 0xe2d2ae, rib: 0xc08a48, stucco: 0xc2a27c, soil: 0x4d4632 };
 export const S = STY;
 
 // ---- small things that repeat ----
@@ -72,11 +74,12 @@ export function keys(G, P, y0, h, w, d, col, { every = 0, ends = 0.25, out = 0, 
 }
 
 // ---- columns ----
+const lit = (c, k) => { const f = s => Math.min(255, Math.round((c >>> s & 255) * k)) << s; return ((c & 0xff000000) | f(0) | f(8) | f(16)) >>> 0; }; // a packed colour, k times as light
 // Shaft at the writer's origin with n real flutes that run out round at both ends; entasis from a third of its height.
 export function fluted(G, y0, y1, r0, r1, { n = 24, deep = 0.085, end = 0.24, from = 0, to = n, mid = 1 } = {}) {
-  const h = y1 - y0, Y = [y0, y0 + end]; for (let i = 1; i <= mid; i++) Y.push(y0 + end + (h - 2 * end) * i / (mid + 1)); Y.push(y1 - end, y1); const R = y => { const t = Math.max(0, (y - y0) / h - 0.3) / 0.7; return r0 - (r0 - r1) * t ** 1.4; }, p = TAU / n, f = 0.24, o = G.n, W = (to - from) * 6, ao = G.ao;
-  Y.forEach((y, l) => { const r = R(y), d = l === 0 || l === Y.length - 1 ? 0 : deep * r; for (let i = from; i < to; i++) for (let k = 0; k < 6; k++) { const t = k < 2 ? 0 : (k - 2) / 3, a = i * p + (k === 0 ? 0 : k === 1 ? p * f : p * (f + (1 - f) * t)), q = r - d * sin(Math.PI * t), dq = k < 2 ? 0 : -d * Math.PI * cos(Math.PI * t), da = q * p * (1 - f), m = H(da, dq) || 1, c = cos(a), s = -sin(a), nr = da / m, nt = -dq / m; G.ao = Math.round(ao * (1 - 0.42 * sin(Math.PI * t) * (d ? 1 : 0))); G.v(q * c, y, q * s, nr * c + nt * s, 0, nr * s - nt * c, a * r, y); } });
-  G.ao = ao; for (let l = 0; l + 1 < Y.length; l++) for (let i = 0; i < to - from; i++) for (const k of [0, 2, 3, 4]) { const a = o + l * W + i * 6 + k; G.t(a, a + 1, a + W + 1); G.t(a, a + W + 1, a + W); }
+  const h = y1 - y0, Y = [y0, y0 + end]; for (let i = 1; i <= mid; i++) Y.push(y0 + end + (h - 2 * end) * i / (mid + 1)); Y.push(y1 - end, y1); const R = y => { const t = Math.max(0, (y - y0) / h - 0.3) / 0.7; return r0 - (r0 - r1) * t ** 1.4; }, p = TAU / n, f = 0.24, o = G.n, W = (to - from) * 6, ao = G.ao, body = G.C, edge = lit(body, 1.13); // the edges between the flutes are rubbed pale by the weather
+  Y.forEach((y, l) => { const r = R(y), d = l === 0 || l === Y.length - 1 ? 0 : deep * r; for (let i = from; i < to; i++) for (let k = 0; k < 6; k++) { const t = k < 2 ? 0 : (k - 2) / 3, a = i * p + (k === 0 ? 0 : k === 1 ? p * f : p * (f + (1 - f) * t)), q = r - d * sin(Math.PI * t), dq = k < 2 ? 0 : -d * Math.PI * cos(Math.PI * t), da = q * p * (1 - f), m = H(da, dq) || 1, c = cos(a), s = -sin(a), nr = da / m, nt = -dq / m; G.ao = Math.round(ao * (1 - 0.42 * sin(Math.PI * t) * (d ? 1 : 0))); G.C = k < 2 ? edge : body; G.v(q * c, y, q * s, nr * c + nt * s, 0, nr * s - nt * c, a * r, y); } });
+  G.ao = ao; G.C = body; for (let l = 0; l + 1 < Y.length; l++) for (let i = 0; i < to - from; i++) for (const k of [0, 2, 3, 4]) { const a = o + l * W + i * 6 + k; G.t(a, a + 1, a + W + 1); G.t(a, a + W + 1, a + W); }
 }
 // Flat pilaster face in the plane z from x0 to x1 with n flutes cut into it.
 export function flutedFace(G, x0, x1, y0, y1, z, n, { deep = 0.07, edge = 0.13, end = 0.2 } = {}) {
