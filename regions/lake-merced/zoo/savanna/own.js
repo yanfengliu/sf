@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { FLAG, gMaterial } from '../../../../src/engine/materials.js';
 import { Tiles } from '../../../../src/engine/batch.js';
 import { compiled } from '../../../../src/engine/common.js';
-// Kinds, as make.js writes them: 0 wood, 1 leaf, 2 stone, 3 hay, 4 a card with a spray of cypress.
+// Kinds, as make.js writes them: 0 wood, 1 leaf, 2 stone, 3 hay, 4 a card with a spray of cypress, 5 the great rocks, which are sprayed concrete modelled and stained like granite.
 const VERT = /* glsl */`
 in vec3 position; in vec4 normal, aCol, aKind; in vec2 uv;
 out vec3 vT; flat out vec2 vK;
@@ -11,7 +11,7 @@ out vec3 vT; flat out vec2 vK;
 out vec4 vC; out float vAo;
 #endif
 void main() {
-  vec2 k = floor(aKind.xy * 255.0 + 0.5); vK = k; int kind = int(k.x); vec3 p = position, q = p; float turn = floor(uv.x / 10.0), a = uv.x - turn * 10.0; vT = kind == 0 ? vec3(cos(a), sin(a), 0.0) * turn * 0.001 + vec3(0.0, 0.0, uv.y) : vec3(uv, 0.0); // of wood the angle and the radius come in one number
+  vec2 k = floor(aKind.xy * 255.0 + 0.5); vK = k; int kind = int(k.x); vec3 p = position, q = p; float turn = floor(uv.x / 10.0), a = uv.x - turn * 10.0; vT = kind == 0 || kind == 5 ? vec3(cos(a), sin(a), 0.0) * turn * 0.001 + vec3(0.0, 0.0, uv.y) : vec3(uv, 0.0); // of wood and of the great rocks the angle and the radius come in one number
 #ifdef LEAF
   if (kind != 3) { float ph = dot(position, vec3(3.1, 4.7, 2.3)), w = (kind == 1 ? 0.007 : 0.010) * (0.3 + uWind.z), s0 = sin(uTime * 7.0 + ph) * 0.6 + sin(uTime * 2.3 + ph * 0.31), s1 = sin(uPrevTime * 7.0 + ph) * 0.6 + sin(uPrevTime * 2.3 + ph * 0.31); vec3 d = vec3(uWind.x, 0.35, uWind.y) * w; p += d * s0; q += d * s1; }
 #endif
@@ -29,10 +29,13 @@ const FRAG = HEAD + /* glsl */`
 float low(vec3 q) { return vnoise3(q); }
 // How high wood stands at a place: c on the round of the limb, v along it, in metres. bark: 0 bare and grey, 1 under bark. f1, f2: how much of the finer and the finest can be seen
 float wood(vec2 c, float v, float s, float bark, float f1, float f2, out float crack, out float fibre) {
-  float bend = low(vec3(c * 7.0, v * 1.7 + s)) - 0.5, a = low(vec3(c * 58.0 + bend * 2.0, v * 2.3 + s * 3.0)), b = f2 > 0.0 ? low(vec3(c * 165.0, v * 6.5 + s)) : 0.5, r = abs(low(vec3(c * 19.0 + bend * 2.4, v * 0.75 + s * 7.0)) - 0.5), m = smoothstep(0.34, 0.62, low(vec3(c * 5.0 + 3.0, v * 0.9 + s)));
+  float bend = low(vec3(c * 7.0, v * 1.7 + s)) - 0.5, a = low(vec3(c * 58.0 + bend * 2.0, v * 2.3 + s * 3.0)), b = f2 > 0.0 ? low(vec3(c * 165.0, v * 6.5 + s)) : 0.5, r = abs(low(vec3(c * 23.0 + bend * 1.6, v * 0.26 + s * 7.0)) - 0.5), m = smoothstep(0.34, 0.62, low(vec3(c * 5.0 + 3.0, v * 0.9 + s)));
   crack = (1.0 - smoothstep(0.010, 0.060, r)) * mix(m, 0.6, bark); fibre = 0.62 * a + 0.38 * mix(0.5, b, f2); float bare = 0.0045 * fibre * f1 - 0.011 * crack; if (bark < 0.01) return bare;
   float p = abs(low(vec3(c * 24.0 + bend * 3.0, v * 2.6 + s * 5.0)) - 0.5); return mix(bare, 0.016 * smoothstep(0.02, 0.20, p) + 0.004 * fibre * f1 - 0.006 * crack, bark); }
-float grain(vec3 q, float px) { float h = 0.030 * low(q * 7.3) + 0.0135 * low(q * 19.0 + 4.0) + 0.0052 * low(q * 53.0 + 9.0) * sat(1.5 - px * 45.0), n = sat(1.4 - px * 130.0); if (n > 0.0) h += n * (0.0021 * low(q * 148.0) + 0.0009 * low(q * 330.0)); return h - 0.020 * (1.0 - smoothstep(0.0, 0.022, abs(low(q * 3.7 + 30.0) - 0.5))); }
+float grain(vec3 q, float px) { float h = 0.030 * low(q * 7.3) + 0.0135 * low(q * 19.0 + 4.0) + 0.0052 * low(q * 53.0 + 9.0) * sat(1.5 - px * 45.0), n = sat(1.4 - px * 130.0); if (n > 0.0) h += n * (0.0021 * low(q * 148.0) + 0.0009 * low(q * 330.0)); return h - 0.012 * (1.0 - smoothstep(0.0, 0.012, abs(low(q * vec3(2.1, 3.9, 2.1) + 30.0) - 0.5))) * smoothstep(0.42, 0.62, low(q * 2.9 + 12.0)); }
+// Broad swellings, joints that run on for metres (two sets of planes, a little crooked, closed here and there), hollows, the marks of the trowel, sand. joint: 1 in the depth of one
+float crag(vec3 q, float px, out float joint) { float w1 = low(q * 0.9 + 7.0) - 0.5, w2 = low(q * 2.6 + 3.0) - 0.5, a = dot(q, vec3(0.16, 0.97, 0.19)) / 1.25 + 0.42 * w1 + 0.10 * w2, b = dot(q, vec3(0.78, 0.12, -0.61)) / 1.9 + 0.40 * w1 - 0.10 * w2, open = smoothstep(0.34, 0.60, low(q * 0.8 + 31.0)); float j = min(abs(fract(a) - 0.5) * 1.25, abs(fract(b) - 0.5) * 1.9 + 0.05 * (1.0 - open)), wide = 0.010 + 0.034 * open * low(q * 3.1 + 17.0); joint = (1.0 - smoothstep(wide * 0.3, wide, j)) * (0.35 + 0.65 * open);
+  return 0.110 * low(q * 1.5 + 5.0) + 0.030 * low(q * vec3(3.4, 6.5, 3.4)) + 0.017 * low(q * vec3(9.0, 13.0, 9.0)) + 0.0095 * low(q * 31.0) * sat(1.5 - px * 26.0) + 0.0036 * low(q * 90.0) * sat(1.4 - px * 80.0) - 0.060 * joint; }
 void main() {
   float s = vK.y * 0.37, px = length(fwidth(vWorld)) * 0.6, ao = vAo; vec3 alb = light(vC.rgb), N = normalize(vN), N0 = N;
   if (int(vK.x) == 0) {
@@ -41,7 +44,11 @@ void main() {
     float h = wood(c, vT.z, s, bark, f1, f2, cr, fi), hx = wood(c + t2 * e, vT.z, s, bark, f1, f2, c1, f3), hy = wood(c, vT.z + e, s, bark, f1, f2, c1, f3), k = smoothstep(0.006, 0.05, R) * sat(1.6 - px * 22.0); vec2 g = clamp(vec2(hx - h, hy - h) / e, -1.6, 1.6) * k; N = normalize(N - T * g.x - B * g.y);
     float broad = low(vec3(c * 3.3 + 5.0, vT.z * 0.8 + s)), streak = low(vec3(c * 30.0, vT.z * 0.5 + s * 2.0)); alb *= (0.66 + 0.62 * mix(0.5, fi, k)) * (0.84 + 0.32 * broad); alb = mix(alb, alb * vec3(1.10, 0.90, 0.72), 0.60 * smoothstep(0.48, 0.78, streak) * (1.0 - bark)); alb = mix(alb, vec3(0.345, 0.325, 0.295) * (0.75 + 0.5 * fi), 0.30 * sat(N0.y * 1.2) * (1.0 - bark)); alb *= 1.0 - 0.74 * cr * k; ao *= 1.0 - 0.5 * cr * k;
     float li = smoothstep(0.60, 0.72, low(vWorld * 6.3 + 3.0)) * smoothstep(0.42, 0.60, low(vWorld * 37.0)) * sat(0.6 + N0.y); alb = mix(alb, vec3(0.27, 0.285, 0.185), 0.45 * li * k); writeG(alb, N, 0.90, 0.0, ${FLAG.DEFAULT}.0, 0.0, ao); return; }
-  vec3 q = vWorld + s * 3.7; const vec2 k = vec2(1.0, -1.0); float e = max(0.0022, px * 0.75), h0 = grain(q + k.xyy * e, px), h1 = grain(q + k.yyx * e, px), h2 = grain(q + k.yxy * e, px), h3 = grain(q + k.xxx * e, px); vec3 g = (k.xyy * h0 + k.yyx * h1 + k.yxy * h2 + k.xxx * h3) / (4.0 * e); g -= N * dot(g, N); N = normalize(N - clamp(g, -1.5, 1.5)); float h = (h0 + h1 + h2 + h3) * 0.25;
+  const vec2 k = vec2(1.0, -1.0); if (int(vK.x) == 5) {
+    vec3 q = vWorld; float e = max(0.006, px * 0.8), j0, j1, h0 = crag(q + k.xyy * e, px, j0), h1 = crag(q + k.yyx * e, px, j1), h2 = crag(q + k.yxy * e, px, j1), h3 = crag(q + k.xxx * e, px, j1); vec3 g = (k.xyy * h0 + k.yyx * h1 + k.yxy * h2 + k.xxx * h3) / (4.0 * e); g -= N * dot(g, N); N = normalize(N - clamp(g, -1.6, 1.6)); float h = (h0 + h1 + h2 + h3) * 0.25 - 0.12, up = N0.y;
+    float warm = low(q * 1.1 + 40.0), fine = low(q * 37.0), mid = low(q * 8.0 + 15.0), st = 0.55 * low(vec3(vT.xy * 6.5, vT.z * 0.28 + s)) + 0.45 * low(vec3(vT.xy * 21.0, vT.z * 0.50 + s * 3.0)), stain = smoothstep(0.47, 0.64, st + 0.30 * (low(q * 0.55 + 3.0) - 0.5)) * smoothstep(0.95, 0.60, up);
+    alb *= clamp(0.96 + 1.1 * h, 0.70, 1.20) * (0.80 + 0.22 * fine + 0.18 * mid); alb *= mix(vec3(0.95, 0.99, 1.03), vec3(1.08, 0.97, 0.84), smoothstep(0.35, 0.72, warm)); alb *= mix(vec3(1.0), vec3(0.46, 0.43, 0.415), 0.80 * stain); alb = mix(alb, vec3(0.42, 0.345, 0.245), 0.40 * smoothstep(0.50, 0.95, up) * (0.5 + 0.5 * warm)); float li = smoothstep(0.58, 0.68, low(q * 3.9 + 9.0) + 0.16 * (fine - 0.5)) * sat(0.25 + up); alb = mix(alb, vec3(0.275, 0.275, 0.215) * (0.7 + 0.6 * fine), 0.45 * li); alb *= 1.0 - 0.55 * j0; ao *= (1.0 - 0.45 * j0) * (0.82 + 0.18 * smoothstep(-0.05, 0.03, h)); writeG(alb, N, 0.93, 0.0, ${FLAG.DEFAULT}.0, 0.0, ao); return; }
+  vec3 q = vWorld + s * 3.7; float e = max(0.0022, px * 0.75), h0 = grain(q + k.xyy * e, px), h1 = grain(q + k.yyx * e, px), h2 = grain(q + k.yxy * e, px), h3 = grain(q + k.xxx * e, px); vec3 g = (k.xyy * h0 + k.yyx * h1 + k.yxy * h2 + k.xxx * h3) / (4.0 * e); g -= N * dot(g, N); N = normalize(N - clamp(g, -1.5, 1.5)); float h = (h0 + h1 + h2 + h3) * 0.25;
   float n1 = low(q * 4.1), n2 = low(q * 27.0), sp = sat(1.5 - px * 240.0); alb *= clamp(0.70 + 22.0 * (h - 0.012), 0.35, 1.35) * (0.84 + 0.32 * n1); if (sp > 0.0) alb *= 1.0 + sp * (0.50 * smoothstep(0.62, 0.80, low(q * 410.0)) - 0.42 * smoothstep(0.64, 0.80, low(q * 290.0 + 7.0)));
   float li = smoothstep(0.56, 0.68, low(q * 5.2 + 9.0) + 0.16 * (n2 - 0.5)) * sat(0.35 + N0.y * 1.1), ye = smoothstep(0.70, 0.78, low(q * 8.7 + 21.0) + 0.14 * (n2 - 0.5)) * sat(N0.y + 0.2); alb = mix(alb, vec3(0.315, 0.315, 0.250) * (0.72 + 0.56 * n2), 0.55 * li); alb = mix(alb, vec3(0.36, 0.235, 0.055) * (0.7 + 0.6 * n2), 0.50 * ye); ao *= 0.72 + 0.28 * smoothstep(-0.004, 0.022, h); writeG(alb, N, 0.93, 0.0, ${FLAG.DEFAULT}.0, 0.0, ao); }`;
 const LEAVES = HEAD + SPRAY + /* glsl */`
@@ -62,5 +69,5 @@ export class Things {
   }
   show(on) { this.on = on; for (const t of this.sets) for (const m of t.meshes) m.visible = on; }
   // While these stand, the coarse ones of famous.js hide: no size is small enough for them any more (until, in landmarks/stream.js).
-  update(near) { if (!this.here) return; if (near !== this.on) this.show(near); const w = this.sf.dress?.landmarks?.works?.list.find(w => w.id === 'savanna'); for (const v of [w?.near, w?.far]) if (v?.until && v.hides !== near) { v.hides = near; v.names.forEach((n, i) => { if (n === 'savanna from afar') v.until[i] = near ? 1e-6 : 0; }); } }
+  update(near) { if (!this.here) return; if (near !== this.on) this.show(near); for (const w of this.sf.dress?.landmarks?.works?.list ?? []) if (w.id === 'savanna' || w.id === 'savanna-rocks') for (const v of [w.near, w.far]) if (v?.until && v.hides !== near) { v.hides = near; v.names.forEach((n, i) => { if (n.endsWith('from afar')) v.until[i] = near ? 1e-6 : 0; }); } }
 }

@@ -19,14 +19,17 @@ function railing(G, W, line, near) {
     G.use(WHITE, { sty: STY['zoo-paint'], rough: 0.45 }); if (near) { G.tube(a[0], FLOOR + 1.12, a[1], b[0], FLOOR + 1.12, b[1], 0.032, 0.032, 10, true); G.tube(a[0], FLOOR + 0.22, a[1], b[0], FLOOR + 0.22, b[1], 0.018, 0.018, 8); } else { G.beam(a[0], FLOOR + 1.12, a[1], b[0], FLOOR + 1.12, b[1], 0.06); G.beam(a[0], FLOOR + 0.22, a[1], b[0], FLOOR + 0.22, b[1], 0.04); }
     if (near) { W.use(WHITE, 0.5); const m = round(L / 0.115); for (let k = 1; k < m; k++) { const x = a[0] + ux * L * k / m, z = a[1] + uz * L * k / m; W.seg(x, FLOOR + 0.22, z, x, FLOOR + 1.1, z, 0.0065); } } }
 }
+// The rocks and the stones along both shores. make(): gives a heap to put the next group into; fine: for own.js, which draws them close by
+export function rocks(make, fine) {
+  const tall = l => l.map(([x, z, r, foot, top]) => [x, z, r, top - foot + 0.5, foot - 0.5]), put = f => { const G = make(); G.at(0, 0, 0, 0); f(G); }; put(G => crag(G, tall(WEST), level, fine, 2)); put(G => crag(G, tall(EAST), level, fine, 3));
+  if (fine) put(G => { rim(G, SHORE, level, fine, { s0: 0.22, s1: 0.62, seed: 5, keep: (x, z) => hypot(x + 7481.4, z - 7714.6) > 1.7 && hypot(x + 7476.6, z - 7714.8) > 1.1 }); rim(G, NORTHSHORE, level, fine, { s0: 0.24, s1: 0.7, seed: 8, keep: (x, z) => hypot(x + 7476, z - 7693) > 2.2 }); });
+}
 export default (ctx, near) => {
-  const G = ctx.geo(), W = ctx.thin(); G.at(0, 0, 0, 0); const tall = l => l.map(([x, z, r, foot, top]) => [x, z, r, top - foot + 0.5, foot - 0.5]);
-  crag(G, tall(WEST), level, near, 2); crag(G, tall(EAST), level, near, 3); for (const l of [...SOUTHRAIL, ...NORTHRAIL]) railing(G, W, l, near);
+  const C = ctx.geo(), G = ctx.geo(), W = ctx.thin(); G.at(0, 0, 0, 0); rocks(() => C, false); ctx.put('rocks from afar', C); for (const l of [...SOUTHRAIL, ...NORTHRAIL]) railing(G, W, l, near);
   // the two mouths of the passages under the banks: dark between their rocks
   for (const [x, z, a, w] of [[-7495.3, 7712.2, 0.62, 2.5], [-7455.9, 7703.3, -0.18, 2.5]]) { const s = x < -7475 ? 1 : -1, ux = cos(a), uz = -sin(a) * -1; G.at(x, 5.7, z, Math.atan2(-uz, ux)); G.use(0x17140f, { sty: STY.dark, rough: 1, ao: 0.3 }); G.box(-0.3, 0, -w / 2, 0.3, 2.5, w / 2); G.use(0xa99f8c, { sty: STY['zoo-cast'], rough: 0.92 }); for (const e of [-1, 1]) G.box(s * 0.16 - 0.3, -0.5, e * (w / 2 + 0.16) - 0.16, s * 0.16 + 0.3, 2.62, e * (w / 2 + 0.16) + 0.16); G.box(s * 0.17 - 0.3, 2.42, -w / 2 - 0.34, s * 0.17 + 0.3, 2.9, w / 2 + 0.34); G.at(0, 0, 0, 0); }
-  rim(G, SHORE, level, near, { s0: 0.22, s1: 0.62, seed: 5, keep: (x, z) => hypot(x + 7481.4, z - 7714.6) > 1.7 && hypot(x + 7476.6, z - 7714.8) > 1.1 }); rim(G, NORTHSHORE, level, near, { s0: 0.24, s1: 0.7, seed: 8, keep: (x, z) => hypot(x + 7476, z - 7693) > 2.2 });
   // between the rocks: agaves, clumps of straps, a few yuccas
   const P = near ? ctx.geo() : G, R = dice(51); P.at(0, 0, 0, 0); const BED = [[-7493.6, 7704.6], [-7495.8, 7703], [-7498.2, 7700.6], [-7496.4, 7698.4], [-7499.6, 7697.2], [-7494.2, 7700.6], [-7500.6, 7694], [-7497.4, 7692], [-7466, 7706.4], [-7461.9, 7706.1], [-7471.2, 7706.9], [-7465, 7712.6], [-7461.2, 7711.6], [-7468.6, 7713.9], [-7459.4, 7710.4], [-7493.9, 7717], [-7497.4, 7718.2], [-7454, 7706.6], [-7453.4, 7701.6]];
   BED.forEach(([x, z], i) => { const y = level(x, z), k = i % 5; if (!near) { P.use(k ? 0x51652f : 0x6f8a72, { sty: STY['hill-leaf'], rough: 0.8 }); P.lathe(x, z, [[0.55, y - 0.1], [0.45, y + 0.4], [0, y + 0.7]], 6); return; } if (k === 1) agave(P, x, y, z, 0.75 + 0.4 * R(), i + 3); else if (k === 3 && i < 8) yucca(P, x, y, z, 1.1 + 0.9 * R(), 0.62, i + 9); else for (let j = 0; j < 4; j++) straps(P, x + 0.9 * (R() - 0.5), y, z + 0.9 * (R() - 0.5), R, 0.55 + 0.35 * R(), 0); }); void PI; void shade;
-  if (near) ctx.put('plants of the island', P, { feature: 0.12 }); ctx.put('rocks and deck', G); ctx.wires('bars of the railing', W, { round: true, feature: 0.02 });
+  if (near) ctx.put('plants of the island', P, { feature: 0.12 }); ctx.put('deck', G); ctx.wires('bars of the railing', W, { round: true, feature: 0.02 });
 };
