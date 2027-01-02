@@ -10,6 +10,7 @@ export const PARTS = {
   cats: async (sf, soft) => { const c = await (await import('./assets/cats.js')).town(sf, soft); return (dt, clock) => c.update(dt, clock); }, // on garden walls and before street doors, none in busy streets; hidden while a film runs
   zoo: async (sf, soft) => (await import('../../regions/lake-merced/zoo/live.js')).open(sf, soft), // the meadow of the zoo's Savanna with its grass and its animals, fetched within 230 m of it
   leaves: async (sf, soft) => { await (await import('./assets/trees.js')).closeUp?.(sf, soft); }, // every leaf by itself in the crowns next to the lens, fallen ones round the trees
+  harbours: async (sf, soft) => (await import('../../regions/marina/harbour/near.js')).open(sf, soft), // the yacht harbours of the Marina and South Beach and the floating homes of Mission Creek, built once somebody comes within 2.6 km of one
 };
 
 const nap = ms => new Promise(ok => setTimeout(ok, ms)), quiet = () => new Promise(ok => globalThis.requestIdleCallback ? requestIdleCallback(ok, { timeout: 2000 }) : setTimeout(ok, 20));
