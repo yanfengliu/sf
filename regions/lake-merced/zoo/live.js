@@ -10,7 +10,7 @@ export class Zoo {
     })().catch(e => console.error('[sf] the zoo', e)).then(() => { this.done = true; });
   }
   // A film asks what is still to come before it takes its first picture of a place (src/app/film/clock.js); it gets all of it at once.
-  missing() { if (this.gap() > NEAR) return 0; this.fetch(); if (this.field?.here) this.field.live = 1; return this.done ? 0 : 1; }
+  missing() { if (this.gap() > NEAR) return 0; this.fetch(); if (this.field?.here) this.field.live = 1; return this.done ? this.herd?.missing?.() ?? 0 : 1; }
   update(dt, clock) { if (!this.coming && this.gap() < NEAR) this.fetch(); this.field?.update(dt); this.things?.update(this.gap() < CLOSE); this.herd?.update?.(dt, clock); }
 }
 export async function open(sf, soft) { const zoo = sf.zoo = new Zoo(sf, soft); if (!soft && zoo.gap() < NEAR) await zoo.fetch(); return (dt, clock) => zoo.update(dt, clock); }
