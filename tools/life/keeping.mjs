@@ -3,7 +3,7 @@
 //   node tools/life/keeping.mjs [--day 190]
 import fs from 'node:fs'; import path from 'node:path'; import assert from 'node:assert/strict';
 import { ROOT, args, memory } from './open.mjs'; import { lights } from './lights.mjs'; import { unpack } from '../bake/pack.mjs';
-import { sheetsNear } from '../../src/world/sheets.js'; import { Stream, PIECE } from '../../src/world/life/stream.js'; import { Kept, apart } from '../../src/world/life/kept.js'; import { keptFree, standing } from '../../src/app/film/free.js'; import { onRoad, shownOf, sizeOf } from '../../src/app/film/road.js'; import { Driving } from '../../src/world/life/driving.js'; import { Cabs } from '../../src/world/life/cabs.js';
+import { sheetsNear } from '../../src/world/sheets.js'; import { Stream, PIECE } from '../../src/world/life/stream.js'; import { Kept, apart } from '../../src/world/life/kept.js'; import { keptFree, standing } from '../../src/app/film/free.js'; import { onRoad, shownOf, sizeOf } from '../../src/app/film/road.js'; import { BIKES, Driving } from '../../src/world/life/driving.js'; import { Cabs } from '../../src/world/life/cabs.js';
 const LIFE = path.join(ROOT, 'public/world/life'), read = f => unpack(fs.readFileSync(path.join(LIFE, f))), has = f => fs.existsSync(path.join(LIFE, f)), hyp = Math.hypot;
 
 { // the measure by itself
@@ -53,5 +53,13 @@ for (const day of days) {
     const was = run(S, T0, long, line, r, false), is = run(S, T0, long, line, r, true), again = run(S, T0, long, line, r, false), cast = was.at.filter((_, i) => i % 2 === 0).slice(0, 12).map(([x, z]) => [x, z, T0 - 20, T0 + long + 1]), crowd = run(S, T0, long, line, r, true, cast), plain = run(S, T0, long, line, r, false, cast), ok = crowd.through.size <= plain.through.size * 0.2 && crowd.leaps <= was.leaps && !crowd.near.size && !is.near.size && is.leaps <= was.leaps && is.came <= was.came && is.went <= was.went + 1 && is.round.size >= was.round.size * 0.6 && again.near.size === was.near.size; if (!ok) bad++;
     console.log(`${ok ? 'ok ' : 'BAD'} ${day} ${name}: in the place ${was.near.size} → ${is.near.size} (nearest ${is.low.toFixed(1)} m of ${r}), round it ${was.round.size} → ${is.round.size}, came ${was.came} → ${is.came}, went ${was.went} → ${is.went}, leaps ${was.leaps} → ${is.leaps}, afterwards ${again.near.size}; ${cast.length} guests, somebody stands in or walks through one ${plain.through.size} → ${crowd.through.size} times`);
   }
+}
+// The same for cars: nobody drives under a lens that moves low over a street, the traffic round it stays, and without the wish they come again
+for (const day of days) {
+  const T0 = Math.round(((16.1 + 20) % 24) * 3600), long = 6.6, r = 16, eye = t => [-1181.34 + 6.12 * t / long, 65 + 3 * t / long, 2737.46 + 41.6 * t / long], lens = keptFree({ a: { kind: 'free', way: 'camera', r, of: 'cars' } }, { lens: eye, ground: () => 60, length: long, until: t => 1000 + t }), roads = await read('roads.bin'), D = new Driving({ reach: 1100, most: 800 }), Y = new Driving({ ...BIKES, wheels: true }); assert.ok(lens.length === 1 && lens[0].lens.length > 10 && !lens[0].line);
+  for (const w of [D, Y]) { if (L) w.setLights(L, 0); w.addRoads(roads); w.zero = T0; w.off = 1000 - T0; } Y.other = D; D.other = Y; for (let k = Math.floor(T0 / 1200) - 2; k <= Math.floor((T0 + long) / 1200); k++) { const it = await read(`drives/${day}/${k}.bin`), w = it.find(i => i.name === 'bikes'); D.addTrips(k, it); if (w) Y.addTrips(k, [w]); }
+  const look = kept => { for (const w of [D, Y]) w.keepFree(kept ? lens : []); const [x0, , z0] = eye(0), near = new Set(), round = new Set(); D.jump(T0, x0, z0); for (let T = T0; T <= T0 + long - 1; T += .1) { D.step(T, x0, z0, null); const t = D.t - T0; if (t > long) break; const [x, , z] = eye(Math.max(0, t)); for (const w of [D, Y]) for (const c of w.cars) { const d = Math.min(hyp(c.x - x, c.z - z), hyp(c.rx - x, c.rz - z)); if (d < r) near.add(c.key); if (d < 250) round.add(c.key); } } return { near, round }; };
+  const was = look(false), is = look(true), again = look(false), ok = !is.near.size && is.round.size >= was.round.size * .6 && [...was.near].every(k => again.near.has(k)); if (!ok) bad++;
+  console.log(`${ok ? 'ok ' : 'BAD'} ${day} under the lens over Steiner Street: ${was.near.size} → ${is.near.size} drive within ${r} m of it, ${was.round.size} → ${is.round.size} within 250 m, afterwards ${again.near.size}`);
 }
 console.log(memory()); if (bad) { console.error(`${bad} places are not kept free`); process.exit(1); }

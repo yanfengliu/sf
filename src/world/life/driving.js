@@ -9,6 +9,7 @@
 //   D.tracks                           streetcars, light rail and cable cars on their rails (rails.js); D.railsAt: the time of this look
 //   D.lines                            the buses among them, by the timetable (lines.js); their vehicle in `come` is -1 - number in D.models
 //   D.invite(list)                     vehicles that a film puts on the road (app/film/cast.js). They keep to their own timetable and the page draws them, but everybody here drives as if they were one of them
+//   D.keepFree(list)                   the way of a film's lens, under which nobody drives while it lasts
 //   D.show(list)                       those of them that the page draws as it draws the city's own: bicycles and who rides them, trucks that stand at a door
 //   const Y = new Driving({ reach, most, folk, wheels: true });   Y.other = D; D.other = Y;        those on bicycles, on the same streets (roads.js, Paths; trips: the item `bikes` of a part). D.jump and D.step take them along, then Y.out is what Y.step would have returned.
 //                                      Both see each other: cars pass with room to spare or stay behind (beside), whoever turns lets those go first who ride straight on (hooks), and at junctions the same rules hold for all (empty, yields)
@@ -17,7 +18,7 @@ import { roll } from '../../life/rand.js'; import { act } from '../../life/acts.
 export const STATE = 15, TICK = 0.1, AHEAD = 1; const hyp = Math.hypot, clamp = (v, a, b) => v < a ? a : v > b ? b : v, R7 = (what, a, b = 0) => roll(7, what, a, b);
 // How far from the camera people on bicycles ride and how many at most: the same for the page and for the tests. From above a street is seen over half a kilometre, and a bicycle with its rider is still four pixels high there.
 export const BIKES = { reach: 480, most: 160 };
-const RUN = 26 /* seconds of driving before a jump shows */, PART = 1200, STOP = 2.1 /* how hard one brakes, m/s² */, LOOK = 75, NEAR = 170 /* nearer than this nobody comes or goes while one looks */, HARD = -6, LEAN = 3 /* seconds a change of lanes takes at full speed, never less than nine metres */;
+const RUN = 26 /* seconds of driving before a jump shows */, FILM = 560 /* metres: nobody from farther away comes near the lens of a film in that time and the seconds it lasts */, PART = 1200, STOP = 2.1 /* how hard one brakes, m/s² */, LOOK = 75, NEAR = 170 /* nearer than this nobody comes or goes while one looks */, HARD = -6, LEAN = 3 /* seconds a change of lanes takes at full speed, never less than nine metres */;
 export const SIZE = Object.fromEntries(SPECS.map(o => [o.name, { L: o.L, W: o.W, wb: o.wb, fo: (o.L - o.wb) / 2, go: 1.7 }])); for (const n of ['cargovan', 'flatbed']) SIZE[n] = { ...SIZE.van, go: 1.2 };
 // Trucks and taxis with a model of their own (assets/vehicles/work.js): the page draws them the way it draws the buses (fleet.js), and in `come` they are numbered like those.
 export const MADE = new Set(['boxtruck', 'stepvan', 'garbage', 'taxi']); for (const n of MADE) { const F = TRUCKS[n], s = F.sections[0]; SIZE[n] = { L: F.length, W: F.width, wb: s.guides[1] - s.guides[0], fo: s.guides[0] - s.ends[0], go: F.kind === 'small' ? 1.7 : 1.2 }; }
@@ -36,7 +37,7 @@ function clearTails(c, b) {
 }
 
 export class Driving {
-  constructor({ reach = 1100, most = 900, folk = null, wheels = false } = {}) { Object.assign(this, { reach, most, folk, wheels, shown: [], lost: [] /* slots of a film that the page does not know to be empty yet */, other: null, low: Math.min(300, reach / 2), out: null, R: null, radius: reach, parts: new Map(), railsAt: 0, off: 0, T: 0, t: 0, x: 0, z: 0, look: null, zero: 0, live: false, stats: { came: 0, went: 0, arrived: 0, crossed: 0, red: 0, hard: 0, freed: 0, lost: 0 } }); this.models = []; this.cast = []; this.lines = new Lines(this); this.tracks = new Rails(this); this.clear(); }
+  constructor({ reach = 1100, most = 900, folk = null, wheels = false } = {}) { Object.assign(this, { reach, most, folk, wheels, shown: [], lens: [] /* where the lens of a film is (keepFree) */, barred: new Set() /* whose trips it leaves out */, lost: [] /* slots of a film that the page does not know to be empty yet */, other: null, low: Math.min(300, reach / 2), out: null, R: null, radius: reach, parts: new Map(), railsAt: 0, off: 0, T: 0, t: 0, x: 0, z: 0, look: null, zero: 0, live: false, stats: { came: 0, went: 0, arrived: 0, crossed: 0, red: 0, hard: 0, freed: 0, lost: 0 } }); this.models = []; this.cast = []; this.lines = new Lines(this); this.tracks = new Rails(this); this.clear(); }
   clear() { for (const c of this.shown) { c.slot = -1; c.x = NaN; c.run = 0; } if (this.R) for (const p of this.R.list) { p.q.length = 0; p.tail = null; p.side = null; } this.cars = []; this.free = []; this.top = 0; this.leaving = []; this.trips = []; this.busy = new Map(); this.turns = new Map(); this.strips = new Map(); this.head = new Int32Array(4096).fill(-1); this.next = new Int32Array(8192); this.marks = []; this.marked = 0; this.seen1 = []; this.beat = 0; for (const P of this.parts.values()) { P.at = 0; P.start = 0; } this.lines.clear(); this.tracks.clear(); this.onTrack = []; this.tardy = []; this.in1 = new Map(); this.in1at = -9; for (const c of this.cast) { c.piece = c.prev = null; c.locks.length = 0; } }
   addRoads(items) {
     this.bridge = this.wheels ? null : bridge(items);
@@ -126,7 +127,17 @@ export class Driving {
 
   // ---- the clock
   jump(T, x = this.x, z = this.z) {
-    const o = !this.wheels && this.other?.R ? this.other : null; this.set(T, x, z); o?.set(T, x, z); if (!this.R) return; while (this.t < T - 1e-6) { this.tick(0.2); o?.tick(0.2); } this.quiet = false; if (o) o.quiet = false;
+    const W = !this.wheels && this.other?.R ? [this, this.other] : [this], end = Math.max(-Infinity, ...this.lens.map(q => q.lens.at(-1)[2])) - this.off, warm = () => { for (const w of W) { if (this.lens.length) w.radius = Math.min(w.reach, FILM); w.set(T, x, z); } if (!this.R) return; while (this.t < T - 1e-6) for (const w of W) w.tick(0.2); for (const w of W) w.quiet = false; };
+    for (const w of W) w.barred.clear(); warm(); if (!this.R) return;
+    for (let k = 0, n = 1; n && k < 6 && end > T; k++) { n = 0; while (this.t < end) for (const w of W) n += w.spy(); for (const w of W) w.out = null; warm(); } // a film: everybody drives on to its end while nobody looks; who comes under its lens is left out, and so on until nobody does
+  }
+  // list: [{ lens: [[x, z, second by the clock of the page], …], r }]: while a film lasts nobody drives within r metres of the place where its lens is at that moment. To be told before the jump to its beginning; []: no film any more.
+  keepFree(list) { this.lens = list; if (!list.length) this.barred.clear(); }
+  // One step that nobody sees. How many came under the lens?
+  spy() {
+    this.out = { come: [], go: [], buses: [], signs: [], n: 0, states: this.buffer ??= new Float32Array(STATE * 4096) }; this.tick(TICK); let n = 0; const t = this.t + this.off;
+    for (const { lens: L, r } of this.lens) { let i = L.length - 2; while (i > 0 && L[i][2] > t) i--; const a = L[i], b = L[i + 1] ?? a; if (t < a[2] - 0.2 || t > b[2] + 0.2) continue; const u = clamp((t - a[2]) / (b[2] - a[2] || 1), 0, 1), x = a[0] + (b[0] - a[0]) * u, z = a[1] + (b[1] - a[1]) * u; for (const c of this.cars) { if (!(Math.abs(c.x - x) < r + 12 && Math.abs(c.z - z) < r + 12)) continue; const dx = c.rx - c.x, dz = c.rz - c.z, k = clamp(((x - c.x) * dx + (z - c.z) * dz) / (dx * dx + dz * dz || 1), 0, 1); if (hyp(c.x + dx * k - x, c.z + dz * k - z) < r && !this.barred.has(c.key)) { this.barred.add(c.key); n++; } } }
+    return n;
   }
   set(T, x, z) {
     // Far from the bridge, keep the original order of departures and
@@ -191,7 +202,7 @@ export class Driving {
   // Which side one has to be on before the next turn within 180 m: 0 left, 1 no matter, 2 right.
   side(L, k, n) { if (this.bridge && turnoff(L, k)) return 2; const { R } = this; let d = 0; for (let j = k; j < n - 1 && d < 180; j++) { const w = R.turn(L[j], L[j + 1]); if (w !== TURN.ahead) return w === TURN.right ? 2 : 0; d += R.len[L[j + 1] >> 1]; } return 1; }
   enter(e, t) {
-    const { P, i, k } = e, { R } = this, bus = e.way ? this.lines.model(e.line) : null, f = bus ? 0 : P.first[i], l = bus ? e.way.links[k] : P.links[f + k]; if (this.in[l >> 1] < (bus ? 1 : 2) || this.cars.length >= this.most * (bus ? 1.3 : 1.15)) return; const size = bus ? this.lines.sizes.get(bus) : P.sizes[P.d.dv[i]], key = bus ? busKey(e.r) : (this.wheels ? 2e7 : 0) + P.part * 65536 + i, links = bus ? e.way.links : P.links.subarray(f, P.first[i + 1]), n = R.lanes(l), side = this.side(links, k, e.n), st = bus ? e.way.stops[e.j] : null, lane = n < 2 ? 0 : st?.k === k ? Math.min(n - 1, st.lane) : side === 2 ? n - 1 : side === 0 ? 0 : bus ? n - 1 : Math.min(n - 1, Math.floor(R7('lane', key, l) * n)), p = R.lane(l, lane); if (p.len < 6 || R.narrow(l) && !this.alone(l)) return;
+    const { P, i, k } = e, { R } = this, bus = e.way ? this.lines.model(e.line) : null, f = bus ? 0 : P.first[i], l = bus ? e.way.links[k] : P.links[f + k]; if (this.in[l >> 1] < (bus ? 1 : 2) || this.cars.length >= this.most * (bus ? 1.3 : 1.15)) return; const size = bus ? this.lines.sizes.get(bus) : P.sizes[P.d.dv[i]], key = bus ? busKey(e.r) : (this.wheels ? 2e7 : 0) + P.part * 65536 + i, links = this.barred.has(key) ? null : bus ? e.way.links : P.links.subarray(f, P.first[i + 1]); if (!links) return; const n = R.lanes(l), side = this.side(links, k, e.n), st = bus ? e.way.stops[e.j] : null, lane = n < 2 ? 0 : st?.k === k ? Math.min(n - 1, st.lane) : side === 2 ? n - 1 : side === 0 ? 0 : bus ? n - 1 : Math.min(n - 1, Math.floor(R7('lane', key, l) * n)), p = R.lane(l, lane); if (p.len < 6 || R.narrow(l) && !this.alone(l)) return;
     // A deferred admission in the very short portal junction would put
     // a slow car in front of drivers already moving at freeway speed.
     if (!this.quiet && !bus && P.gate?.[i] && this.bridge.portal.has(l)) return;
