@@ -34,6 +34,7 @@ Frame: origin −2541.88, −142.31 (middle of the rotunda), turned 99.45°; x r
 - **Exhibition hall.** Same middle of the circle. Inner wall 114.8, cornice at 13.9 to 14.35, parapet 15.3; roof in three strips to 18.05, 19.62 and a ridge of 20.46; outer wall 155.98; ends at ±56.7° with five arches. Doors along the inner wall at 0, ±7.9, ±49.4, ±69.2, ±89.1, ±108.8 m.
 - **Lagoon.** Water at 1.64. Boulders along the rotunda and the colonnades, bank behind them 2.3 to 2.55; a stone kerb along Baker Street, 2.03 to 2.18. Path round the lagoon 4 m wide. The horseshoe path between colonnade and hall lies at 102.9 to 106.1 from the middle of the circle. Two flights of steps to Bay Street: 3.52 to 4.29 (5 risers) and 4.36 to 4.86 (3 risers), 6.2 m wide.
 - **Trees.** 81 trees and 49 bushes, each where the scan shows its crown, with its height and radius (tallest 34 m, behind the north end).
+- **Colours.** From *San Francisco (39226585170)*, *(39226593540)* and *Palace of Fine Arts (16794p)*, each patch against a grey thing in the same light: walls and mouldings warm ochre (red 1.4 to 1.9 times the green, blue 0.73 to 0.9 of it), outer shafts of the rotunda brick red and half as light as the wall, shafts of the colonnades and their boxes greyer than the rotunda, dome nearly white. The lagoon itself is olive: sRGB 70 76 49 where nothing bright is mirrored.
 
 ### Photographs
 All in `data/raw/photos/landmarks/fine-arts*`, with authors in `credits.json`. By day: *San Francisco (CA, USA), Palace of Fine Arts -- 2022 -- 0906, 0916, 0920* (CC BY-SA 4.0), *San Francisco (38285825651), (26164591557), (27164098178), (39226585170), (40326823054)* (CC BY-SA 2.0), *Palace of Fine Arts. View from north-east, south-east; View of colonnade from north-east, south-east* (CC BY-SA 4.0), *Palace of Fine Arts - March 2018 (1476), (1489), (1551), (1598)* (CC BY-SA 4.0). Reliefs: *Reliefs - Palace of Fine Arts - DSC02444 to DSC02466* (public domain). At night: *Nighttime at the Palace of Fine Arts* (CC BY-SA 4.0), *Rotunda lit* (CC BY-SA 3.0), *View of the Palace of Fine Arts Dome 1, 2* (CC BY-SA 4.0). Hall: *Palace of Fine Arts Theatre @ San Francisco …* (CC BY 2.0), plan of 1915 (CC BY-SA 3.0).
@@ -52,6 +53,8 @@ All in `data/raw/photos/landmarks/fine-arts*`, with authors in `credits.json`. B
 - No swans or ducks.
 
 ### Decisions
+- The concrete is "stone" with the close-up layer of `src/world/assets/landmarks/fine.js` (`AGED` in `palace.js`): dirt runs down below the cornices listed in `LEDGES` and `UPPER`, soot sits in hollows that carry a dark `ao`, lichen only on what lies flat.
+- Bushes, New Zealand flax and lilies of the Nile (`tall` in `fine-arts-garden.js`) stand only before the two colonnades. Before the rotunda the view across the water stays free, as in the photographs.
 - Seven separate entries instead of one (rotunda, terraces, two colonnades, hall, two gardens): each keeps its own sunlight map and is drawn far or near by itself.
 - At night the stone glows amber (fourth weather value of its styles), as photographs of the lit palace show; white paint would be wrong here.
 - The sky is dimmed under the dome by hand (`indoors` in `palace-night.js`): the page's own shading does not reach that deep.
