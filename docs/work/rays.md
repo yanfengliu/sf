@@ -12,8 +12,8 @@ In one unbroken shot the rays may be on in several stretches. Each stretch has a
 
 Judged on pairs of the same second at 3840 x 2160 and 24 moments (1 January 2027).
 
-- Kitchen of the flat (7.1 and 9.2 s): better with rays. Daylight falls off into the room, enamel, tiles and plates are white, kettle, tap and pots mirror the room. Weak: skin turns orange, fine white dots on knitted cloth, cloudy patches on the white pot, grains on the edge of a glass bottle.
-- Living room (0.6 and 2.6 s): with the dial at 1 it is darker and cooler than the tables make it: faces lose about a stop, the walls their gold, and thin edges of the cupboard sparkle. At 0.5, half of the moments with rays, it is the best of the three: shade under things and neutral whites, and faces that one can read.
+- Kitchen of the flat (7.1 and 9.2 s): better with rays. Daylight falls off into the room, enamel, tiles and plates are white, kettle, tap and pots mirror the room. Weak: fine white dots on knitted cloth, cloudy patches on the white pot, grains on the edge of a glass bottle.
+- Living room (0.6 and 2.6 s): with the dial at 1 it is darker and cooler than the tables make it: faces lose about a stop, the walls their gold, and thin edges of the cupboard sparkle. At 0.5, half of the moments with rays, it is the best of the three: shade under things and neutral whites, and faces that one can read. (Faces were judged before people kept the light of the lamps, see Lessons.)
 - Under the dome of the Palace of Fine Arts towards the low sun (58.9 s of `films/one.json`): worse. The share of the picture that is nearly black grows from 41 to 60 of 100. Half does not help either. Leave the dial at 0 there until the light under the dome has been looked into.
 - Streets and towers: the tree does not reach far enough.
 
@@ -51,8 +51,7 @@ Evenness on that stage (560 x 316, 16 moments, against 64): 1.4 % error per pixe
 
 - Try the script of a turn in the city against a pretended film first (a few lines that answer like `Film`). A film makes its shots anew when it enters one, so a dial that had been exchanged was lost and both halves of a pair had rays.
 - An edge at one value shows. Rays for everything duller than a limit and tables for the rest drew blots like those of a cow on a worn metal strip; the two fade into each other now.
-- People say how much of their light is the light of the room, not its colour. So the warm tint of the tables stays on them while the walls round them lose it, and skin looks orange.
-
+- People and cats used to say only how much of their light is the light of the room, and all of it was exchanged for what the rays find, which is daylight. So they lost the lamps, and kept the warm tint of the tables: grandmother's hair was half as bright as without rays and her cheek orange. Now they also say which colour that light has (five bits of red, five of blue). The light pass takes it for daylight in the colour the rays find there plus lamps in theirs, keeps the lamps and exchanges only the daylight. Judged at 8.0 s in 4K: hair and skin are as natural as without rays.
 - The depth of the engine runs the other way round (reversed). Take it back by the camera's own matrix, or everything caught lies upside down and no ray hits.
 - Pictures for the photos hold the sun itself. A ray that meets it by chance leaves a white spot, so their light is cut at 6; white walls in the sun reach 4.
 - Judge noise only in pictures made by the shutter. The ordinary page mixes each picture with the ones before and draws flat patches with sharp edges out of the same numbers.
