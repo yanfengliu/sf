@@ -398,7 +398,6 @@ On 24 and 25 December 2026, with the state of this commit:
 - Two houses of the first area stand partly in the ground: 162 (571, 410), one block in the survey, in reality terraced houses and a tennis court on a slope of 25 m, and 1760 (212, -320), where the aerial shows a garden.
 - Which kind a house is follows from its facts. A single house may be of another kind in reality; the row and the block should be right.
 - Walls near the lens (1 January 2027): yellow brick reads as boards from across the street; brick at 5 to 15 m shows dark dots but no grid of mortar; fronts of cut stone have no joints; the underside of a bay is a flat grey where it should be boards; runs on plaster all have the same soft edge.
-- Attic rooms of houses built by hand (720 and 722 Steiner) come out of the roof by up to 18 cm and draw a thin brown line on it: `lower()` in `interiors/inside.js` looks at spots inside the room and not at the outside of its walls.
 - About 500 of the 620 buildings in the Presidio (x -5300 to -2450, z -800 to 900) are drawn as shops (types 36 and 38). The assessor's roll knows no use for federal land, and `tools/bake/houses/types.mjs` probably falls back to shops there; they were barracks, officers' houses and stores.
 - Shares inside a kind (how many false gables, how many arched windows) and what stands behind a house are estimates from photographs.
 - The colour of a street front is measured for 20,462 houses. The rest follow the shares of their kind.
