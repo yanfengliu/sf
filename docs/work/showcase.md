@@ -49,6 +49,7 @@ Somebody who had not built it looked at 33 pictures in 4K on 2 January 2027. The
 |---|---|
 | 21 to 32 | Far houses on the hill under Coit Tower are cream boxes, many sunny walls show no window |
 | 25.4 | A window of the grey house beside the red-brown one shows the sunny city like a hole |
+| 4.8 to 5.6 | Large pale patches on the kitchen ceiling look like peeling paint, too much for a home that is looked after |
 | 53.4 | The bases of the columns are soft |
 | 58.6 | The ramp beside the signs wobbles: its white line, its edge and the red barriers follow measured points one by one. The signs themselves are right, at this speed their words are only bars of light |
 | 59.4 | The mud flats have shores like cut with a knife |
