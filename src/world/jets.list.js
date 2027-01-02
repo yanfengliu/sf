@@ -6,7 +6,7 @@ import { POND } from './ponds/list.js';
 const spill = SPILL.slice(1).map((b, i) => ({ a: SPILL[i], b, top: POOL, foot: CHANNEL + 0.02, out: [0, 0] })).map(l => { const dx = l.b[0] - l.a[0], dz = l.b[1] - l.a[1], q = Math.hypot(dx, dz); return { ...l, a: [l.a[0] + dz / q * 0.17, l.a[1] - dx / q * 0.17], b: [l.b[0] + dz / q * 0.17, l.b[1] - dx / q * 0.17], out: [dz / q * 0.35, -dx / q * 0.35], much: 0.75, loose: 0.3 }; });
 export const FOUNTAINS = [
   { id: 'legion', at: [-7040.2, 1835.9], water: 112.985, high: 9, r: 14, jets: [{ at: [-7040.2, 1835.9], up: 7.6, much: 1700, thick: 0.019, spread: 0.024 }] },
-  { id: 'lagoon', at: [-2458.6, -59.6], water: 1.64, high: 8, r: 9, jets: [{ at: [-2458.6, -59.6], up: 5.4, much: 1700, thick: 0.02, spread: 0.055 }] }, // in the lagoon of the Palace of Fine Arts, seen from the air
+  { id: 'lagoon', at: [-2458.6, -59.7], water: 1.64, high: 8, r: 9, jets: [{ at: [-2458.6, -59.7], up: 4.95, much: 1700, thick: 0.02, spread: 0.045 }], jet: { up: 5.0 }, near: () => import('../../regions/marina/fountain/place.js') }, // in the lagoon of the Palace of Fine Arts: its place from the air, its height (jet.up: metres above the water) from photographs
   { id: 'yerba', at: [1541, 1866], water: 11.04, high: 7, r: 34, falls: [...FALLS, ...spill] },
   ...WATER,
 ];

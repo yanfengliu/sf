@@ -2,11 +2,12 @@
 // A jet is a crowd of short streaks, each on its own path through the air: it leaves the nozzle, rises, slows, falls back and starts again a little differently. A streak is as long as the eye sees it smeared, a fortieth of a second.
 // A fall is a curtain that hangs where the water passes. Its threads are fixed to the water, not to the place, so they get longer the faster they fall, and tear into clots on the way down.
 // Nothing is swapped with distance: a streak is drawn no thinner than a pixel and lets through as much more as it is wider than it should be.
+// A fountain that people stand in front of may have a module of its own for that (`near` in the list: it returns { show(on) }). It is fetched when the eye comes within a quarter of a mile, and takes over from the streaks here as soon as it is ready.
 import * as THREE from 'three';
 import { FLAG, gMaterial } from '../engine/materials.js';
 import { compiled } from '../engine/common.js';
 
-const G = 9.81, REACH = 1400, STEPS = 14; // metres from which a fountain is drawn at all; rows of a curtain
+const G = 9.81, REACH = 1400, NEAR = 400, STEPS = 14; // metres from which a fountain is drawn at all; from which it is drawn by its own module; rows of a curtain
 const AIR = /* glsl */`uniform vec4 uTick; const float G = ${G.toFixed(2)}; // seconds now and a frame ago (they start over now and then, so that they stay exact), size of a pixel at one metre`;
 const JET = /* glsl */`${AIR}
 in vec2 aQ; in vec4 aA, aB, aC; out vec4 vS; out float vK; // aQ: corner; aA: nozzle, seconds in the air; aB: speed there, phase; aC: half width (below 0: foam on the water), spread, seed, how white
@@ -59,12 +60,12 @@ export class Jets {
       const u = { uTick: this.tick }, jet = gMaterial({ name: 'jets', side: THREE.DoubleSide, vert: JET, frag: DROP, uniforms: u }).main, fall = gMaterial({ name: 'falls', side: THREE.DoubleSide, vert: FALL, frag: CURTAIN, uniforms: u }).main; await compiled(this.e.r, jet, fall);
       const quad = new THREE.BufferAttribute(new Float32Array([-1, 0, 1, 0, 1, 1, -1, 1]), 2), four = new THREE.BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1), rows = [], I = []; for (let j = 0; j <= STEPS; j++) { const t = (j / STEPS) ** 0.8; for (let i = 0; i <= 2; i++) rows.push(i / 2, t); if (j) for (let i = 0; i < 2; i++) { const a = (j - 1) * 3 + i, b = a + 3; I.push(a, a + 1, b + 1, a, b + 1, b); } } const net = new THREE.BufferAttribute(new Float32Array(rows), 2), grid = new THREE.BufferAttribute(new Uint16Array(I), 1);
       const mesh = (mat, q, index, a, b, c, ball) => { const g = new THREE.InstancedBufferGeometry(); g.setIndex(index); g.setAttribute('aQ', q); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(q.count * 3), 3)); for (const [k, v] of [['aA', a], ['aB', b], ['aC', c]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(v), 4)); g.instanceCount = a.length / 4; g.boundingSphere = ball; const m = new THREE.Mesh(g, mat); m.name = mat.name; m.visible = false; this.e.opaque.add(m); return m; };
-      this.list.forEach((f, i) => { const s = streams(f, i), ball = new THREE.Sphere(new THREE.Vector3(f.at[0], f.water + (f.high ?? 4) / 2, f.at[1]), f.r ?? 12), l = []; if (s.A.length) l.push(mesh(jet, quad, four, s.A, s.B, s.C, ball)); if (s.FA.length) l.push(mesh(fall, net, grid, s.FA, s.FB, s.FC, ball)); this.on.push({ ball, l }); });
+      this.list.forEach((f, i) => { const s = streams(f, i), ball = new THREE.Sphere(new THREE.Vector3(f.at[0], f.water + (f.high ?? 4) / 2, f.at[1]), f.r ?? 12), l = []; if (s.A.length) l.push(mesh(jet, quad, four, s.A, s.B, s.C, ball)); if (s.FA.length) l.push(mesh(fall, net, grid, s.FA, s.FB, s.FC, ball)); this.on.push({ f, ball, l, own: null }); });
     })();
   }
   // Called once a frame, before anything is drawn.
   update(time) {
     const cam = this.e.camera, h = this.e.h ?? 1080, now = time % 600, last = this.last ?? now; this.last = now; this.tick.value.set(now, last > now ? now : last, 2 * Math.tan(cam.fov * Math.PI / 360) / h, 0);
-    for (const { ball, l } of this.on) { const on = ball.distanceToPoint(cam.position) < REACH; for (const m of l) m.visible = on; }
+    for (const o of this.on) { const { f, ball, l } = o, d = ball.distanceToPoint(cam.position); if (f.near && d < NEAR && !o.asked) { o.asked = true; (this.e.baking ??= []).push(f.near().then(m => m.open(this.e, f)).then(own => { o.own = own; }).catch(err => console.error('[sf] fountain', f.id, err))); } const own = !!o.own && d < NEAR * 1.1; o.own?.show(own); for (const m of l) m.visible = d < REACH && !own; }
   }
 }
