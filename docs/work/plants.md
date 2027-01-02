@@ -166,9 +166,21 @@ Where a leaf covers only part of a pixel, dots decide from picture to picture wh
 
 Leaves less than 95 cm from the lens dissolve instead of flashing past (`lens()`). The twig of a shoot and all wood thinner than some four centimetres go with them, or bare sticks would lie across the picture.
 
-There is room for 6,000 pieces of 16 leaves. When more shoots are near, the reach shrinks to where the room ends. That follows from where the lens is and from nothing else: the same second of a film looks the same twice. A film sees single leaves half as far again, with more than three times the room.
+There is room for 6,000 pieces of 16 leaves. When more shoots are near, the reach shrinks to where the room ends. That follows from where the lens is and from nothing else: the same second of a film looks the same twice.
 
-With the lens one metre from a crown they cost 0.5 to 0.7 ms a picture in most kinds and 1.1 ms in the densest (fig, brush box), measured at 2560 by 1440 on the card this is built on; from some metres on nothing.
+A film that plays live sees single leaves half as far again. One that is recorded (`engine.finer` above 1) sees them as far as they can be told apart: to where a pixel is 2.7 cm wide, some 80 m off at 3840 by 2160 and 28 mm, never beyond 130 m (`FAR` in `near.js`). Leaves shorter than 11 pixels are flat and have four corners instead of eight, in a list and a program of their own (`SMALL`) that is made only then; shorter than 5 pixels (`THIN`) fewer of them stand there, each larger, so the crown stays as full; the last of them grow while the lens comes nearer. One look at the shoots does for all moments of a picture. In the light of Steiner Street that is up to 125,000 pieces and two to four million triangles in a picture. The levels behind it begin later by the same measure.
+
+Two things had to be given back to leaves of a few pixels, or a crown changed where its cards turn into leaves. A blade is bent and throws its glint in one place; as a flat leaf of six pixels all of it flashed white, so its roughness rises. And the shade between leaves is found a second time in the depth of the picture, which a flat card does not have: crowns in the shade were half as light as with cards, until `small` in `ONE_F` gave them half as much sky again.
+
+With the lens one metre from a crown they cost a visitor 0.5 to 0.7 ms a picture in most kinds and up to 1.75 ms in the densest (brush box, seen from below; fig 0.3 to 1.7 ms), measured in the city at 2560 by 1440 on the card this is built on; from some metres on nothing. They take about 1.3 MB on the card.
+
+### No two alike
+
+Each kind has one to five models, and a row of one kind showed it: every crown had the same outline. `unlike.js` gives every tree a shape of its own without a second model. `odd()` is a slow wave that pulls the crown out of the shape of its model, by up to a fifth of its radius (`MUCH`, less for redwood, juniper and yew, nothing for palms, pollarded planes and the parrots' poplar); the same wave moves wood, twigs and leaves, so nothing comes apart, the foot stays where it is, and nothing reaches beyond the radius the laser has measured. `bare()` leaves out the shoots in some pockets, many in one tree and hardly any in the next: there the sky is seen through the crown as a shape. Both are asked for single leaves, cards, bark, shadows and the pictures of whole trees far off, which are looked up through the same wave, so a tree keeps its outline at every distance. How much a kind takes goes to the card in the fraction of a number the table of models had already (`M0.y`), so no file has changed.
+
+### Needles and scales
+
+Sprigs of conifers are photographed about half as large as they are drawn, or a crown would need four times as many. So the photograph shows needles half as long as they grow and twice as many: `brushes()` for a pine, whose twig forks and carries a brush at every end, `frond()` for a redwood, whose sprays are flat, with two rows of needles on every side twig and hanging tips, and finer cords for a cypress. Before, a redwood looked like a fir of whips and the sky stood between them.
 
 ### A way for the camera of a film
 
@@ -203,5 +215,9 @@ Everything that moves is a function of the city's clock: `gust()` rolls over the
 - `light-solid` (since `farSun()` changed), `tree-leaf`, `tree-impostor` and `tree-bark` belong to the first picture and have changed: before a release the recorded programs have to be made anew.
 - Very small pictures of cypresses and pines, further off than some 600 m, still cover up to a third too much.
 - Eight moments for a picture of the film leave a fine grain in crowns that fly past before a bright sky: a leaf there is a pixel or two wide and is seen eight times. Sixteen moments halve it.
-- Needles and scales have no single leaves. A redwood at arm's length shows needles two to three times too long, because its sprigs are photographs up to the lens.
+- Needles and scales have no single leaves. At arm's length their sprigs are photographs on cards.
+- The picture of a whole tree, seen with the sun behind the lens, is up to 1.6 times lighter than its leaves are where the undersides are silver (metrosideros).
+- `tree-near` has a second program (`SMALL`) that only a recording asks for; it is not among the recorded ones.
+- The shadow of a crown is thrown by cards, in a film too. Its near edge could follow `engine.finer` as the eye does.
+- Never measured against photographs: the trees of the crooked block and of Washington Square. Of the tallest trees one in twenty stands a third higher than the tallest model of its kind.
 - `src/world/life/distant.js` still shakes a second number out of the dots (`fract(nz * 7.31 + 0.37)`), which strews pepper over people far off in a film. The line of `de()` belongs there.
