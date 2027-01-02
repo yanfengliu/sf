@@ -28,6 +28,15 @@ function needles(r, { S, asp = 0.7, n = 60, L = 0.12, base = 0.1, reach = 0.5, a
   return { S, asp, y0: 0.03, deep: [-0.2, 0.08, 0.45], leaves: out };
 }
 
+// The sprigs of conifers are drawn about twice as large as they are photographed here (scale in species.js), or a crown would need four times as many: so what they show is only half as large as it grows, and there is more of it.
+// A pine twig that forks: every end carries its own brush of needles.
+const brushes = (r, { S, asp, heads = 5, n = 46, ...o }) => { const out = [stem([0, 0, 0], [0, S * 0.42, 0], 0.0030, 0.0022)]; let az = r() * 6.28; for (let i = 0; i < heads; i++) { const top = i === heads - 1, t = top ? 0.40 : 0.06 + 0.34 * (i + r() * 0.5) / heads, e = top ? r.s(0.12) : r.r(0.45, 0.85), l = S * (top ? 0.55 : r.r(0.46, 0.60)); az += 2.4 + r.s(0.4); const d = norm([Math.cos(az) * Math.sin(e), Math.cos(e), Math.sin(az) * Math.sin(e) * 0.7]), [X, Y, Z] = look(d, norm([d[0] * 0.3, 0.3, 1])), M = frame([0, S * t, 0], X, Y, Z); for (const q of needles(r, { S: l, n, reach: 0.78, ...o }).leaves) out.push({ m: mm(M, q.m), t: q.t, v: q.v }); } return { S, asp, y0: 0.03, deep: [-0.2, 0.08, 0.45], leaves: out }; };
+// A flat spray of a redwood: a twig with side twigs to the left and right, each with its two rows of needles.
+function frond(r, { S, asp, sides = 9, L = 0.0105, step = 0.0032, tw = 0.0015, age = 0.02 }) {
+  const out = [], H = S * 0.90, row = (p, d, long, rad) => { const Y = norm(d), X = norm(cross(Y, [0, 0, 1])), m = Math.max(3, Math.round(long / step)); out.push(stem(p, add(p, Y, long), rad, rad * 0.6, 0.4)); for (let i = 0; i < m; i++) for (const s of [-1, 1]) { const t = (i + 0.2 + 0.6 * r()) / m, a = r.r(0.90, 1.20) * (1 - 0.4 * t); leafAt(out, add(p, Y, long * t), add(add(mul(Y, Math.cos(a)), X, s * Math.sin(a)), [0, 0, 1], r.s(0.2)), norm([r.s(0.35), 0.25 + r.s(0.3), 1]), L * r.r(0.8, 1.1) * (1 - 0.35 * t * t), { stalk: 0, hue: r.s(0.3), age: r() < age ? 1 : 0, t: r.i(3), droop: 0.1 }); } leafAt(out, add(p, Y, long), Y, [0, 0.3, 1], L * 0.8, { stalk: 0, hue: 0.3, t: 0, droop: 0 }); };
+  row([0, 0, 0], [r.s(0.06), 1, 0], H, tw); for (let i = 0; i < sides * 2; i++) { const t = 0.05 + 0.86 * (i + r() * 0.7) / (sides * 2), a = r.r(0.85, 1.05) - 0.4 * t; row([0, H * t, r.s(0.003)], [(i % 2 ? 1 : -1) * Math.sin(a), Math.cos(a), r.s(0.18)], S * asp * 0.62 * Math.sin(Math.PI * (0.22 + 0.72 * t)) * r.r(0.8, 1.15), tw * 0.65); } return { S, asp, y0: 0.03, deep: [-0.2, 0.08, 0.45], leaves: out };
+}
+
 const PLANE = { type: 'palm', key: 'plane', fold: 0.35, curl: 0.22, lobes: [[0, 1.0, 0.33, 3.4], [0.82, 0.90, 0.31, 3.2], [-0.82, 0.90, 0.31, 3.2], [1.72, 0.60, 0.36, 2.3], [-1.72, 0.60, 0.36, 2.3]], serr: [0.13, 0], vein: [0, 0, 0.55, 0], top: '#4e6135', bot: '#64744a', veinC: '#8f9565', old: '#8a6a34', twig: '#6a6048', trans: 0.62 };
 
 export const FOLIAGE = {
@@ -49,7 +58,7 @@ export const FOLIAGE = {
   lophostemon: { leaf: { type: 'blade', W: 0.175, a: 0.68, b: 0.66, fold: 0.26, curl: 0.3, rows: 8, vein: [14, 0.5, 0.26, 0.012], top: '#4b622f', bot: '#64754b', veinC: '#9ea16b', old: '#7f5636', twig: '#8a5f43', trans: 0.4 },
     cards: r => bunches(r, 3, { S: 0.37, asp: 0.98, heads: 2, n: 9, L: [0.088, 0.130], ang: [0.40, 1.35], face: 0.7, stalk: 0.13, sr: 0.002, hue: 0.4, age: 0.02, droop: 0.25 }),
     shoots: (r, c) => range(3, k => shootOf(r, { len: [0.38, 0.46, 0.30][k], n: [6, 7, 5][k], w: 0.37, variants: 3, ang: [0.4, 0.85], arch: 0.1, r0: 0.0045, start: 0.3, fold: 0.18, droop: 0.2 })), tuft: { n: 7, S: 1.05 } },
-  metrosideros: { leaf: { type: 'blade', W: 0.245, a: 0.66, b: 0.62, fold: 0.38, curl: 0.3, rows: 7, vein: [10, 0.4, 0.16, 0.012], top: '#4c6434', bot: '#88936e', veinC: '#8d9765', old: '#7d6a3a', twig: '#948f7c', trans: 0.18 },
+  metrosideros: { leaf: { type: 'blade', W: 0.245, a: 0.66, b: 0.62, fold: 0.38, curl: 0.3, rows: 7, vein: [10, 0.4, 0.16, 0.012], top: '#546846', bot: '#a7ae9a', veinC: '#9ba688', old: '#7d6a3a', twig: '#948f7c', trans: 0.18 },
     cards: r => sprays(r, 3, { S: 0.28, asp: 0.86, twigs: 3, n: 10, kind: 'opp', L: [0.048, 0.072], ang: [0.6, 1.05], face: 0.75, stalk: 0.09, sr: 0.0018, reach: 0.74, base: 0.05, hue: 0.3, age: 0.02 }),
     shoots: (r, c) => range(3, k => shootOf(r, { len: [0.34, 0.42, 0.28][k], n: [7, 8, 6][k], w: 0.29, variants: 3, ang: [0.5, 0.95], arch: 0.1, r0: 0.0042, fold: 0.14, droop: 0.12 })), tuft: { n: 8, S: 0.94, up: 0.7 } },
   arbutus: { leaf: { type: 'blade', W: 0.20, a: 0.66, b: 0.66, fold: 0.26, curl: 0.3, serr: [0.09, 17], rows: 8, vein: [10, 0.6, 0.26, 0.012], top: '#4a602c', bot: '#62724a', veinC: '#a59f63', old: '#8a5232', twig: '#8d3f2d', trans: 0.4 },
@@ -61,11 +70,11 @@ export const FOLIAGE = {
   juniper: { leaf: { type: 'cord', vein: [16, 0, 0, 0], fold: 0, curl: 0, top: '#41552f', bot: '#41552f', old: '#6f5a38', twig: '#6b5540', trans: 0.2 },
     cards: r => range(3, k => cords(r, { S: 0.24, asp: 0.56, R: 0.0021, n: 21, len: 0.46, sub: 8, spread: 0.55, tip: 0.55, curve: 0.25, plume: 0.8, age: 0.04 })),
     shoots: (r, c) => range(3, k => shootOf(r, { len: [0.34, 0.42, 0.28][k], n: [10, 12, 9][k], w: 0.25, variants: 3, ang: [0.3, 0.7], arch: 0.25, r0: 0.004, start: 0.05, grade: 0.35, fold: 0.1, droop: 0.05 })), tuft: { n: 8, S: 0.82, up: 1.1 } },
-  cypress: { leaf: { type: 'cord', vein: [18, 0, 0, 0], fold: 0, curl: 0, top: '#607a47', bot: '#607a47', old: '#6d5534', twig: '#5f4e3d', trans: 0.15 },
-    cards: r => range(3, k => cords(r, { S: 0.27, asp: 0.80, R: 0.0020, n: 20, len: 0.48, sub: 9, spread: 0.8, tip: 0.45, curve: 0.3, plume: 0.55, age: 0.06 })),
+  cypress: { leaf: { type: 'cord', vein: [18, 0, 0, 0], fold: 0, curl: 0, top: '#607a47', bot: '#607a47', old: '#6d5534', twig: '#5f4e3d', trans: 0.24 },
+    cards: r => range(3, k => cords(r, { S: 0.27, asp: 0.80, R: 0.0014, n: 24, len: 0.48, sub: 15, spread: 0.8, tip: 0.45, curve: 0.3, plume: 0.55, age: 0.06 })),
     shoots: (r, c) => range(3, k => shootOf(r, { len: [0.40, 0.50, 0.34][k], n: [9, 11, 8][k], w: 0.28, variants: 3, ang: [0.45, 0.95], arch: 0.12, r0: 0.0045, start: 0.05, grade: 0.3, flat: 0.55, fold: 0.1, droop: 0.05 })), tuft: { n: 7, S: 1.01, up: 0.6 } },
-  pine: { leaf: { type: 'needle', W: 0.0085, a: 0.12, b: 0.25, fold: 0.3, curl: 0.25, rows: 4, twist: 0.4, top: '#506838', bot: '#5e7540', veinC: '#667a49', old: '#8a6233', twig: '#6d4f36', trans: 0.2 },
-    cards: r => range(3, k => needles(r, { S: 0.30, asp: 0.86, n: [132, 117, 105][k], L: 0.125, base: 0.12, reach: 0.62, ang: [0.25, 1.0], tw: 0.0036, two: 3, age: 0.05 })),
+  pine: { leaf: { type: 'needle', W: 0.016, a: 0.12, b: 0.25, fold: 0.3, curl: 0.25, rows: 4, twist: 0.4, top: '#506838', bot: '#5e7540', veinC: '#667a49', old: '#8a6233', twig: '#6d4f36', trans: 0.28 },
+    cards: r => range(3, k => brushes(r, { S: 0.30, asp: 0.86, heads: [6, 5, 5][k], n: 46, L: 0.066, base: 0.15, ang: [0.25, 1.05], tw: 0.0020, two: 3, age: 0.05 })),
     shoots: (r, c) => range(3, k => shootOf(r, { len: [0.30, 0.38, 0.24][k], n: [6, 7, 5][k], w: 0.31, variants: 3, ang: [0.45, 0.85], arch: 0.12, r0: 0.006, start: 0.2, fold: 0.12, droop: 0.05, tip: 1 })), tuft: { n: 6, S: 1.01, up: 0.8 } },
   yew: { leaf: { type: 'needle', W: 0.055, a: 0.18, b: 0.35, fold: 0.15, curl: 0.35, rows: 3, top: '#354728', bot: '#4b5938', veinC: '#4d5e37', old: '#7a5a34', twig: '#5e6038', trans: 0.18 },
     cards: r => range(3, k => needles(r, { S: 0.17, asp: 0.42, n: [128, 118, 108][k], L: 0.030, base: 0.02, reach: 0.86, ang: [0.7, 1.1], tw: 0.0022, age: 0.02, droop: 0.25 })),
@@ -96,7 +105,7 @@ FOLIAGE.brush = { leaf: { type: 'blade', W: 0.40, a: 0.62, b: 0.60, fold: 0.22, 
   shoots: (r, c) => range(3, k => shootOf(r, { len: [0.27, 0.33, 0.22][k], n: [8, 9, 7][k], w: 0.19, variants: 3, ang: [0.3, 0.75], arch: 0.08, r0: 0.003, start: 0.05, fold: 0.10, droop: 0.04 })), tuft: { n: 8, S: 0.72, up: 1.1 } };
 
 // Coast redwood: the flat sprays of a yew, a fresher and lighter green.
-FOLIAGE.redwood = { ...FOLIAGE.yew, leaf: { ...FOLIAGE.yew.leaf, top: '#475d39', bot: '#64744d', veinC: '#66754b' } };
+FOLIAGE.redwood = { ...FOLIAGE.yew, leaf: { ...FOLIAGE.yew.leaf, W: 0.11, trans: 0.28, top: '#4d643c', bot: '#6a7b52', veinC: '#66754b' }, cards: r => range(3, k => frond(r, { S: 0.17, asp: 0.42, sides: [10, 9, 8][k] })) };
 
 // California bay: long narrow leaves in upright whorls. And the broadleaf in bronze, for the one that glows at the top of the crooked block.
 FOLIAGE.bay = { leaf: { type: 'blade', W: 0.115, a: 0.60, b: 0.72, fold: 0.26, curl: 0.25, rows: 7, vein: [12, 0.4, 0.24, 0.013], top: '#4a6130', bot: '#63744a', veinC: '#96a368', old: '#a08a3c', twig: '#7f8050', trans: 0.45 },
