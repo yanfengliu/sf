@@ -2,6 +2,7 @@
 //   { kind: 'free', at: [x, z], r: metres }                one place
 //   { kind: 'free', way: [[x, z], …], r: metres }          on both sides of a line
 //   { kind: 'free', way: 'camera', r: metres }             on both sides of the way of the lens, wherever it is so low that it could meet somebody; it stays right when that way changes
+//   { kind: 'free', way: 'camera', r: metres, of: 'cars' } no car drives within r metres of the place where the lens is at that moment, so none is cut by the edge of the picture below it: who would come there on their own is not on the road in this film. For people it says nothing.
 // Who would stand there stands somewhere else near by, who would walk through is not seen in this film.
 // The people of the city also go round those of the cast and do not stand where one of them does.
 //   standing(cast, { length, until })                      → [[x, z, from, until], …]: who of the cast is where and when, by the clock of the page; whoever walks is at one place after the other
@@ -9,8 +10,9 @@
 const HEAD = 2.2 /* metres: nobody is taller */, STEP = 0.1, USUAL = 1.25 /* metres a second */, SPEEDS = { brisk: 1.6, jog: 2.7, run: 3.6, romp: 2.2, aged: 0.8, cane: 0.7, toddle: 0.6 } /* about as fast as in world/assets/folk */;
 export function keptFree(cast, { lens, ground, length, until }) {
   const out = [];
-  for (const { kind, off, at, way, r = 3, to = length } of Object.values(cast ?? {})) {
+  for (const { kind, off, at, way, r = 3, to = length, of } of Object.values(cast ?? {})) {
     if (kind !== 'free' || off) continue; const end = until(to);
+    if (of === 'cars') { if (way === 'camera') out.push({ r, lens: Array.from({ length: Math.ceil(length / STEP) + 1 }, (_, i, t = Math.min(length, i * STEP)) => { const [x, , z] = lens(t); return [x, z, until(t)]; }) }); continue; }
     if (way !== 'camera') { out.push({ line: (way ?? [at]).map(p => [p[0], p.at(-1)]), r, until: end }); continue; }
     let line = null;
     for (let i = 0, n = Math.max(1, Math.ceil(length / STEP)); i <= n; i++) { const [x, y, z] = lens(length * i / n); if (y - ground(x, z) > r + HEAD) { line = null; continue; } if (!line) out.push({ line: line = [], r, until: end }); line.push([x, z]); }
