@@ -42,7 +42,8 @@ vec3 sward(vec2 p, vec3 V, vec3 Ng, vec4 L, vec3 bed, float pe, float n1, float 
   vec3 c = mix(L.rgb, vec3(0.100, 0.092, 0.052), gone) * mix(vec3(1.03, 1.0, 0.94), vec3(0.97, 1.0, 1.04), n2) * grasses(p, n1, b1.x, n3, s1 * (1.0 - mat_));
   c = mix(c, c * vec3(0.68, 0.90, 0.86), mat_ * 0.9) * straw(dry); c = mix(c, vec3(0.205, 0.168, 0.096), 0.50 * s4 * smoothstep(0.62, 0.82, n4 * 0.55 + b3.x * 0.45) * (0.42 + 0.58 * max(dry, gone)));
   deep = (0.16 * (b0.x - 0.5) + 0.42 * (b1.x - 0.5) * s1 + 0.56 * (b3.x - 0.5) * s3 + 0.52 * (n4 - 0.5) * s4) * (1.0 - 0.45 * mat_); c *= (1.0 + 0.72 * deep) * mix(1.0, 0.42 + 0.92 * tip, side); lean = -(b0.yz * 0.022 + b1.yz * 0.075 * s1 + b3.yz * 0.16 * s3) * (1.0 - 0.5 * mat_);
-  { vec2 m = mown(p) * SEEN(1.1) * (1.0 - gone) * smoothstep(6.0, 18.0, away); lean += m * 0.040; c *= 1.0 - 0.075 * dot(m, V.xz) / away; }
+  { vec2 m = mown(p) * SEEN(1.1) * (1.0 - gone) * smoothstep(6.0, 18.0, away) * (1.0 - 0.8 * smoothstep(90.0, 260.0, away)); // from the air the lanes of a lawn are a breath, no tartan
+     lean += m * 0.040; c *= 1.0 - 0.075 * dot(m, V.xz) / away; }
   /* rosettes of plantain and dandelion lie flat in it, daisies stand over it */
   { vec2 q = p / 0.46, i = floor(q), e = (q - i - 0.22 - 0.56 * chanced(i + 17.0)) * 0.46; float h = hash12(i + 4.0), R = 0.045 + 0.058 * fract(h * 117.0), on = step(h, 0.42 * smoothstep(0.40, 0.62, vnoise(p * 0.16 + 71.0))) * SEEN(0.15), star = R * (0.66 + 0.34 * cos(atan(e.y, e.x) * 6.0 + h * 400.0)) - length(e); on *= smoothstep(-0.006 - 0.6 * pe, 0.006 + 0.6 * pe, star); c = mix(c, vec3(0.058, 0.082, 0.040) * (0.75 + 0.5 * fract(h * 911.0)), on * 0.8); lean *= 1.0 - 0.6 * on; }
   { vec2 q = p / 0.085, i = floor(q); float d = length(q - i - 0.25 - 0.5 * chanced(i + 3.0)) * 0.085, w = 0.7 * pe; c = mix(c, vec3(0.60, 0.595, 0.55), step(hash12(i + 9.0), 0.055 * daisies(p)) * smoothstep(0.0115 + w, max(0.0115 - w, 0.0), d) * min(1.0, 0.012 / max(w, 1e-4))); }
