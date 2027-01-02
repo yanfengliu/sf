@@ -24,7 +24,7 @@ const part = P => (from, to) => P.slice(P.findIndex(p => p[0] === from[0] && p[1
 // Everything own.js draws close by, into ctx (make.js gathers it); fine: as it is seen from two metres, else from a hundred.
 export function things(ctx, fine) {
   const all = ctx.geo(), W = fine ? ctx.thin() : NONE, G = () => fine ? ctx.geo() : all, put = (name, g) => { if (fine) ctx.put(name, g); };
-  TREES.forEach(([x, z, h, r, alive], i) => { const g = G(); snag(g, x, lie(x, z), z, h, r, 11 + i * 3, fine, alive); put('tree', g); }); LOGS.forEach((l, i) => { const g = G(); log(g, l, lie, 5 + i, fine); put('trunk', g); });
+  TREES.forEach(([x, z, h, r, alive, turn = 0], i) => { const g = G(); snag(g, x, lie(x, z), z, h, r, 11 + i * 3, fine, alive, turn); put('tree', g); }); LOGS.forEach((l, i) => { const g = G(); log(g, l, lie, 5 + i, fine); put('trunk', g); });
   { const g = G(); ROCKS.forEach((r, i) => field(g, r, lie, 3 + i, fine, r[0] > -7465 && r[1] > 7745)); put('stones', g); } // the two before the lens of the film are made finer
   BROWSE.forEach((b, i) => { const g = G(); pole(g, W, b, lie, 21 + i, fine); bundle(g, [b.at[0], lie(...b.at) + b.high, b.at[1]], b.r, b.from, 31 + i, fine); put('leaves on a pole', g); }); SAVANNA.hay.forEach((h, i) => { const g = G(); hay(g, h, lie, 41 + i, fine); put('hay', g); });
   if (fine) { const g = ctx.geo(); strewn(g, 420, [-7512, 7716, -7445, 7764], lie, (x, z) => edge(x, z) > 0.5 && shore(x, z) > 0.3 && worn(x, z) < 0.75, 91); dropped(g, W); put('crumbs', g); } else ctx.put('savanna from afar', all);

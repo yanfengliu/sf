@@ -1,9 +1,14 @@
 // What stands in the San Francisco Zoo (docs/work/landmarks.md): entries for ../famous.js.
-import { BARN, ISLAND, LODGE, NORTH, SHED, SOUTH } from './plan.js';
+import { BARN, ISLAND, LODGE, NORTH, SCHOOL, SHOP, SOUTH, TICKETS, VIEW, WASH } from './plan.js';
 export default [
   { id: 'savanna', name: 'African Savanna', text: 'San Francisco Zoo, since 2004\nGiraffes, zebras, kudu', at: [-7475, 7736], ground: 7, r: 46, top: 13, face: [1, 0], flat: true, free: true, ring: SOUTH, walls: [], open: () => import('./savanna/index.js') },
   { id: 'savanna-north', name: 'African Savanna', text: 'San Francisco Zoo\nThe northern meadow', at: [-7485, 7677], ground: 7, r: 52, top: 5, face: [1, 0], flat: true, free: true, ring: NORTH, walls: [], open: () => import('./savanna/index.js').then(m => ({ default: m.north })) },
   { id: 'savanna-rocks', name: 'Savanna overlook', text: 'San Francisco Zoo\nBetween two pools, below the meadows', at: [-7479, 7702], ground: 6, r: 31, top: 5, face: [0, 1], flat: true, free: true, ring: ISLAND, walls: [], open: () => import('./savanna/island.js') },
-  { id: 'giraffe-lodge', name: 'Giraffe Lodge', text: 'San Francisco Zoo, 2004', at: [-7430, 7720], ground: 9, r: 25, top: 9, face: [-1, 0.27], ring: LODGE, over: [LODGE], open: () => import('./savanna/lodge.js') },
-  { id: 'zebra-barn', name: 'Zebra barn', text: 'San Francisco Zoo', at: [-7541, 7690], ground: 7.3, r: 23, top: 8, face: [1, 0.2], ring: BARN, over: [BARN, SHED], open: () => import('./savanna/barn.js') },
+  { id: 'giraffe-lodge', name: 'Giraffe Lodge', text: 'San Francisco Zoo, 2004', at: [-7430, 7720], ground: 9, r: 25, top: 9, face: [-1, 0.27], ring: LODGE, over: [[-7429.8, 7722.3]], open: () => import('./savanna/lodge.js') },
+  { id: 'zebra-barn', name: 'Zebra barn', text: 'San Francisco Zoo', at: [-7541, 7690], ground: 7.3, r: 23, top: 8, face: [1, 0.2], ring: BARN, over: [[-7542, 7689.3], [-7550.3, 7716.8]], open: () => import('./savanna/barn.js') },
+  { id: 'zoo-washrooms', name: 'Washrooms', text: 'San Francisco Zoo, entry of 2002', at: [-7493.7, 7656.7], ground: 6.3, r: 11, top: 6.3, face: [0.42, 0.9], ring: WASH, over: [[-7494.3, 7656]], open: () => import('./entry/houses.js').then(m => ({ default: m.wash })) },
+  { id: 'zoo-tickets', name: 'Tickets', text: 'San Francisco Zoo, entry of 2002', at: [-7513.8, 7641.3], ground: 6.5, r: 16, top: 6.2, face: [0, -1], ring: TICKETS, over: [[-7512.5, 7641.8]], open: () => import('./entry/houses.js').then(m => ({ default: m.tickets })) },
+  { id: 'zoo-shop', name: 'Zoo shop', text: 'San Francisco Zoo, entry of 2002', at: [-7513.6, 7613.4], ground: 6.45, r: 16, top: 7.9, face: [0, 1], ring: SHOP, over: [[-7513.8, 7613.3], [-7526.8, 7622.5]], open: () => import('./entry/houses.js').then(m => ({ default: m.shop })) },
+  { id: 'zoo-school', name: 'Education Center and Great Hall', text: 'San Francisco Zoo', at: [-7494, 7567.5], ground: 6.6, r: 36, top: 9.4, face: [0.2, 1], ring: SCHOOL, over: [[-7493.5, 7566.8]], open: () => import('./entry/houses.js').then(m => ({ default: m.school })) },
+  { id: 'savanna-viewpoint', name: 'Savanna viewpoint', text: 'San Francisco Zoo\nOver the northern meadow', at: [-7454.7, 7651.6], ground: 8.3, r: 8, top: 3, face: [-0.1, 1], ring: VIEW, over: [[-7454.8, 7651.5]], walls: [], open: () => import('./entry/houses.js').then(m => ({ default: m.view })) },
 ];
