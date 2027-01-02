@@ -32,11 +32,13 @@ export class Beast {
   at(t, out) { const s = this.move(t); this.rig.write(out); return { at: s.at.slice(), dir: s.dir, size: s.size, breath: s.breath ?? 0 }; }
   // At the start of every moment: where every bone is and where it was a moment ago
   flush() {
-    if (!this.on) return; const { u } = this, c = this.engine.camera.position, T = frame.uTime.value, dt = max(0, min(0.1, T - frame.uPrevTime.value)), t = this.clock ?? T; if (!this.show || this.state && abs(t - this.last) < 3 && this.far(c) > this.reach + 60 /* nobody can see it from there: now and then it says where it is */) { this.seen = -1e9; return; } this.last = t;
+    if (!this.on) return; const { u } = this, c = this.engine.camera.position, T = frame.uTime.value, dt = max(0, min(0.1, T - frame.uPrevTime.value)), t = this.clock ?? T; if (!this.show || this.state && abs(t - this.last) < 3 && this.idle(c) /* nobody can see it: now and then it says where it is */) { this.seen = -1e9; return; } this.last = t;
     if (dt > 0 && abs(this.seen - t + dt) < 1e-6) { this.was.set(this.now); this.before = this.state; } else this.before = this.at(t - dt, this.was); this.state = this.at(t, this.now); this.seen = t; this.bones.set(this.now); this.bones.set(this.was, this.n * 8); u.tBones.value.needsUpdate = true;
     for (const [s, turn, from] of [[this.state, u.uTurn.value, u.uFrom.value], [this.before, u.uTurnWas.value, u.uFromWas.value]]) { const m = matrix(s.dir, s.size), z = -this.d.pose.mid; turn.set(...m); /* its place on the ground is the middle of the trunk, it was grown with the fore feet at nought */ from.set(s.at[0] - c.x + m[2] * z, s.at[1] - c.y, s.at[2] - c.z + m[8] * z); } u.uBreath.value.set(this.state.breath, this.before.breath);
     for (const [to, from] of [['uNow', 'uCurVP'], ['uWas', 'uPrevVP']]) { const m = u[to].value.elements, v = frame[from].value.elements; for (let i = 0; i < 12; i++) m[i] = v[i]; for (let i = 0; i < 4; i++) m[12 + i] = v[i] * c.x + v[4 + i] * c.y + v[8 + i] * c.z + v[12 + i]; }
   }
+  // Too far away, or behind the lens with its shadow: 24 degrees of sun make it ten metres long
+  idle(c) { const s = this.state, d = this.far(c); if (d > this.reach + 60) return true; if (d < 30) return false; const q = this.spot(); aim(this.engine.camera); return outside(q[0], q[1], q[2], this.big * s.size + 16); }
   spot() { const s = this.state; return [s.at[0], s.at[1] + this.tall * s.size, s.at[2]]; }
   within(cam) { const q = this.spot(); aim(cam); return !outside(q[0], q[1], q[2], this.big * this.state.size); }
   far(p) { const q = this.spot(); return hypot(p.x - q[0], p.y - q[1], p.z - q[2]); }

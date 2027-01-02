@@ -57,6 +57,7 @@ function skullOf(f, { H, hv, hr, HQ, male, young }) {
   two((m, S) => {
     f.egg([['head', 0.55], ['jaw', 0.45]], 0.05, H(m * 46, -116, 2), hr([27, 66, 70]), { q: HQ(1, 0, 0, 0.35) }); // the chewing muscle
     f.egg('head', 0.03, H(m * 64, -20, -8), hr([34, 47, 58]), { q: HQ(0, 1, 0, m * 0.18) }); // the eye's ring of bone
+    f.egg('head', 0.020, H(m * 61, 17, 0), hr([43, 25, 41]), { q: HQ(0, 1, 0, m * 0.22) }); // the heavy upper lid over the ball
     f.rod('head', 0.036, H(m * 78, -36, -40), H(m * 48, -54, 104), hr(15)[0], hr(9)[0]); // the edge of the cheek bone below it
     f.egg('head', 0.014, H(m * 30, 2, 292), hr([17, 20, 34]), { q: HQ(1, 0, 0, -0.22) }); // the wing of the nose
     // horns: bone under skin, thickest at the foot and with a knob at the end
@@ -141,7 +142,7 @@ export function paint(f, p, n, z, cut, o = {}) {
     const ridge = smooth(1, 0, clamp((hx - mix(40, 20, smooth(-40, 170, hz))) / 26)) * smooth(-30, 40, hy + smooth(120, 260, hz) * 30) * smooth(-120, -60, hz), muzzle = smooth(196, 268, hz + hx * 0.25), white = smooth(66, 34, eye) * smooth(-26, 6, hy) * 0.9;
     let c = mix3(LINE, BROWN, ridge * 0.92); c = mix3(c, WHITE, white); c = mix3(c, mix3(TAN, [0.38, 0.235, 0.14], smooth(20, -60, hy - 10) * 0.35), muzzle); c = mix3(c, [0.24, 0.13, 0.07], smooth(250, 320, hz) * smooth(-10, 30, hy) * 0.5);
     r.c = c; r.size = mix(0.037, 0.062, smooth(40, -200, hy) * smooth(190, 0, hz)); r.size = mix(r.size, 0.026, smooth(10, 60, hy) * smooth(-10, -90, hz)); r.much = (1 - muzzle) * (1 - ridge) * (1 - white * 0.9) * smooth(215, 150, hz) * (1 - 0.8 * smooth(-60, 0, hy) * smooth(-20, 60, hz)); r.line = 0.0058;
-    if ((cut.lid ?? 1) < 0.0045) { const k = smooth(0.0045, 0.0022, cut.lid); r.c = mix3(r.c, BLACK, k); r.much *= 1 - k; r.bare = k; r.wet = k * 0.8; } if ((cut.socket ?? 1) < 0.0012) { r.c = BLACK; r.much = 0; r.bare = 1; r.wet = 1; }
+    if ((cut.lid ?? 1) < 0.006) { const d = smooth(0.006, 0.0025, cut.lid), k = smooth(0.0026, 0.0012, cut.lid); r.c = mix3(mix3(r.c, [0.085, 0.052, 0.036], d * 0.85), BLACK, k); r.much *= 1 - d; r.bare = k; r.wet = k * 0.8; } if ((cut.socket ?? 1) < 0.0012) { r.c = BLACK; r.much = 0; r.bare = 1; r.wet = 1; }
     if ((cut.nostril ?? 1) < 0.006) { const k = smooth(0.006, 0.0008, cut.nostril); r.c = mix3(r.c, [0.022, 0.014, 0.012], k); r.bare = k; r.wet = k * 0.7; r.much = 0; } if ((cut.mouth ?? 1) < 0.0045) { const k = smooth(0.0045, 0.0012, cut.mouth); r.c = mix3(r.c, [0.055, 0.028, 0.026], k); r.bare = k; r.wet = k; r.much = 0; } return r; }
   if ((z.tail ?? 0) > 0.5) return { ...r, c: mix3(LINE, [0.26, 0.15, 0.08], smooth(1.9, 1.4, y)), size: 0.05, much: smooth(1.5, 1.95, y), line: 0.005 };
   const neck = (z.neck ?? 0), on = clamp(1 - dot(sub(p, f.head.H(0, -85, -225)), unit(sub(f.at('head'), f.at('c7')))) / -f.neck.length, 0, 1), s = clamp(-dot(sub(p, f.at('head')), f.neck.way) / f.neck.length); void on;

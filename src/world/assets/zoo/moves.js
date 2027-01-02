@@ -26,7 +26,7 @@ function idle(r, t, o, out) {
 // The jaw: closed is a little further shut than it was grown. open: 0 .. 1, side: -1 .. 1
 const jaw = (r, open, side = 0) => r.turn('jaw', -0.046 + open * 0.30, side * 0.055, side * 0.045);
 // Chewing the cud or leaves: down on one side, across, up. n: how hard
-const chew = (t, n, seed, pace = 1.02) => { const u = t * (pace + 0.06 * drift(t, 9, seed)) + hash(seed), f = u - floor(u), way = hash(floor(u / 24), seed) > 0.5 ? 1 : -1; return [n * 0.19 * bump(f, 0.02, 0.34, 0.42, 0.78), n * way * 0.9 * sin(TAU * (f - 0.12)) * bump(f, 0, 0.3, 0.55, 0.95)]; };
+const chew = (t, n, seed, pace = 1.02) => { const u = t * (pace + 0.06 * drift(t, 9, seed)) + hash(seed), f = u - floor(u), way = hash(floor(u / 24), seed) > 0.5 ? 1 : -1; return [n * 0.12 * bump(f, 0.02, 0.34, 0.42, 0.78), n * way * 0.9 * sin(TAU * (f - 0.12)) * bump(f, 0, 0.3, 0.55, 0.95)]; };
 
 // ---- where the mouth is and what it does. Each gives { J: place of the joint at the skull, yaw, down: where the nose points, roll, open, side, tongue }, all in the frame of the animal
 const forLips = (r, d, lips, yaw, down) => sub(lips, turn(mul(Y(yaw), X(down - r.pose.nod)), sub(d.head.lips, r.rest[r.at.head])));

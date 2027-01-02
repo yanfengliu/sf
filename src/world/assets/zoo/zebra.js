@@ -53,6 +53,11 @@ export const box = () => ({ at: [-1.5, -0.12, -1.9], h: 0.0016, depth: 11 });
 // ---- the coat. Stripes are the lines where a slowly turning measure of the body goes by whole numbers: upright on neck and barrel, fanning out from the fold of the flank over the rump, level on the legs
 const PALE = [0.60, 0.53, 0.43], DARK = [0.020, 0.0155, 0.013], EARTH = [0.30, 0.215, 0.135];
 const fold = [0.84, -0.56]; // y, z of the place the stripes of the rump fan out from
+// The measure along neck and barrel: square to the neck there, upright here, turning little by little over the shoulder, so that stripes draw together at the withers and part at the breast
+function measure(f, [x, y, z]) {
+  const { way, length } = f.neck, at = -length / 0.072, foot = [0.90, 0.23] /* y, z of the breast: here both go at the same pace */, B = at + (z - 0.165) / 0.088 - 0.30 * smooth(1.05, 1.32, y), N = at + (foot[1] - 0.165) / 0.088 + ((y - foot[0]) * way[1] + (z - foot[1]) * way[2]) / 0.072 - 0.10 * sin(x * 20), half = atan2(way[1], way[2]) / 2, q = (y - foot[0]) * sin(half) + (z - foot[1]) * cos(half);
+  return { at, body: mix(B, N, smooth(-0.24, 0.17, q)) };
+}
 export function paint(f, p, n, z, cut) {
   const [x, y, zz] = p, r = { c: PALE, much: 0, size: 0.11, line: 0.003, wet: 0, bare: 0, deep: 1, phase: 0, black: 0.5 };
   if ((z.hoof ?? 0) > 0.5) return { ...r, c: [0.055, 0.047, 0.040], size: 0.06, bare: 1, wet: 0.25, black: 0 };
@@ -62,14 +67,14 @@ export function paint(f, p, n, z, cut) {
     if (eye < 40) { const k = smooth(40, 27, eye); r.c = mix3(r.c, DARK, k); r.black *= 1 - k; } if ((cut.socket ?? 1) < 0.0015 || (cut.nostril ?? 1) < 0.004 || (cut.mouth ?? 1) < 0.003) { r.c = [0.010, 0.008, 0.008]; r.bare = 1; r.wet = 0.9; r.black = 0; } return r; }
   if ((z.tail ?? 0) > 0.5) { const t = smooth(0.92, 0.80, y); return { ...r, c: mix3(PALE, [0.014, 0.011, 0.010], t), phase: y / 0.045, black: 0.55 * (1 - t), size: 0.05 }; }
   // neck: across it, each stripe as wide as a hand below and narrower towards the head; the mane carries them on
-  const s = -((p[1] - f.at('head')[1]) * f.neck.way[1] + (zz - f.at('head')[2]) * f.neck.way[2]) / f.neck.length, neck = (z.neck ?? 0) + (z.mane ?? 0), along = f.neck.length * s, N = -(along / 0.072 + 0.10 * sin(x * 20)), nAt = -(f.neck.length / 0.072), B = nAt + (zz - 0.165) / 0.088 - 0.30 * smooth(1.05, 1.32, y); // barrel: upright, measured from the foot of the neck
-  const dy = y - fold[0], dz = zz - fold[1], a = atan2(-dz, max(1e-4, dy)), far = hypot(dy, dz), atFold = nAt + (fold[1] - 0.165) / 0.088; let F; if (dz > 0) F = nAt + (zz - 0.165) / 0.088; else if (dy > 0) F = atFold - a * 0.40 / 0.082; else F = atFold - PI / 2 * 0.40 / 0.082 + dy / mix(0.062, 0.040, smooth(0, -0.45, dy)); void far;
-  const body = dz > 0 ? B : F - 0.30 * smooth(1.05, 1.32, y) * smooth(0.3, 0, -dz); r.phase = neck > 0.5 ? N : body;
-  const leg = z.leg ?? 0; if (zz > -0.35 && y < 0.88 && (leg > 0.3 || y < 0.66)) { r.phase = -40 + (y + 0.55 * max(0, y - 0.66) * abs(zz - 0.02) / 0.1) / mix(0.040, 0.058, smooth(0.3, 0.8, y)); } // over the fore leg they stand like roofs, then level
-  const inside = x * n[0] < 0 && abs(x) > 0.03 ? smooth(0.3, 0.8, abs(n[0])) * smooth(0.95, 0.75, y) : 0; r.black = mix(0.56, 0.50, smooth(0.6, 0.2, y)) * (1 - inside * 0.55) * (1 - 0.8 * smooth(-0.55, -0.95, n[1]) * smooth(0.95, 0.70, y) * (1 - leg)); r.c = mix3(mix3(PALE, EARTH, 0.16 * smooth(0.7, 1.25, y)), EARTH, 0.40 * smooth(0.55, 0.06, y)); if (abs(x) < 0.02 && y > 1.15 && neck < 0.5) { r.c = DARK; r.black = 0; } return r;
+  const { at: nAt, body: B } = measure(f, p);
+  const dy = y - fold[0], dz = zz - fold[1], a = atan2(-dz, max(1e-4, dy)), far = hypot(dy, dz), atFold = nAt + (fold[1] - 0.165) / 0.088; let F; if (dz > 0) F = nAt + (zz - 0.165) / 0.088; else if (dy > 0) F = atFold - a * 0.40 / 0.082; else F = atFold - PI / 2 * 0.40 / 0.082 + dy / mix(0.062, 0.040, smooth(0, -0.45, dy));
+  r.phase = dz > 0 ? B : F - 0.30 * smooth(1.05, 1.32, y) * smooth(0.3, 0, -dz); const narrow = dz > 0 ? 1 : mix(0.30, 1, smooth(0.02, 0.14, far)); // where they fan out from they begin as points
+  const leg = z.leg ?? 0; r.leg = zz > -0.35 ? max(smooth(0.15, 0.45, leg) * smooth(0.96, 0.84, y), smooth(0.70, 0.62, y)) : 0; // the fore leg has a measure of its own (look.js)
+  const inside = x * n[0] < 0 && abs(x) > 0.03 ? smooth(0.3, 0.8, abs(n[0])) * smooth(0.95, 0.75, y) : 0; r.black = narrow * mix(0.56, 0.50, smooth(0.6, 0.2, y)) * (1 - inside * 0.55) * (1 - 0.8 * smooth(-0.55, -0.95, n[1]) * smooth(0.95, 0.70, y) * (1 - leg) * max(smooth(0.12, 0.07, abs(x)), smooth(-0.12, -0.24, zz))); r.c = mix3(mix3(PALE, EARTH, 0.16 * smooth(0.7, 1.25, y)), EARTH, 0.40 * smooth(0.55, 0.06, y)); return r;
 }
 export function hairs(f, H, rnd, much = 1) {
-  const { onNeck, back, way } = f.neck, N = k => Math.round(k * much), g = () => rnd() + rnd() + rnd() - 1.5, col = p => { const s = -((p[1] - f.at('head')[1]) * f.neck.way[1] + (p[2] - f.at('head')[2]) * f.neck.way[2]) / f.neck.length, u = -(f.neck.length * s / 0.072); return abs(u - Math.floor(u) - 0.5) < 0.28 ? DARK : PALE; };
+  const { onNeck, back, way } = f.neck, N = k => Math.round(k * much), g = () => rnd() + rnd() + rnd() - 1.5, col = p => { const u = measure(f, p).body; return abs(u - Math.floor(u) - 0.5) < 0.28 ? DARK : PALE; };
   for (let i = 0; i < N(9000); i++) { const s = -0.15 + 1.3 * rnd(), q = H.root(add(onNeck(s, 0.30), [g() * 0.011, 0, 0]), back); if (!q) continue; const c = col(q.p), d = unit(add(add(back, way, -0.12), [g() * 0.16, g() * 0.1, g() * 0.12])), k = 0.8 + 0.4 * rnd(); H.hair(q, [[0, d], [1, d]], (0.030 + 0.02 * rnd()) * smooth(1.25, 0.9, s), 0.0005, c.map(v => v * k), (rnd() < 0.5 ? DARK : c).map(v => v * k), { lift: 1 }); }
   for (let i = 0; i < N(2600); i++) { const u = rnd(), a = rnd() * 6.283, q = H.root([cos(a) * 0.05, 0.86 - 0.30 * u, -1.047 + sin(a) * 0.05], [cos(a), -0.1, sin(a)]); if (!q) continue; const l = 0.22 + 0.22 * rnd(), w = 0.012 + 0.02 * rnd(), o = [cos(a) * w, 0, sin(a) * w], P = [q.p, add(add(q.p, [0, -l * 0.33, 0]), o), add(add(q.p, [0, -l * 0.66, 0]), o, 1.2), add(add(q.p, [0, -l, 0]), o, 0.8)]; H.strand(q, P, 0.0005, [0.014, 0.011, 0.010], [0.022, 0.016, 0.013], {}); }
 }

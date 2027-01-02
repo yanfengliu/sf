@@ -21,12 +21,12 @@ void send(vec3 r, vec3 was, vec3 n) { if (uMacro.w > 0.5) gl_Position = projecti
 export const SKIN_VERT = PLACE + /* glsl */`
 in vec3 position; in vec4 aN, aW, aV, aC, aZ; in uvec4 aB; in uvec2 aS; uniform vec2 uBreath;
 #ifndef SHADOW
-out vec3 vP, vNr, vTr, vT; out vec4 vV, vC; out vec3 vDeep; flat out uint vS;
+out vec3 vP, vNr, vTr, vT; out vec4 vV, vC, vDeep; flat out uint vS;
 #endif
 void main() {
   mat2x4 m = hold(aB, aW, 0), o = hold(aB, aW, 1); vec3 n = octDec(aN.xy), t = octDec(aN.zw), q = carry(m, position), w = carry(o, position), N = rot(m, n); float side = smoothstep(0.12, 0.34, abs(position.x)) * smoothstep(-1.05, -0.6, position.z) * smoothstep(0.15, -0.25, position.z) * smoothstep(1.5, 1.8, position.y); q += N * uBreath.x * side; w += N * uBreath.y * side;
 #ifndef SHADOW
-  vP = position; vNr = n; vTr = t; vT = uTurn * rot(m, t); vV = aV; vC = aC; vDeep = vec3(aZ.xy, (float(aS.y) - 32768.0) / 256.0); vS = aS.x;
+  vP = position; vNr = n; vTr = t; vT = uTurn * rot(m, t); vV = aV; vC = aC; vDeep = vec4(aZ.xy, (float(aS.y) - 32768.0) / 256.0, aZ.z); vS = aS.x;
 #endif
   send(uTurn * q + uFrom, uTurnWas * w + uFromWas, normalize(uTurn * N));
 }`;
@@ -38,7 +38,7 @@ void fur(vec3 col, vec3 N, vec3 T, float rough, float thin, float lift, float sh
 // A seed of a patch: [place, how far it may grow], [way out of the skin, half the line], [shade, hue, chance, size], then its neighbours.
 // uCoat: darkest and lightest share of the patches, how much darker their middle is, how torn their edge. uPatch: their colour
 export const SKIN_FRAG = LIE + /* glsl */`
-in vec3 vRel, vP, vNr, vTr, vT; in vec4 vV, vC; in vec3 vDeep; flat in uint vS; uniform highp sampler2D tSeeds; uniform mat3 uTurn; uniform vec3 uPatch; uniform vec4 uCoat;
+in vec3 vRel, vP, vNr, vTr, vT; in vec4 vV, vC, vDeep; flat in uint vS; uniform highp sampler2D tSeeds; uniform mat3 uTurn; uniform vec3 uPatch; uniform vec4 uCoat;
 vec4 S(int k, int i) { return texelFetch(tSeeds, ivec2(i, k), 0); }
 // How deep inside its patch a place lies (m), less than nought on the lines. mine: shade, hue, chance, size of the patch; home: where it grew from
 float patchAt(vec3 p, vec3 n, int k, out vec4 mine, out vec3 home) {
@@ -57,7 +57,10 @@ void main() {
   vec3 p = vP - t * (0.0045 + uCoat.w * (s1 * 0.8 + s2 * 1.1 + s3)); p += 0.0050 * sin(vP.yzx * 43.0 + 2.6 * sin(vP.zxy * 19.0)) + 0.0021 * sin(vP.zxy * 127.0 + 2.0 * sin(vP.yzx * 61.0)); 
 #ifdef STRIPES
   // stripes: dark where the slow measure vDeep.z of the body is near the middle between two whole numbers; vDeep.y: the dark share. Edges torn along the coat as above, each stripe a little wider or narrower than the next
-  float ph = vDeep.z + 0.05 * sin(vP.y * 23.0 + 3.0 * sin(vP.z * 17.0)) + 0.035 * sin(vP.y * 61.0 + vP.z * 47.0), edge = 0.10 * (s2 * 1.1 + s3 * 0.9 + s1 * 0.5), id = floor(ph), wide = vDeep.y * (0.84 + 0.32 * hash12(vec2(id, 7.0))), away = abs(fract(ph) - 0.5) + edge, aw = max(0.02, fwidth(vDeep.z) * 0.75), on = vDeep.y < 0.01 ? 0.0 : mix(1.0 - smoothstep(0.5 * wide - aw, 0.5 * wide + aw, away), wide, smoothstep(0.35, 0.8, aw)), deep = 0.03; vec4 mine = vec4(hash12(vec2(id, 3.0)), 0.5, 0.0, 0.1);
+  // The fore leg (vDeep.w) has a measure of its own: over its top they stand like roofs, farther down level. And one line along the back
+  float tear = s2 * 1.1 + s3 * 0.9 + s1 * 0.5, leg = smoothstep(0.46, 0.54, vDeep.w + 0.06 * tear), deep = 0.03; vec2 ph = vec2(vDeep.z, (vP.y + 5.5 * max(0.0, vP.y - 0.66) * abs(vP.z - 0.02)) / mix(0.040, 0.058, smoothstep(0.3, 0.8, vP.y))), aw = max(vec2(0.02), fwidth(ph) * 0.75); ph += 0.05 * sin(vP.y * 23.0 + 3.0 * sin(vP.z * 17.0)) + 0.035 * sin(vP.y * 61.0 + vP.z * 47.0);
+  vec2 id = floor(ph), wide = vDeep.y * (0.84 + 0.32 * vec2(hash12(vec2(id.x, 7.0)), hash12(vec2(id.y, 11.0)))), away = abs(fract(ph) - 0.5) + 0.10 * tear, two = mix(1.0 - smoothstep(0.5 * wide - aw, 0.5 * wide + aw, away), wide, smoothstep(0.35, 0.8, aw));
+  float on = vDeep.y < 0.01 ? 0.0 : mix(two.x, two.y, leg); on = max(on, (1.0 - smoothstep(0.009, 0.015, abs(vP.x) + 0.006 * tear)) * smoothstep(-0.12, -0.17, vP.z) * smoothstep(-0.98, -0.94, vP.z) * smoothstep(1.02, 1.08, vP.y)); vec4 mine = vec4(hash12(vec2(id.x, 3.0)), 0.5, 0.0, 0.1);
 #else
   vec4 mine; vec3 home; float deep = patchAt(p, n, int(vS), mine, home), aa = max(0.0011, px * 0.75), much = vC.a * 1.3, on = smoothstep(-aa, aa, deep) * smoothstep(mine.z * 0.75, mine.z * 0.75 + 0.45, much);
 #endif
@@ -107,5 +110,5 @@ in vec3 vRel, vE, vI; uniform vec3 uIris; uniform vec4 uLid; uniform mat3 uTurn;
 void main() { float r1 = hash12(gl_FragCoord.xy + 17.0 * uFrameNo), r2 = hash12(gl_FragCoord.yx + 31.0 * uFrameNo + 5.0); vec3 p = normalize(vE), I = normalize(vI), W = normalize(vN); float clear = smoothstep(0.66, 0.78, p.z);
   vec3 R = refract(I, normalize(mix(p, normalize(p - vec3(0.0, 0.0, 0.28)), clear)), 1.0 / 1.336); float d = (0.70 - p.z) / min(R.z, -0.05); vec2 q = p.xy + R.xy * d; float rr = length(q / vec2(0.70, 0.66)), pupil = length(q / vec2(0.40, 0.21)), a = atan(q.y, q.x), rays = vnoise(vec2(a * 15.0, rr * 2.0)) * 0.6 + vnoise(vec2(a * 41.0, rr * 4.0)) * 0.4;
   vec3 col = uIris * (0.55 + 0.9 * rays) * mix(1.5, 0.6, smoothstep(0.45, 1.0, rr)); col = mix(vec3(0.0022, 0.0020, 0.0026), col, smoothstep(0.93, 1.07, pupil)); col = mix(col, vec3(0.010, 0.007, 0.006), smoothstep(0.9, 1.04, rr)); col = mix(vec3(0.045, 0.027, 0.020), col, clear);
-  float top = uLid.x - atan(p.y, max(p.z, 0.05)), low = atan(p.y, max(p.z, 0.05)) + uLid.y, shade = mix(0.10, 1.0, smoothstep(-0.05, 0.42, top)) * mix(0.5, 1.0, smoothstep(-0.05, 0.16, low)); vec2 oe = octEnc(W) * 0.5 + 0.5; uvec2 en = uvec2(clamp(oe * 255.0 + vec2(r1, r2), 0.0, 255.0));
-  writeX(col * shade, W, 0.055, ${FLAG.EYE}.0, en.x | en.y << 8 | uint(shade * 14.0) << 16 | uint(mix(4.0, 15.0, smoothstep(0.1, 0.9, shade))) << 20, 0.9 * shade); }`;
+  float top = uLid.x - atan(p.y, max(p.z, 0.05)), low = atan(p.y, max(p.z, 0.05)) + uLid.y, shade = mix(0.14, 1.0, smoothstep(-0.05, 0.26, top)) * mix(0.5, 1.0, smoothstep(-0.05, 0.16, low)); vec2 oe = octEnc(W) * 0.5 + 0.5; uvec2 en = uvec2(clamp(oe * 255.0 + vec2(r1, r2), 0.0, 255.0));
+  writeX(col * shade, W, 0.055, ${FLAG.EYE}.0, en.x | en.y << 8 | uint(shade * 14.0) << 16 | uint(mix(3.0, 15.0, smoothstep(0.1, 0.6, shade))) << 20, 0.9 * shade); }`;
