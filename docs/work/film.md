@@ -27,7 +27,7 @@ The first is quick and small (960 by 540, 30 pictures a second), with twelve pic
 
 | Where | What |
 | --- | --- |
-| film | `name`, `size` [1920, 1080], `fps` 60, `samples` 16 (moments averaged into one picture), `shutter` 180 (degrees), `hour`, `day` for all shots |
+| film | `name`, `size` [1920, 1080], `fps` 60, `samples` 16 (moments averaged into one picture), `shutter` 180 (degrees), `hour`, `day` for all shots; `finer` 2.5: houses, trees and people keep their close-up detail two and a half times as far away as for a visitor; `rays` 1: light that bounces, true shade and mirror images worked out by rays, only in finished pictures ([rays.md](rays.md)); `without` [[x, z, metres round it], ...]: posts and small things of the street that a crew would have taken down for the day |
 | shot | `name`, `length` in seconds, `hour` 0 to 24, `day` 179 (a Tuesday in June) or 190 (a Saturday), `fade` { in, out, colour }, `camera`, `events`, `follow`, `cue`, `flow` (the camera is already moving when the shot begins and still moving when it ends) |
 | camera point | `t` seconds into the shot, then only what changes there |
 | `at`, `look` | where the camera is and what is in the middle of the picture: [x, y, z] in metres, x east, z south. "~1.7" for y means 1.7 metres above the ground. Between two points the view follows from where the lens is at that moment, so in a fast flight `look` has to lie further off than the lens flies in a second, or the view swings; say with `focus` what is sharp |
