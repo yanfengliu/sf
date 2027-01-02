@@ -5,7 +5,8 @@ import { Form, two, about, add, clamp, inv, mix, mix3, mul, smooth, sub, turn, u
 const { cos, sin, abs, max, min, hypot, atan2, PI } = Math, Y = [0, 1, 0], NECK = [0, 0.09, 0.25, 0.41, 0.56, 0.71, 0.86, 1];
 export const RISE = 45 * DEG, NOD = 38 * DEG;
 // How it stands and goes (moves.js): mid: where its place on the ground is; toe: how far the tip of a hoof lies before its joint; stride (m) at 1 m/s, first: when in a stride each foot comes down (fore left, fore right, hind left, hind right), duty: share of the stride it stands; lift: how high the feet go
-export const POSE = { rise: RISE, nod: NOD, mid: -0.42, toe: [0.052, 0.052], stride: 1.62, first: [0.21, 0.71, 0, 0.5], duty: [0.64, 0.64, 0.62, 0.62], lift: [0.075, 0.060], wide: [0.80, 0.80], carry: 0.62, sink: 0.075, late: [-0.03, -0.08], stand: 48, walk: 34, nose: 0.84, bow: 0.80 };
+export const POSE = { rise: RISE, nod: NOD, mid: -0.42, toe: [0.052, 0.052], stride: 1.62, first: [0.21, 0.71, 0, 0.5], duty: [0.64, 0.64, 0.62, 0.62], lift: [0.075, 0.060], wide: [0.80, 0.80], carry: 0.62, sink: 0.075, late: [-0.03, -0.08], stand: 48, walk: 34, nose: 0.84, bow: 0.80,
+  lie: { drop: 0.645, kneel: 0.53, on: [0.27, -0.225], neck: 52, time: [5.5, 4], tail: 0.12, fore: { at: [0.125, 0.05, -0.377], hoof: 2.05, past: 1.0, knee: [1.57, 2.90], floor: 0.048 }, hind: { at: [0.19, 0.1135, -0.79], hoof: -1.4, past: -0.75, knee: -1.965 } } }; // lying: see giraffe.js
 
 export function zebra({ neck = 0.66, head = 1, bulk = 1 } = {}) {
   const f = new Form(); f.floor = 0; const b = bulk, T1 = [0, 1.0, 0.165], way = [0, sin(RISE), cos(RISE)], back = [0, cos(RISE), -sin(RISE)], skull = add(T1, way, neck), onNeck = (s, q = 0) => add(add(skull, way, -neck * s), back, q), hq = about(1, 0, 0, NOD), H = (x, y, z) => add(skull, turn(hq, [x * 0.001 * head, (y + 35) * 0.001 * head, (z + 170) * 0.001 * head])), hv = v => turn(hq, v), hr = r => (Array.isArray(r) ? r : [r, r, r]).map(v => v * 0.001 * head);

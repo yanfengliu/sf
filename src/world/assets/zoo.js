@@ -1,6 +1,6 @@
 // The animals of the San Francisco Zoo: bones, skin and coat grown from rules (zoo/grow.js, in a helper), moved by the clock alone (zoo/moves.js). Notes: docs/work/zoo.md.
 // open(sf): puts the herd of the African Savanna into the meadow, by the plain numbers of regions/lake-merced/zoo/places.js.
-const MAX = 3, FINE = 2; let helpers = [], queue = [], ids = 0; const wait = new Map();
+const MAX = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 2)) /* a small computer keeps two hands free for the page */, FINE = 2; let helpers = [], queue = [], ids = 0; const wait = new Map();
 function helper() { const w = new Worker(new URL('./zoo/grow.worker.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data }) => { const p = wait.get(data.id); wait.delete(data.id); w.busy = false; next(); if (data.error) p.no(new Error(data.error)); else p.ok(data.animal); }; w.onerror = e => { for (const p of wait.values()) p.no(new Error(e.message)); wait.clear(); }; return w; }
 function next() { if (!queue.length) { if (!wait.size) { for (const w of helpers) w.terminate(); helpers = []; } return; } let w = helpers.find(w => !w.busy); if (!w) { if (helpers.length >= MAX) return; helpers.push(w = helper()); } const q = queue.shift(); w.busy = true; w.postMessage(q); next(); }
 // What grow() makes of a wish, away from the page. The helpers go when nothing is left to do
