@@ -1,4 +1,4 @@
-// Who is at home in the flat the flight comes through, and what they are doing while it passes. flight.mjs takes this over; the lens is in the flat from second 0 to 11.5.
+// Who is at home in the flat that the first shot of the film of one minute goes through, and what they are doing while the lens passes. minute/home.mjs takes this over; the lens leaves by the kitchen window at second 11.25.
 // Nobody starts anything because the lens comes: whatever is seen has begun long before and goes on after it has left. Nobody looks at the lens, and nobody looks up, turns round or nods while one sees them, whoever it is meant for: the lens always stands behind somebody, and then the look goes to whoever watches (on.keeps: the seconds between which head and eyes stay with what the hands do; ../life/athome.mjs --drawn --only family).
 // KITCHEN: the second at which the lens leaves by the kitchen window
 // at(s): that second of the film by the clock of the city (its clock stands at 1000 when the film begins and goes at its own pace), for poses that know a moment (on.at, on.when; ../../src/world/assets/folk/act)
