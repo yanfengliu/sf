@@ -55,7 +55,7 @@ async function check() {
         if (q.act === 'eat') { table.all++; if (p.kind === 'chair') { table.sat++; if (!p.by) say('a chair without a table', text); } else if (Q.list.some(o => o.kind === 'chair' && o.home === q.home && !all.some(r => r.place === o.id))) say('eats elsewhere though a chair is free', text); }
         if (q.act === 'watch') { tv.all++; if (p.look || q.clip === 'sofa' && q.on.look) tv.facing++; }
         for (const o of all) if (o !== q && o.place !== null && o.room === q.room && o.person < q.person && Math.abs(o.y - q.y) < 1 && !(/^(bed|edge)$/.test(p.kind) && /^(bed|edge)$/.test(Q.list[o.place].kind))) { const dist = Math.hypot(o.x - q.x, o.z - q.z); if (dist < .34) say('two people in one another', `${text} and ${o.act} ${Q.list[o.place].kind}: ${dist.toFixed(2)} m`); }
-        if (x.mate >= 0 && q.act === 'sleep') { const m = S.homes.find(h => h.id === q.home).people[x.mate], o = m && all.find(r => r.person === m.p); if (o?.act === 'sleep' && o.place !== q.place && Q.list.some(b => b.kind === 'bed' && b.home === q.home && b.places > 1 && !b.shut && !all.some(r => r.place === b.id && r.person !== q.person && r.person !== m.p))) say('a couple in two beds', text); }
+        if (x.mate >= 0 && q.act === 'sleep') { const H = S.homes.find(h => h.id === q.home).people, m = H[x.mate], o = m && all.find(r => r.person === m.p); /* a bed whose people are up already is not free */ if (o?.act === 'sleep' && o.place !== q.place && Q.list.some(b => b.kind === 'bed' && b.home === q.home && b.places > 1 && !b.shut && !H.some(w => w.p !== q.person && w.p !== m.p && w.stays.some(s => s.q?.id === b.id)))) say('a couple in two beds', text); }
       }
     });
   }
