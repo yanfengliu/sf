@@ -9,8 +9,8 @@
 //   C.find(point)                                   the card of the car at a point of the picture
 import * as THREE from 'three';
 import { CopyData, Group, aim, merge, release, sees } from '../../engine/batch.js';
-import { assetMaterial, glassMaterial } from '../assets.js';
-import { carModels, carNames, carParts } from '../assets/cars.js';
+import { carModels, carNames, carParts, onRoad } from '../assets/cars.js';
+import { carMaterial, carPane } from '../assets/cars/live.js';
 import { CAR, corners, lean, paintOf } from '../objects.js';
 import { STATE } from './driving.js';
 import { AS } from './cabs.js';
@@ -22,10 +22,10 @@ export class Rolling {
   constructor(engine, { ground }) {
     Object.assign(this, { engine, ground, clock: 0, dt: 0, half: 0, live: [], queue: [], at: 0, all: [], a: 1, frame: 1, moves: true, ask: null }); const n = HALF * 2; this.Q = new Float32Array(n * RING * W); this.t = new Float64Array(n * RING); this.a0 = new Float64Array(n); this.a1 = new Float64Array(n); this.on = new Uint8Array(n); this.head = new Uint8Array(n); this.many = new Uint8Array(n); this.kind = new Uint8Array(n); this.last = new Int32Array(n); this.M = new Float32Array(n * 12); this.P = new Float32Array(n * 12); this.was = new Float32Array(n * 2); this.item = new Array(n).fill(null); this.speed = new Float32Array(n * 4);
     // the models: levels 0 and 1 in pieces with wheels that turn, 2 and 3 whole
-    const solid = [], glass = [], id = (l, g) => { let i = l.indexOf(g); if (i < 0) { i = l.length; l.push(g); } return i; }; this.models = carNames.map(name => { const P = [0, 1].map(lod => carParts(name, { lod })), [w] = carModels({ only: [name] }), front = P[0].wheels.find(q => q.front).z, rear = P[0].wheels.find(q => !q.front).z; return { name, L: w.length, W: w.width, H: w.height, R: P[0].radius, wheels: P[0].wheels, front, rear, body: [P[0].body, P[1].body, w.lods[2].geo, w.lods[3].geo].map(g => id(solid, g)), pane: [P[0].glass, null, w.lods[2].glass, w.lods[3].glass].map(g => g ? id(glass, g) : -1), wheel: P.map(p => id(solid, p.wheel)) }; });
-    this.data = new CopyData(1024, true); this.own = { tCopy: this.data.uniform }; const mat = assetMaterial({ instanced: true, moving: true }), S = merge(solid), G = merge(glass), group = (scene, g, m, name) => new Group(engine, scene, g.geo, m, g, { uniforms: this.own, name });
-    this.bodies = group(engine.opaque, S, mat.main, 'rolling'); this.casts = engine.shadows.cams.map((_, i) => group(engine.casters, S, mat.shadow, 'rolling-shadow' + i)); for (const g of this.casts) g.moves = true; this.panes = group(engine.forward, G, glassMaterial(engine, { instanced: true, moving: true }), 'glass'); release(S.geo); release(G.geo);
-    this.n = 0; this.d = { s: new Int32Array(n), copy: new Int32Array(n), far: new Float32Array(n), dist: new Float32Array(n), alpha: new Float32Array(n), see: new Uint8Array(n), near: new Uint8Array(n) }; (engine.sets ??= []).push(this);
+    const solid = [], glass = [], id = (l, g) => { let i = l.indexOf(g); if (i < 0) { i = l.length; l.push(g); } return i; }; this.models = carNames.map(name => { const P = [0, 1].map(lod => carParts(name, { lod })), [w] = carModels({ only: [name] }), front = P[0].wheels.find(q => q.front).z, rear = P[0].wheels.find(q => !q.front).z; return { name, L: w.length, W: w.width, H: w.height, R: P[0].radius, wheels: P[0].wheels, front, rear, body: [P[0].body, P[1].body, w.lods[2].geo, w.lods[3].geo].map(g => id(solid, g)), pane: [onRoad(name, 0, P[0].glass), onRoad(name, 1), w.lods[2].glass, null].map(g => g ? id(glass, g) : -1), wheel: P.map(p => id(solid, p.wheel)) }; });
+    this.data = new CopyData(1024, true); this.own = { tCopy: this.data.uniform }; const mat = carMaterial({ moving: true }), S = merge(solid), G = merge(glass), group = (scene, g, m, name) => new Group(engine, scene, g.geo, m, g, { uniforms: this.own, name });
+    this.bodies = group(engine.opaque, S, mat.main, 'rolling'); this.casts = engine.shadows.cams.map((_, i) => group(engine.casters, S, mat.shadow, 'rolling-shadow' + i)); for (const g of this.casts) g.moves = true; this.panes = group(engine.forward, G, carPane(engine, { moving: true }), 'glass'); release(S.geo); release(G.geo);
+    this.far = FAR; this.n = 0; this.d = { s: new Int32Array(n), copy: new Int32Array(n), far: new Float32Array(n), dist: new Float32Array(n), alpha: new Float32Array(n), see: new Uint8Array(n), near: new Uint8Array(n) }; (engine.sets ??= []).push(this);
   }
 
   // ---- what the helper says
@@ -70,7 +70,7 @@ export class Rolling {
   }
   // Where everybody is now. Called by the engine once the camera is set.
   flush() {
-    const { Q, t, on, head, many, a0, a1, last, M, P, was, live, d, speed: V } = this, cam = this.engine.camera, e = cam.position, zoom = 2.1445 / cam.projectionMatrix.elements[5], C = this.clock, frame = ++this.frame, all = this.all; aim(cam); all.length = 0; let n = 0, k = 0, keep = 0, D = this.data.a;
+    const { Q, t, on, head, many, a0, a1, last, M, P, was, live, d, speed: V } = this, cam = this.engine.camera, e = cam.position, zoom = 2.1445 / cam.projectionMatrix.elements[5], C = this.clock, frame = ++this.frame, all = this.all, more = this.engine.finer ?? 1, far1 = more > 1 ? Math.min(FAR[1] * more, 200) : FAR[1]; this.far = more > 1 ? [Math.min(FAR[0] * more, 150), far1, FAR[2], FAR[3]] : FAR; /* a film that is recorded has the near levels from farther away */ aim(cam); all.length = 0; let n = 0, k = 0, keep = 0, D = this.data.a;
     for (const s of live) {
       if (C > a1[s] + SOFT) { on[s] = 0; this.item[s].last = 0; this.item[s] = null; continue; } live[keep++] = s; let h = head[s], c = many[s], i = s * RING + h; while (c > 1 && t[s * RING + (h + 1) % RING] <= C) { h = (h + 1) % RING; c--; } head[s] = h; many[s] = c; if (!c) continue; i = s * RING + h; const o = i * W; let fx = Q[o], fz = Q[o + 1], rx = Q[o + 2], rz = Q[o + 3], yf = Q[o + 4], yr = Q[o + 5], tilt = Q[o + 6], run = Q[o + 7], steer = Q[o + 8]; const it = this.item[s];
       if (c > 1) { const j = s * RING + (h + 1) % RING, p = j * W, u = clamp((C - t[i]) / (t[j] - t[i] || 1), 0, 1); it.v = (Q[p + 7] - run) / (t[j] - t[i] || 1); fx += (Q[p] - fx) * u; fz += (Q[p + 1] - fz) * u; rx += (Q[p + 2] - rx) * u; rz += (Q[p + 3] - rz) * u; yf += (Q[p + 4] - yf) * u; yr += (Q[p + 5] - yr) * u; tilt += (Q[p + 6] - tilt) * u; run += (Q[p + 7] - run) * u; steer += (Q[p + 8] - steer) * u; }
@@ -81,12 +81,12 @@ export class Rolling {
       const px = fx - zx * m.front, py = yf - zy * m.front, pz = fz - zz * m.front, q = s * 12, fresh = last[s] !== frame - 1 || this.dt === 0; it.x = px; it.y = py; it.z = pz;
       const dist = hyp(px - e.x, py + 0.7 - e.y, pz - e.z), far = dist * zoom, see = sees(px, py + 0.7, pz, RADIUS) >= 0, gone = far > FAR[3] || !see && dist > SHADE; const b = k * 32;
       if (!gone) {
-        const need = k + 1 + (far < FAR[1] ? m.wheels.length : 0);
+        const need = k + 1 + (far < far1 ? m.wheels.length : 0);
         if (need * 32 > D.length) D = this.grow(need, live.length - keep);
         D[b] = xx; D[b + 1] = yx; D[b + 2] = zx; D[b + 3] = px; D[b + 4] = xy; D[b + 5] = yy; D[b + 6] = zy; D[b + 7] = py; D[b + 8] = xz; D[b + 9] = yz; D[b + 10] = zz; D[b + 11] = pz; D[b + 12] = it.tint[0]; D[b + 13] = it.tint[1]; D[b + 14] = it.tint[2]; D[b + 15] = 1; for (let j = 0; j < 12; j++) D[b + 16 + j] = fresh ? D[b + j] : M[q + j];
       }
       if (!fresh) P.set(it.M, q); M[q] = xx; M[q + 1] = yx; M[q + 2] = zx; M[q + 3] = px; M[q + 4] = xy; M[q + 5] = yy; M[q + 6] = zy; M[q + 7] = py; M[q + 8] = xz; M[q + 9] = yz; M[q + 10] = zz; M[q + 11] = pz; if (fresh) P.set(it.M, q); it.last = frame; it.alpha = Math.min(clamp((C - a0[s]) / SOFT, 0, 1), a1[s] < 1e300 ? clamp(1 - (C - a1[s]) / SOFT, 0, 1) : 1); if (it.deck) it.alpha *= this.engine.decks ?? 1; /* the freeways may arrive after the first picture, and nobody drives on air */ const run0 = fresh ? run : was[s * 2], steer0 = fresh ? steer : was[s * 2 + 1]; was[s * 2] = run % (m.R * TURN); was[s * 2 + 1] = steer; last[s] = frame; if (gone) continue;
-      d.s[n] = s; d.copy[n] = k++; d.far[n] = far; d.dist[n] = dist; d.see[n] = see ? 1 : 0; d.alpha[n] = it.alpha; if (d.near[n] = far < FAR[1] ? 1 : 0) {
+      d.s[n] = s; d.copy[n] = k++; d.far[n] = far; d.dist[n] = dist; d.see[n] = see ? 1 : 0; d.alpha[n] = it.alpha; if (d.near[n] = far < far1 ? 1 : 0) {
         wheels(D, b, m, run, steer, run0, steer0);
         k += m.wheels.length;
       } n++;
@@ -94,7 +94,7 @@ export class Rolling {
     live.length = keep; this.n = n; if (k) { const tex = this.data.uniform.value, row = 4096 * 4; tex.clearUpdateRanges(); for (let a = 0; a < k * 32; a += row) tex.addUpdateRange(a, Math.min(row, k * 32 - a)); tex.needsUpdate = true; }
   }
   main() {
-    const { bodies: G, panes: P, d, kind, models } = this; G.begin(); P.begin(); for (let i = 0; i < this.n; i++) {
+    const { bodies: G, panes: P, d, kind, models, far: FAR } = this; G.begin(); P.begin(); for (let i = 0; i < this.n; i++) {
       if (!d.see[i]) continue; const m = models[kind[d.s[i]]], k = d.copy[i], f = d.far[i], a = d.alpha[i]; if (a <= 0.001) continue; let l = 0; while (l < 3 && f > FAR[l]) l++;
       const near = d.near[i];
       if (a < 1) { paintCar(G, P, m, k, near, l, a); continue; }
