@@ -4,14 +4,16 @@ import { about, add, clamp, cross, dot, mul, smooth, sub, turn, unit } from './f
 
 const { sqrt, acos, atan2, hypot, min, max, sin, cos, PI } = Math, X = a => about(1, 0, 0, a), Y = a => about(0, 1, 0, a), Z = a => about(0, 0, 1, a);
 export class Rig {
-  constructor(d) { this.names = d.names; this.pose = d.pose; this.n = d.names.length; this.at = Object.fromEntries(d.names.map((n, i) => [n, i])); this.up = d.up; this.rest = Array.from({ length: this.n }, (_, i) => [d.rest[i * 3], d.rest[i * 3 + 1], d.rest[i * 3 + 2]]); this.q = this.rest.map(() => [0, 0, 0, 1]); this.R = this.rest.map(() => [0, 0, 0, 1]); this.P = this.rest.map(p => p.slice()); this.done = new Uint8Array(this.n); this.root = [0, 0, 0]; }
-  clear() { for (let i = 0; i < this.n; i++) { this.q[i] = [0, 0, 0, 1]; this.done[i] = 0; } this.root = [0, 0, 0]; return this; }
+  constructor(d) { this.names = d.names; this.pose = d.pose; this.n = d.names.length; this.at = Object.fromEntries(d.names.map((n, i) => [n, i])); this.up = d.up; this.rest = Array.from({ length: this.n }, (_, i) => [d.rest[i * 3], d.rest[i * 3 + 1], d.rest[i * 3 + 2]]); this.q = this.rest.map(() => [0, 0, 0, 1]); this.R = this.rest.map(() => [0, 0, 0, 1]); this.P = this.rest.map(p => p.slice()); this.done = new Uint8Array(this.n); this.off = new Map(); this.root = [0, 0, 0]; this.tongue = d.head?.tongue ?? null; }
+  clear() { for (let i = 0; i < this.n; i++) { this.q[i] = [0, 0, 0, 1]; this.done[i] = 0; } this.off.clear(); this.root = [0, 0, 0]; return this; }
   // The same turns with the trunk so much higher
   again(dy) { this.root[1] += dy; this.done.fill(0); return this; }
   // Turns a bone about its joint, on top of what it is turned already
   turn(name, x = 0, y = 0, z = 0) { const i = this.at[name]; if (i === undefined) return this; let q = this.q[i]; if (y) q = mul(q, Y(y)); if (x) q = mul(q, X(x)); if (z) q = mul(q, Z(z)); this.q[i] = q; return this; }
+  // Moves a joint out of its place, in the frame of the bone it hangs on (a tongue that comes out)
+  shift(name, v) { const i = this.at[name]; if (i !== undefined) this.off.set(i, v); return this; }
   // Where a bone is, from its parents
-  place(i) { if (this.done[i]) return; const u = this.up[i]; if (u < 0) { this.R[i] = this.q[i]; this.P[i] = add(this.rest[i], this.root); } else { this.place(u); this.R[i] = mul(this.R[u], this.q[i]); this.P[i] = add(this.P[u], turn(this.R[u], sub(this.rest[i], this.rest[u]))); } this.done[i] = 1; }
+  place(i) { if (this.done[i]) return; const u = this.up[i]; if (u < 0) { this.R[i] = this.q[i]; this.P[i] = add(this.rest[i], this.root); } else { this.place(u); this.R[i] = mul(this.R[u], this.q[i]); const o = this.off.get(i), v = sub(this.rest[i], this.rest[u]); this.P[i] = add(this.P[u], turn(this.R[u], o ? add(v, o) : v)); } this.done[i] = 1; }
   joint(name) { const i = this.at[name]; this.place(i); return this.P[i]; }
   // Says outright how a bone lies (in the frame of the animal), its joint being where its parent puts it
   set(name, R) { const i = this.at[name], u = this.up[i]; this.place(u); this.P[i] = add(this.P[u], turn(this.R[u], sub(this.rest[i], this.rest[u]))); this.R[i] = R; this.done[i] = 1; }
