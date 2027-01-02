@@ -1,15 +1,14 @@
 // The scrub of the cliffs as bushes one can stand before: coyote brush and sagebrush, cushions from knee to head high, in the gullies, on the cap and on the slopes that look away from the sun; single small ones on ledges of the bare face.
 // Where brush grows is read off the aerial pictures (tools/bake/yards/cliff.mjs); which bush stands where in it is a rule. They are a wood of their own, drawn by assets/trees.js like the bushes of the other hills: leaves near by, pictures of bushes further on, and beyond REACH only the low roof of brush that the ground itself has (rock.js).
-import { BOX } from './place.js';
 
 export const REACH = 1300; // metres
-const { x0: X0, z0: Z0, w: W, h: H } = BOX, GRID = 1.4, { min, max, round } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, soft = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const GRID = 1.4, { min, max, round } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v, soft = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 // Four chance numbers for a square of the grid, and a smooth one for a place.
 const dice = (i, k) => { let n = Math.imul(i, 374761393) + Math.imul(k, 668265263) | 0; const next = () => { n = Math.imul(n ^ n >>> 15, 2246822519); n = Math.imul(n ^ n >>> 13, 3266489917); return ((n ^= n >>> 16) >>> 0) / 4294967296; }; return [next(), next(), next(), next()]; };
 const drift = (x, z) => { const i = Math.floor(x), k = Math.floor(z), f = soft(0, 1, x - i), g = soft(0, 1, z - k), v = (a, b) => dice(a + 7001, b)[0]; return (v(i, k) * (1 - f) + v(i + 1, k) * f) * (1 - g) + (v(i, k + 1) * (1 - f) + v(i + 1, k + 1) * f) * g; };
 
 // cover: pixels of the picture of what covers the ground, four numbers a metre. -> the entry of a file of trees (tools/bake/trees), heights in it above nothing
-export function bushes(cliff, cover) {
+export function bushes({ x0: X0, z0: Z0, w: W, h: H }, cliff, cover) {
   const at = [], size = [], kind = [], tint = [], rise = [];
   for (let k = 0; k < H / GRID - 1; k++) for (let i = 0; i < W / GRID - 1; i++) {
     const near = (min(H - 1, (k + 0.5) * GRID | 0) * W + min(W - 1, (i + 0.5) * GRID | 0)) * 4; if (cover[near + 2] < 26) continue; const [a, b, c, d] = dice(i, k), u = (i + 0.5 + 0.85 * (a - 0.5)) * GRID, v = (k + 0.5 + 0.85 * (b - 0.5)) * GRID, o = (min(H - 1, v | 0) * W + min(W - 1, u | 0)) * 4, much = cover[o + 2] / 255; if (much < 0.12) continue; const x = X0 + u, z = Z0 + v, e = cliff.inside(x, z); if (e < 1) continue;

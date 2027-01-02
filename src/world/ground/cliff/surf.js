@@ -4,10 +4,8 @@
 import * as THREE from 'three';
 import { gMaterial, FLAG } from '../../../engine/materials.js';
 import { CHOP, RUFFLE, SEA } from '../../water.js';
-import { BOX } from './place.js';
 import { GO, WIDE } from './shore.js';
 
-const { x0: X0, z0: Z0, w: W, h: H } = BOX;
 const BEAT = /* glsl */`
 const float PERIOD = 10.5; const vec2 GO = vec2(${GO.join(', ')});
 /* seconds since the last swell reached this place, and its number */
@@ -39,4 +37,4 @@ void main() {
 }`;
 
 export function surfMaterial(engine) { const u = engine.sea.u; return gMaterial({ name: 'cliff-surf', uniforms: { tS0: u.tS0, tS1: u.tS1, tS2: u.tS2, tS3: u.tS3, tFoam: u.tFoam, tLace: u.tLace, uGust: u.uGust, tLee: u.tLee, uLee: u.uLee }, side: THREE.DoubleSide, vert: VERT, frag: FRAG }).main; }
-export function surfMesh({ at, say, index }, mat) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.setAttribute('aShore', new THREE.BufferAttribute(say, 4)); g.setIndex(new THREE.BufferAttribute(index, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(X0 + W / 2, SEA, Z0 + H / 2), Math.hypot(W, H) / 2 + 10); const m = new THREE.Mesh(g, mat); m.name = 'cliff surf'; return m; }
+export function surfMesh({ x0: X0, z0: Z0, w: W, h: H }, { at, say, index }, mat) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.setAttribute('aShore', new THREE.BufferAttribute(say, 4)); g.setIndex(new THREE.BufferAttribute(index, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(X0 + W / 2, SEA, Z0 + H / 2), Math.hypot(W, H) / 2 + 10); const m = new THREE.Mesh(g, mat); m.name = 'cliff surf'; return m; }

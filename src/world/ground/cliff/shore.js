@@ -1,11 +1,11 @@
 // The waterline of the cliffs, for the surf (surf.js). Only numbers, no three.js.
-import { BOX, SEA } from './place.js';
+import { SEA } from './place.js';
 
 export const WIDE = 30, GO = [0.965, -0.262]; // metres of water the band of surf covers; where the swell runs to
-const { x0: X0, z0: Z0, w: W, h: H } = BOX, STEP = 2, { min, max, hypot } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const STEP = 2, { min, max, hypot } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // Where the water is, out of the surveyed heights (a number every metre). -> places (x, z), and for each: metres from the waterline, how much of the swell it gets, the way out to sea.
-export function shore(h) {
+export function shore({ x0: X0, z0: Z0, w: W, h: H }, h) {
   const n = W * H, d = new Float32Array(n).fill(1e9), of = new Int32Array(n).fill(-1), dry = i => h[i] > SEA + 0.05; for (let i = 0; i < n; i++) if (dry(i)) { d[i] = 0; of[i] = i; }
   // the nearest dry metre, in two sweeps, each place asking its neighbours for theirs
   const ask = (i, k, p, q) => { if (p < 0 || q < 0 || p >= W || q >= H) return; const t = of[q * W + p]; if (t < 0) return; const o = k * W + i, e = hypot(i - t % W, k - (t / W | 0)); if (e < d[o]) { d[o] = e; of[o] = t; } };

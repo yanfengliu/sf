@@ -1,21 +1,21 @@
 // Draws the cliffs: lifts the corners of the mesh to the survey and by the rules of rock.js, and paints rock, scree, brush and beach.
 import { gMaterial, FLAG } from '../../../engine/materials.js';
 import { tNoise } from '../../../engine/common.js';
-import { BOX, PERCH, SEA } from './place.js';
-import { RULE } from './rock.js';
+import { SEA } from './place.js';
+import { ruleOf } from './rock.js';
 import { CELLS, FINE, LEVELS } from './survey.js';
 
-const { x0, z0, w, h } = BOX;
-const SAY = /* glsl */`
+const v3 = a => `vec3(${a.map(v => v.toFixed(4)).join(', ')})`;
+const sayOf = ({ box: { x0, z0, w, h }, bare }) => /* glsl */`
 uniform sampler2D tCover, tSkin, tEdge; const vec2 WEST = vec2(${x0}.0, ${z0}.0), WIDE = vec2(${w}.0, ${h}.0);
 vec3 upright(vec4 s) { vec2 v = s.xy * 2.0 - 1.0; return vec3(v.x, sqrt(max(0.02, 1.0 - dot(v, v))), v.y); }
 /* what covers the ground: x bare rock, y loose stones and earth, z brush, w beach */
-/* the spit of Lime Point is bare rock all over, and rusty */
-float spit(vec2 p) { return smoothstep(-5226.0, -5217.0, p.x) * smoothstep(-2692.0, -2683.0, p.y); }
+/* where the rock is bare all over, and rusty */
+float spit(vec2 p) { return ${bare}; }
 vec4 kinds(float y, vec3 n, vec3 cover, float s) { float steep = sqrt(max(0.0, 1.0 / (n.y * n.y) - 1.0)), b = cover.b * cover.b * (3.0 - 2.0 * cover.b), beach = smoothstep(4.6, 3.2, y) * smoothstep(0.55, 0.35, steep), r = smoothstep(0.58, 0.95, steep) * (1.0 - b); beach *= 1.0 - s; r = max(max(r, s), smoothstep(3.5, 1.5, y) * (1.0 - beach)); return vec4(r, (1.0 - r) * (1.0 - beach) * (1.0 - 0.7 * b), b, beach); }
 float grassy(float y, vec3 n, vec3 cover) { return 0.85 * smoothstep(0.80, 0.90, n.y) * smoothstep(5.0, 9.0, y) * (1.0 - cover.b); }
 `;
-const VERT = /* glsl */`
+const vertOf = ({ box: { w, h } }) => /* glsl */`
 uniform highp sampler2D tRise; uniform sampler2D tNear; uniform vec4 uEye; uniform float uReach[${LEVELS}];
 #ifndef SHADOW
 out vec3 vBase, vAt;
@@ -32,8 +32,8 @@ void main() {
 #endif
   emit(g, g, N);
 }`;
-const BIRDS = `const vec4 PERCH[3] = vec4[3](${PERCH.map(p => `vec4(${p.map(v => v.toFixed(2)).join(', ')})`).join(', ')});`;
-const FRAG = /* glsl */`
+const birdsOf = ({ perch }) => `const vec4 PERCH[3] = vec4[3](${perch.map(p => `vec4(${p.map(v => v.toFixed(2)).join(', ')})`).join(', ')});`;
+const fragOf = ({ tint: C }) => /* glsl */`
 in vec3 vBase, vAt; uniform float uShow;
 void main() {
   if (uShow < 0.999 && ign(gl_FragCoord.xy, uFrameNo) >= uShow) discard;
@@ -44,20 +44,20 @@ void main() {
   vec3 w = bedded(p + bend); float t = w.x, l = w.y + 0.55 * w.z;
   /* chert red and brown, greenstone between it in bands that follow the beds, every block a little lighter or darker than the next; where a face lies flatter, dust and earth have settled; streaks of rust run down the slope */
   float band = 0.55 * beds(vec2(t * 0.085, l * 0.011), 0.35) + 0.45 * beds(vec2(t * 0.31 + 5.0, l * 0.03), 0.25), tone = exp2((cover.r - 0.5) * 1.5), by = mix(0.5, beds(vec2(t * 1.1, l * 0.1), 0.15), on(0.9, c)), run = n3(vec3(q.x, q.y * 0.06, q.z) * 0.42 + 9.0), low = clamp(0.5 + d / 2.2, 0.0, 1.0); by = mix(by, beds(vec2(t * 3.3, l * 0.5), 0.2), 0.45 * on(0.30, c)); if (c < 0.1) by = mix(by, beds(vec2(t * 9.0, l * 0.9), 0.12), 0.5 * on(0.11, c)); /* ribbons: hard layers as wide as a hand, dark seams of shale between them */
-  vec3 stone = mix(mix(vec3(0.043, 0.046, 0.036), vec3(0.073, 0.073, 0.057), by), mix(vec3(0.060, 0.039, 0.027), vec3(0.096, 0.064, 0.041), by), smoothstep(0.30, 0.50, band + 0.35 * (cover.g - 0.45))); stone = mix(stone, vec3(0.104, 0.080, 0.052), 0.60 * smoothstep(0.40, 0.75, n3(q * 0.16 + 7.0) * 0.5 + 0.55 * cover.g)); stone *= exp2(0.75 * (o.hue.x - 0.5) + 1.0 * (o.hue.y - 0.5)) * (0.84 + 0.32 * n3(p * 0.9 + 3.0));
-  stone = mix(stone, vec3(0.130, 0.068, 0.035), 0.55 * smoothstep(0.60, 0.80, run) * smoothstep(0.35, 0.65, cover.g)); if (bare > 0.0) stone = mix(stone, mix(vec3(0.118, 0.052, 0.024), vec3(0.190, 0.086, 0.036), by), 0.75 * bare * smoothstep(0.38, 0.62, n3(q * 0.23 + 3.0) * 0.7 + 0.45 * (cover.g - 0.35)));
+  vec3 stone = mix(mix(${v3(C.a[0])}, ${v3(C.a[1])}, by), mix(${v3(C.b[0])}, ${v3(C.b[1])}, by), smoothstep(0.30, 0.50, band + 0.35 * (cover.g - 0.45))); stone = mix(stone, ${v3(C.worn)}, 0.60 * smoothstep(0.40, 0.75, n3(q * 0.16 + 7.0) * 0.5 + 0.55 * cover.g)); stone *= exp2(0.75 * (o.hue.x - 0.5) + 1.0 * (o.hue.y - 0.5)) * (0.84 + 0.32 * n3(p * 0.9 + 3.0));
+  stone = mix(stone, ${v3(C.rust)}, 0.55 * smoothstep(0.60, 0.80, run) * smoothstep(0.35, 0.65, cover.g)); if (bare > 0.0) stone = mix(stone, mix(vec3(0.118, 0.052, 0.024), vec3(0.190, 0.086, 0.036), by), 0.75 * bare * smoothstep(0.38, 0.62, n3(q * 0.23 + 3.0) * 0.7 + 0.45 * (cover.g - 0.35)));
   /* lichen and mineral crusts, weathered skin */
-  { float g = (n3(p * 2.9 + 40.0) - 0.5) * on(0.35, c) + 0.8 * (n3(p * 8.3 + 11.0) - 0.5) * on(0.12, c) + 0.6 * (n3(p * 25.0) - 0.5) * on(0.04, c); stone *= exp2(1.1 * g); stone = mix(stone, vec3(0.135, 0.130, 0.105), 0.55 * smoothstep(0.64, 0.80, n3(p * 1.7 + 60.0) * 0.6 + 0.4 * n3(p * 6.1)) * smoothstep(8.0, 20.0, vAt.y)); }
-  vec3 earth = mix(vec3(0.077, 0.061, 0.043), vec3(0.102, 0.064, 0.038), smoothstep(0.5, 0.9, cover.g)) * (0.70 + 0.34 * n3(p * 0.9) + 0.26 * n3(p * 3.1)); if (o.stone > 0.0) earth = mix(earth, mix(vec3(0.050, 0.046, 0.037), vec3(0.110, 0.072, 0.047), smoothstep(0.35, 0.65, o.stone)) * (0.55 + 0.9 * fract(o.stone * 5.3)), 0.75);
-  float dust = smoothstep(0.62, 0.86, n.y) * smoothstep(0.0, 0.3, low); vec3 col = mix(earth, mix(stone * (0.50 + 0.72 * low), earth, 0.6 * dust), k.x) * tone, pebbles = mix(vec3(0.052, 0.045, 0.035), vec3(0.086, 0.071, 0.053), o.stone > 0.0 ? fract(o.stone * 7.9) : n3(p * 4.3)) * (0.7 + 0.6 * n3(p * 0.6)); col = mix(col, pebbles, k.w);
+  { float g = (n3(p * 2.9 + 40.0) - 0.5) * on(0.35, c) + 0.8 * (n3(p * 8.3 + 11.0) - 0.5) * on(0.12, c) + 0.6 * (n3(p * 25.0) - 0.5) * on(0.04, c); stone *= exp2(1.1 * g); stone = mix(stone, ${v3(C.lichen)}, 0.55 * smoothstep(0.64, 0.80, n3(p * 1.7 + 60.0) * 0.6 + 0.4 * n3(p * 6.1)) * smoothstep(8.0, 20.0, vAt.y)); }
+  vec3 earth = mix(${v3(C.earth[0])}, ${v3(C.earth[1])}, smoothstep(0.5, 0.9, cover.g)) * (0.70 + 0.34 * n3(p * 0.9) + 0.26 * n3(p * 3.1)); if (o.stone > 0.0) earth = mix(earth, mix(${v3(C.rubble[0])}, ${v3(C.rubble[1])}, smoothstep(0.35, 0.65, o.stone)) * (0.55 + 0.9 * fract(o.stone * 5.3)), 0.75);
+  float dust = smoothstep(0.62, 0.86, n.y) * smoothstep(0.0, 0.3, low); vec3 col = mix(earth, mix(stone * (0.50 + 0.72 * low), earth, 0.6 * dust), k.x) * tone, pebbles = mix(${v3(C.beach[0])}, ${v3(C.beach[1])}, o.stone > 0.0 ? fract(o.stone * 7.9) : n3(p * 4.3)) * (0.7 + 0.6 * n3(p * 0.6)); col = mix(col, pebbles, k.w);
   /* white where birds sit: on top and in runs below it */
   for (int i = 0; i < uThree; i++) { vec4 P = PERCH[i]; float a = smoothstep(P.z, P.z * 0.45, distance(vAt.xz, P.xy)) * smoothstep(P.w, P.w + 2.0, vAt.y); if (a > 0.0) { float white = smoothstep(0.50, 0.66, a * 0.30 + 0.34 * smoothstep(0.2, 0.9, n.y) + 0.55 * (n3(vec3(q.x * 1.7, q.y * 0.28, q.z * 1.7)) * 0.65 + n3(vec3(q.x * 6.0, q.y * 1.1, q.z * 6.0)) * 0.35) - 0.12); col = mix(col, vec3(0.34, 0.33, 0.29) * (0.8 + 0.4 * n3(p * 3.0)), 0.85 * white * a); } }
   /* just over the sea the rock is black with weed and lichen, and wet where the swell reaches */
-  float y = vAt.y + 1.6 * (n3(p * 0.31) - 0.5) * (1.0 - 0.7 * k.w), wet = smoothstep(mix(${SEA + 1.5}, ${SEA + 0.75}, k.w), mix(${SEA + 0.6}, ${SEA + 0.25}, k.w), y); col *= mix(1.0, 0.42, smoothstep(5.6, 2.2, y) * (1.0 - k.w)) * mix(1.0, 0.45, wet); float rough = mix(0.93, 0.62, wet), ao = mix(1.0, 0.45 + 0.55 * low, k.x), leaf = step(0.001, o.bush) * step(0.35, k.z);
+  float y = vAt.y + 1.6 * (n3(p * 0.31) - 0.5) * (1.0 - 0.7 * k.w), wet = smoothstep(mix(${SEA + 1.5}, ${SEA + 0.75}, k.w), mix(${SEA + 0.6}, ${SEA + 0.25}, k.w), y); col *= mix(1.0, 0.42, smoothstep(${C.hem[0].toFixed(1)}, ${C.hem[1].toFixed(1)}, y) * (1.0 - k.w)) * mix(1.0, 0.45, wet); float rough = mix(0.93, 0.62, wet), ao = mix(1.0, 0.45 + 0.55 * low, k.x), leaf = step(0.001, o.bush) * step(0.35, k.z);
   /* under the bushes lie shade, twigs and dry leaves; from so far away that no bush is drawn any more this is the brush itself */
   if (leaf > 0.5) { float away = smoothstep(900.0, 1300.0, length(vWorld - uCam)), s = n3(q * 0.13 + 21.0) + 0.45 * (fract(o.bush * 7.13) - 0.5); vec3 green = mix(vec3(0.036, 0.042, 0.026), vec3(0.062, 0.066, 0.046), smoothstep(0.35, 0.60, s)), litter = mix(vec3(0.034, 0.029, 0.019), vec3(0.092, 0.074, 0.043), smoothstep(0.30, 0.72, n3(p * 1.3) * 0.5 + n3(p * 7.0) * 0.5)); writeG(mix(litter, green, away) * (0.7 + 0.6 * n3(p * 2.7)) * tone, n, 0.9, away > 0.5 ? 0.5 : 0.0, away > 0.5 ? ${FLAG.FOLIAGE}.0 : 0.0, 0.10 * away, 0.35 + 0.65 * smoothstep(0.05, 0.6, d)); return; }
   if (o.tuft > 0.001 && k.y > 0.3) { col = mix(vec3(0.122, 0.099, 0.057), vec3(0.082, 0.070, 0.042), fract(o.tuft * 9.7)) * (0.75 + 0.5 * n3(p * 6.0)) * tone; ao = 1.0; }
   writeG(col, n, rough, 0.0, 0.0, 0.0, ao);
 }`;
 // head: what has to stand at the very top of the corner program (batch.js).
-export function cliffMaterial(engine, { uniforms, head }) { const m = gMaterial({ name: 'cliff', defines: { NOISE: 1 }, uniforms: { ...uniforms, tNoise, uEight: { value: 8 }, uThree: { value: 3 } }, vert: RULE + SAY + VERT, frag: RULE + SAY + BIRDS + FRAG }); for (const x of [m.main, m.shadow]) x.vertexShader = head + x.vertexShader; return m; }
+export function cliffMaterial(engine, place, { uniforms, head }) { const RULE = ruleOf(place), SAY = sayOf(place), VERT = vertOf(place), BIRDS = birdsOf(place), FRAG = fragOf(place), m = gMaterial({ name: place.name === 'marin' ? 'cliff' : 'cliff-' + place.name, defines: { NOISE: 1 }, uniforms: { ...uniforms, tNoise, uEight: { value: 8 }, uThree: { value: 3 } }, vert: RULE + SAY + VERT, frag: RULE + SAY + BIRDS + FRAG }); for (const x of [m.main, m.shadow]) x.vertexShader = head + x.vertexShader; return m; }
