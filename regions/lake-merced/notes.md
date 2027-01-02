@@ -12,6 +12,8 @@ Nothing else of the zoo is built yet: the list at the end says what comes next a
 
 `zoo/rise.js` is the small relief of the meadow, which no survey shows. Whoever stands something on the meadow adds `rise(x, z)` to the height of the ground, else hooves and stones hover or sink. `WAYS` are broad worn ways, `TRACKS` in places.js the narrow trails of the animals that really walk.
 
+Until the film of one minute is recorded the bundle of branches A (`BROWSE` in `zoo/places.js`) stays where it is: giraffe A stands 2.36 m before its middle and reaches the lowest leaves with the tongue, and its place is worked out from the bundle.
+
 `zoo/field/` draws the meadow near by: `lay.js` lays surface, cover and hoof prints once in a helper, `tiles.js` makes what repeats, `look.js` draws earth, grass, leaves, prints and the wet mud at the pools. Blades stand up to 39 m from the eye, the surface is drawn up to 420 m; farther off the ordinary ground of the sheet lies there.
 
 `zoo/savanna/` makes everything that stands in the meadow (`wood.js` trees, logs, poles, hay; `stone.js` and `rock.js` stones and the great sprayed rocks; `lodge.js`, `barn.js`, `island.js`), `own.js` draws wood, leaves and rock. `zoo/entry/` holds the houses of the entry; `kit.js` is the family they belong to and can carry the other houses of 2002 as well.
