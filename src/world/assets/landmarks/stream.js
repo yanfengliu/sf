@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Pages, stretch } from '../../../engine/batch.js';
+import { Pages, softened, stretch } from '../../../engine/batch.js';
 import { compiled } from '../../../engine/common.js';
 import { structure, finest } from './material.js';
 import { Strand } from './lines.js';
@@ -57,8 +57,9 @@ export class Works {
     }).sort((a, b) => b.px - a.px);
     for (const w of this.first) this.ask(w, 'far');
   }
-  // Near versions whose styles ask for it are drawn by a program of their own. The driver builds it when the first of them is on its way.
-  program() { return this.fine ??= import('./fine.js').then(f => { const m = finest(f); return compiled(this.e.r, m.main).then(() => { this.pages.near.mat = m; }); }).catch(e => { console.error('[landmarks] the near versions stay plain:', e); }); }
+  // Near versions whose styles ask for it are drawn by a program of their own. The driver builds it when the first of them is on its way; what other near versions have brought by then takes it on as well.
+  // Dissolves keep the common one: they happen hundreds of metres away, where nothing of the finer material is seen, and need no second program of this size.
+  program() { return this.fine ??= import('./fine.js').then(f => { const m = finest(f), P = this.pages.near; m.soft = softened(structure()); return compiled(this.e.r, m.main).then(() => { P.mat = m; for (const p of P.list) p.tiles.meshes[0].material = m.main; }); }).catch(e => { console.error('[landmarks] the near versions stay plain:', e); }); }
   ask(w, k) { w[k] = { state: 'asked' }; this.busy++; return this.get({ region: w.region, id: w.id, near: k === 'near' }).then(d => { const fine = k === 'near' && d.styles.some(s => s[36] > 0) ? this.program() : null; return fine && (!this.open || this.e.finer > 1) ? fine.then(() => d) : d; }).then(d => { this.busy--; this.land(w, k, d); }, err => { this.busy--; w[k] = { state: 'bad' }; this.bad.set(`${w.region}/${w.id} ${k}`, err); console.error(`[landmarks] ${w.region}/${w.id}, ${k} version:`, err.message); }); }
   land(w, k, d) {
     if (!w.tile && !w.flat) { w.tile = this.ctx.sun.reserve(new THREE.Sphere(new THREE.Vector3(...w.c), w.R), 1, true); } const S = d.styles.map(styleId), T = new Uint8Array(32).fill(w.tile); structure(); // the new styles go to the graphics card
