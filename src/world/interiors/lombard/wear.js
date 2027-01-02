@@ -13,12 +13,12 @@ export const mix = (c, d, k) => { k = clamp(k); for (let i = 0; i < 3; i++) c[i]
 export const dark = (c, k) => { for (let i = 0; i < 3; i++) c[i] *= k; return c; };
 export const tint = (...l) => l.map(c => rgb(c).slice(0, 3));
 
-// Everything that draw() draws passes f on its way: f(x, y, z, C, S, id, nx, ny, nz) gets the place of every corner in the frame that holds now, its colour C and its four bytes S to change, its material and its normal in its own frame. So a thing that was built new gets the traces of use without being built a second time.
+// Everything that draw() draws passes f on its way: f(x, y, z, C, S, id, nx, ny, nz) gets the place of every corner in the frame that holds now, its colour C and its four bytes S to change, its material and its normal (one long) in its own frame. So a thing that was built new gets the traces of use without being built a second time.
 export function soiled(pen, f, draw) {
   const A = pen.M, put = Object.getPrototypeOf(pen).v, C = [0, 0, 0], S = [0, 0, 0, 0];
   pen.v = function (x, y, z, nx, ny, nz, u, w, a, b) {
     const B = this.M, c = this.c, s = this.s; let X = x, Y = y, Z = z; if (B !== A) { const p = B[0] * x + B[3] * y + B[6] * z + B[9] - A[9], q = B[1] * x + B[4] * y + B[7] * z + B[10] - A[10], r = B[2] * x + B[5] * y + B[8] * z + B[11] - A[11]; X = A[0] * p + A[1] * q + A[2] * r; Y = A[3] * p + A[4] * q + A[5] * r; Z = A[6] * p + A[7] * q + A[8] * r; }
-    for (let i = 0; i < 3; i++) C[i] = c[i]; for (let i = 0; i < 4; i++) S[i] = s[i]; f(X, Y, Z, C, S, this.id, nx, ny, nz); S[1] = clamp(Math.round(S[1]), 0, 255); this.c = C; this.s = S; const i = put.call(this, x, y, z, nx, ny, nz, u, w, a, b); this.c = c; this.s = s; return i;
+    for (let i = 0; i < 3; i++) C[i] = c[i]; for (let i = 0; i < 4; i++) S[i] = s[i]; const l = hypot(nx, ny, nz) || 1; f(X, Y, Z, C, S, this.id, nx / l, ny / l, nz / l); S[1] = clamp(Math.round(S[1]), 0, 255); this.c = C; this.s = S; const i = put.call(this, x, y, z, nx, ny, nz, u, w, a, b); this.c = c; this.s = s; return i;
   };
   try { draw(); } finally { delete pen.v; }
 }
