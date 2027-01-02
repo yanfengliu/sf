@@ -13,7 +13,7 @@ import { Recorder } from './record.js';
 
 const D = Math.PI / 180, { max, min, abs, round, tan, hypot } = Math, EVERY = 0.004, HASTY = 60; // hours the sun moves before the light is worked out anew; milliseconds the prototype of a film waits for what a picture still lacks
 const AHEAD = 1.2, NEAR = 0.02, WIDEST = 520; // how many seconds the city is told in advance where the camera goes; metres from the lens at which things begin, close enough for a flower or an eye; how far the widest map of the sun's shade (engine/shadows.js) reaches in the city
-const lit = plan => plan.light?.of === mark(plan) ? irisOf(plan) : null; // what was measured for an earlier version of a film would show this one too dark or too bright
+const printed = (plan, light) => irisOf({ light, grade: plan.grade }), lit = plan => plan.light?.of === mark(plan) ? irisOf(plan) : null; // what was measured for an earlier version of a film would show this one too dark or too bright
 const nap = ms => new Promise(ok => setTimeout(ok, ms)), _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
 
 export class Film {
@@ -119,12 +119,12 @@ export class Film {
   }
   // A film of one take has its light measured before it is recorded, unless its plan brings a measurement that still fits. The whole film: it is kept in the plan. A part: it serves this once, or with keep for all pieces of that part.
   async prelight({ from = 0, to = Infinity, say, stop, keep = from <= 0 && to >= this.F.length } = {}) {
-    const P = this.plan; if (!P.camera || P.light?.of === mark(P)) return false; const { iris } = this; this.iris = null; let rows = []; try { rows = await this.meter({ from: max(0, from - 1), to: min(this.F.length, to + 1), say, stop }); } finally { if (!rows.length || stop?.now) this.iris = iris; } if (!rows.length || stop?.now) return false; /* half a measurement would hold the light of its last second to the end of the film */ const light = { of: mark(P), V: even(rows) }; if (keep) P.light = light; this.iris = irisOf({ light }); return true;
+    const P = this.plan; if (!P.camera || P.light?.of === mark(P)) return false; const { iris } = this; this.iris = null; let rows = []; try { rows = await this.meter({ from: max(0, from - 1), to: min(this.F.length, to + 1), say, stop }); } finally { if (!rows.length || stop?.now) this.iris = iris; } if (!rows.length || stop?.now) return false; /* half a measurement would hold the light of its last second to the end of the film */ const light = { of: mark(P), V: even(rows) }; if (keep) P.light = light; this.iris = printed(P, light); return true;
   }
   // Before a film of one take runs in the page for the first time, the city goes through it once in single pictures, `every` seconds apart and as large as they will be seen, behind a black sheet. Then the shaders it needs are built, whatever it shows has been fetched, eyes mirror their surroundings and the light of every moment is known. Without that the page stands still for seconds wherever something appears for the first time.
   async rehearse({ every = 0.5, say, stop = {} } = {}) {
     const P = this.plan; if (!P.camera) return true; const of = mark(P), a = this.F.aspect, k = min(globalThis.devicePixelRatio ?? 1, 2), size = [min(innerWidth, innerHeight * a), min(innerHeight, innerWidth / a)].map(v => max(2, round(v * k / 2) * 2)); this.veil(); this.iris = null;
-    const rows = await this.meter({ every, size, say, stop }); if (this.plan !== P || !this.on || stop.now) { if (this.plan === P) this.iris = lit(P); return false; } this.iris = irisOf(P.light?.of === of ? P : { light: { of, V: even(rows) } }); return true;
+    const rows = await this.meter({ every, size, say, stop }); if (this.plan !== P || !this.on || stop.now) { if (this.plan === P) this.iris = lit(P); return false; } this.iris = P.light?.of === of ? irisOf(P) : printed(P, { of, V: even(rows) }); return true;
   }
   veil() { const c = this.sheet; if (!c) return; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); this.painted = true; }
   // The picture has the shape of the film, whatever the window looks like.

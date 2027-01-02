@@ -43,7 +43,7 @@ A rough version takes six minutes from a closed page: `record({ quick: true })`,
 
 ### What is left before the last recording
 
-Somebody who had not built it looked at 33 pictures in 4K on 2 January 2027. Mended since: plaster instead of boards on the towers, the yellow haze and the pale sun of the last ten seconds, the mustard walls of the flat, the blank wharf sign, vents in a roof light, a lawn like a tartan, black stripes on the urns, and the house across the yard is salmon now: in cream its panes, curtains and wall were one bright sheet. Left, the worst first (seconds of the film):
+Somebody who had not built it looked at 33 pictures in 4K on 2 January 2027. They were printed without the film's `grade`, because a recording that measured its own light forgot it (mended since); the grade was then chosen anew beside them: contrast 1, colour 1.04, cool 1, steady .25. Mended since: plaster instead of boards on the towers, the yellow haze and the pale sun of the last ten seconds, the mustard walls of the flat, the blank wharf sign, vents in a roof light, a lawn like a tartan, black stripes on the urns, and the house across the yard is salmon now: in cream its panes, curtains and wall were one bright sheet. Left, the worst first (seconds of the film):
 
 | Second | What gives it away |
 |---|---|
