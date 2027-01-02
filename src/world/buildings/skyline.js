@@ -7,7 +7,7 @@
 //   ribs(wall, P, w, d, dark, fh)   uprights every P metres, w wide and d deep, before glass from floor to ceiling line; dark: the panels between two storeys
 //   bands(wall, h, fh)              level strips of glass h metres high, the wall runs round the house between them
 //   fields(wall, P, pw, d, w, h, gap, fh)  piers every P metres, pw wide and d deep, and windows of their own between two piers
-//   skin(glass, sash, fh)           all glass; fins: uprights of metal on it; edge: a light line at every storey; belts: n a broad one every n storeys
+//   skin(glass, sash, fh)           all glass; fins: uprights of metal on it; edge: a light line at every storey; belts: n a broad one every n storeys; hung: metres from joint to joint where one comes close to it (curtain.js)
 //                                   glass: as dark as its shaded side is beside the sky (measured: glass gives back a quarter of the sky, a third at most)
 //   blank(wall, fh)                 a wall without windows
 //   any of them with decks: [P, w]  balconies above each other, columns of them w metres wide, about every P metres
@@ -71,10 +71,10 @@ const LINES = [
   at(2251, 894, 'Steuart Tower, One Market Plaza', OFFICE_PRECAST, fields('DCD5C6', 8.4, 1.0, 0.4, 1.8, 2.7, 0.06, 4.0, { sash: BRONZE, blind: 3.5, depth: 0.5 })),
   at(1956, 1049, '333 Market Street', OFFICE_PRECAST, ribs('C9BFAE', 3.2, 0.62, 0.45, '3C444A', 3.95, { mat: STONE })),
   at(1895, 1015, '388 Market Street', OFFICE_GRANITE, bands('9B6F62', 1.95, 3.9, { mat: STONE })),
-  at(1890, 1131, '425 Market Street', OFFICE_MID, holes('E3E1DA', 1.5, 1.8, 0.34, 3.95, { mat: METAL, sash: DARK, depth: 0.3, blind: 7 })),
+  at(1890, 1131, '425 Market Street', OFFICE_MID, holes('D3D1CA', 2.55, 2.0, 0.5, 3.95, { mat: METAL, sash: '55565A', depth: 0.3, blind: 11, coffer: { P: 3.05, l: 0.16, b: 1.4, d: 0.3, m: 1.1 } })),
   at(1823, 1069, 'One Front Street', OFFICE_MID, bands('DADCDC', 2.0, 4.0, { mat: METAL })),
   at(1803, 1208, '525 Market Street', OFFICE_PRECAST, ribs('9E8D80', 3.0, 0.62, 0.45, '332C28', 3.95, { mat: STONE })),
-  at(1727, 1158, 'One Bush Plaza', OFFICE_MID, skin('54807C', '9DB8B0', 4.4, { fins: 'C9D2CC' })),
+  at(1727, 1158, 'One Bush Plaza', OFFICE_MID, skin('3E615C', '4A5350', 4.4, { fins: '8F9593', hung: 1.69, w: 1.69, coat: '78968E' })),
   at(1745, 1274, '555 Market Street', OFFICE_PRECAST, holes('D6D3C9', 1.35, 1.9, 1.05, 3.9, { sash: '3A3C3E', depth: 0.22, blind: 5 })),
   at(1698, 1314, '575 Market Street', OFFICE_PRECAST, holes('C9C4BA', 1.55, 2.0, 0.85, 3.85, { sash: 'B9B6AE', depth: 0.3, blind: 8 })),
   at(1659, 1350, '595 Market Street', OFFICE_GRANITE, bands('E2E0DA', 2.0, 4.3)),
@@ -239,6 +239,6 @@ export function topped(S, [u0, v0, u1, v1], l, highest, put) {
 export function dressed(st, W, l) {
   const wall = hex(l.wall), mat = l.mat ?? CONCRETE, side = l.side ? hex(l.side) : wall;
   Object.assign(st, { wallMat: mat, wallCol: wall, sideMat: mat, sideCol: side, baseMat: l.base ? STONE : mat, baseCol: l.base ? hex(l.base) : wall, trimCol: wall, board: 1, upper: null, bays: 0, bay: null, half: null, big: null, gable: null, pent: null, crest: null, arch: null, tiers: null, quoin: null, frieze: null, lines: null, chim: null, shut: null, iron: null, sign: null, pair: false, group: 0, escape: false, belt: false, slits: !!l.slits,
-    balcony: l.balcony ?? null, fins: l.fins ? hex(l.fins) : null, glazed: !!l.glazed, round: !l.side, grid: l.P ? { P: l.P, w: l.pw, d: l.pd, ...(l.over ? { over: 1 } : {}) } : null, pierCol: wall, spandrel: l.dark ? { col: hex(l.dark) } : null, winW: l.w, winH: l.h, sillH: l.sill, gap: l.gap, fh: l.fh, op: 'fx', cornice: l.cornice ?? 'coping', parapet: l.parapet ?? 1.2, blind: l.blind ?? 0, edge: l.edge ? 1 : 0, belts: l.belts ?? 0, decks: l.decks ? { P: l.decks[0], w: l.decks[1] } : null, slabCol: l.decks ? [206, 208, 204] : undefined, railCol: l.decks ? [152, 158, 160] : undefined, brace: l.brace ? { ...l.brace, col: hex(l.brace.col) } : null });
+    balcony: l.balcony ?? null, fins: l.fins ? hex(l.fins) : null, hung: l.hung ? { P: l.hung, coat: l.coat ? hex(l.coat) : null } : null, coffer: l.coffer ?? null, glazed: !!l.glazed, round: !l.side, grid: l.P ? { P: l.P, w: l.pw, d: l.pd, ...(l.over ? { over: 1 } : {}) } : null, pierCol: wall, spandrel: l.dark ? { col: hex(l.dark) } : null, winW: l.w, winH: l.h, sillH: l.sill, gap: l.gap, fh: l.fh, op: 'fx', cornice: l.cornice ?? 'coping', parapet: l.parapet ?? 1.2, blind: l.blind ?? 0, edge: l.edge ? 1 : 0, belts: l.belts ?? 0, decks: l.decks ? { P: l.decks[0], w: l.decks[1] } : null, slabCol: l.decks ? [206, 208, 204] : undefined, railCol: l.decks ? [152, 158, 160] : undefined, brace: l.brace ? { ...l.brace, col: hex(l.brace.col) } : null });
   Object.assign(W, { depth: l.depth ?? 0.14, trim: 0, head: 0, sill: false, nx: 1, ny: 1, lx: 1, ly: 1, mull: l.gap < 0.2 && l.w < 3 ? l.w : 9, revealMat: mat, revealCol: wall, trimCol: wall, sashCol: st.sash = hex(l.sash ?? '3A3D40') });
 }
