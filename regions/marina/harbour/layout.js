@@ -58,7 +58,9 @@ export function docks(key) {
       if (cut) { add(cut.p, a, cut.q); add(cut.p, b, cut.q); } else links.push([a, b]);
     }
   }
-  return { walks, segs, fingers, links, solid: P.solid.map(pairs), shore: P.shore.map(pairs), ring };
+  // A short float the map leaves by itself, with nothing within a few metres, is left out: it would lie loose in the basin.
+  const shore = P.shore.map(pairs), held = (p, l) => segs.some(g => near(p, g.a, g.b).d < 3) || links.some(o => o !== l && near(p, o[0], o[1]).d < 3) || shore.some(s => s.some((q, i) => i && near(p, s[i - 1], q).d < 6));
+  return { walks, segs, fingers, links: links.filter(l => held(l[0], l) || held(l[1], l)), solid: P.solid.map(pairs), shore, ring };
 }
 
 export function layout(key) {
@@ -72,7 +74,7 @@ export function layout(key) {
   const dry = (b, from) => { for (const [a, c] of shore) { if (hits(b, a, c)) return true; if (from && segSeg(from, [b.x, b.z], a, c) != null) return true; } for (const p of ground) { if (inRing([b.x, b.z], p)) return true; for (let i = 0; i < p.length; i++) if (hits(b, p[i], p[(i + 1) % p.length])) return true; } if (M.ring && !corners(b).every(c => inRing(c, M.ring))) return true; return false; };
   const free = (b, from, m = 0.12) => !D.hit(b, 0.06) && !B.hit(b, m) && !dry(b, from);
   const addBoat = o => { const b = box(o.x, o.z, -Math.sin(o.yaw), -Math.cos(o.yaw), o.L / 2, o.B / 2); o.box = b; boats.push(o); B.add(b); return o; };
-  const pick = L => { const k = r(); return L < 6.8 ? (k < 0.4 ? 'console' : k < 0.72 ? 'skiff' : 'tarp') : L < 9.2 ? (k < 0.52 ? 'pocket' : k < 0.64 ? 'tarp' : k < 0.76 ? 'console' : 'sport') : L < 12.4 ? (k < 0.56 ? 'sloop' : k < 0.66 ? 'ketch' : k < 0.82 ? 'cruiser' : k < 0.9 ? 'sport' : 'trawler') : (k < 0.4 ? 'yacht' : k < 0.58 ? 'ketch' : k < 0.78 ? 'trawler' : 'cruiser'); };
+  const pick = L => { const k = r(); return L < 6.8 ? (k < 0.68 ? 'console' : 'tarp') : L < 9.2 ? (k < 0.52 ? 'pocket' : k < 0.64 ? 'tarp' : k < 0.76 ? 'console' : 'sport') : L < 12.4 ? (k < 0.56 ? 'sloop' : k < 0.66 ? 'ketch' : k < 0.82 ? 'cruiser' : k < 0.9 ? 'sport' : 'trawler') : (k < 0.4 ? 'yacht' : k < 0.58 ? 'ketch' : k < 0.78 ? 'trawler' : 'cruiser'); };
   // One boat against finger f, on the side n of it.
   function berth(f, nx, nz, depth, maxB) {
     if (maxB < 1.45) return null; const inward = r() < 0.8;

@@ -19,7 +19,7 @@ function fenders(g, xAt, yDeck, zs, c = '#e6e4dc') {
   for (const s of [1, -1]) for (const z of zs) { const x = s * (xAt(z) + 0.14); g.use(c, K.PLAIN, 0.35).cyl(x, y - 0.2, z, x, y + 0.2, z, 0.12, 0.12, 8, 0); g.ball(x, y - 0.2, z, 0.12, 8, 0.1); g.ball(x, y + 0.2, z, 0.12, 8, 0.1); g.use('#26384f', K.PLAIN, 0.4).cyl(x, y + 0.28, z, x, y + 0.34, z, 0.05, 0.03, 6, 1); line(g, [x, y + 0.33, z], [x - s * 0.12, yDeck + 0.03, z], 0.007, 0.007, '#d8d2c0', 0.2); }
 }
 // A horseshoe buoy on a rail: open at the bottom, facing aft or (side) to the beam.
-const buoy = (g, x, y, z, side = false) => { for (let i = 0; i < 10; i++) { const P = t => side ? [x, y + Math.cos(t) * 0.22, z + Math.sin(t) * 0.22] : [x + Math.sin(t) * 0.22, y + Math.cos(t) * 0.22, z]; line(g, P(-2.6 + i * 0.52), P(-2.08 + i * 0.52), 0.065, 0.065, '#d2622a', 0.25); } };
+const buoy = (g, x, y, z, side = false) => { g.use('#d2622a', K.PLAIN, 0.5); for (let i = 0; i < 14; i++) { const P = t => side ? [x, y + Math.cos(t) * 0.22, z + Math.sin(t) * 0.22] : [x + Math.sin(t) * 0.22, y + Math.cos(t) * 0.22, z]; g.cyl(...P(-2.6 + i * 0.3714), ...P(-2.17 + i * 0.3714), 0.065, 0.065, 6, (i ? 0 : 1) | (i === 13 ? 2 : 0)); } };
 // The crowned deck ends above the flat stern: closed with a sliver, so that nobody looks into the hull.
 function decked(g, h, ts, y, o) { deck(g, h, ts, y, o); const Y = y(1), X = h.x(1, Y) - (o.w ?? 0.08), Z = h.z(1, Y); if (X > 0.15) g.use('#d9d7cf', K.PLAIN, 0.35).t(-X, Y, Z, X, Y, Z, 0, Y + (o.camber ?? 0.03) * X, Z); }
 const outboard = (g, z, y, s = 1) => { // cowling, midsection, leg and gear case
@@ -28,9 +28,9 @@ const winch = (g, x, y, z) => { g.use(STEEL, K.METAL, 0.25, { thin: 0.12 }).cyl(
 const wheel = (g, x, y, z, r = 0.42) => { const P = k => [x + Math.cos(k / 14 * 6.2832) * r, y + Math.sin(k / 14 * 6.2832) * r, z]; for (let i = 0; i < 14; i++) { line(g, P(i), P(i + 1), 0.016, 0.016, STEEL, 0.7); if (!(i % 2)) line(g, [x, y, z], P(i), 0.009, 0.009, STEEL, 0.7); } };
 // The mainsail flaked on the boom under its cover: fat at the mast, lumpy, taller than wide, laced every metre or so.
 function sock(g, lod, z0, z1, boomY) {
-  const n = lod < 2 ? 5 : 1, seg = [9, 6, 4][lod], R = k => 0.2 - 0.09 * k + (n > 1 ? 0.018 * Math.sin(k * 29 + 1) : 0), Y = k => 0.16 - 0.1 * k + (n > 1 ? 0.022 * Math.sin(k * 17) : 0), Z = k => mix(z0, z1, k);
+  const n = lod < 2 ? 5 : 1, seg = [9, 6, 4][lod], R = k => 0.2 - 0.09 * k + (n > 1 ? 0.008 * Math.sin(k * 29 + 1) : 0), Y = k => 0.16 - 0.1 * k + (n > 1 ? 0.012 * Math.sin(k * 17) : 0), Z = k => mix(z0, z1, k);
   g.push(0, boomY, 0, 0, 0, 0, 0.74, 1.2, 1).use(W, K.CLOTH, 0.9, { tint: 1 }); for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n; g.cyl(0, Y(a), Z(a), 0, Y(b), Z(b), R(a), R(b), seg, (i ? 0 : 1) | (i === n - 1 ? 2 : 0)); }
-  if (!lod) { g.use('#d8d4c6', K.PLAIN, 0.6); for (let k = 0.12; k < 0.95; k += 0.2) g.cyl(0, Y(k), Z(k) - 0.015, 0, Y(k), Z(k) + 0.015, R(k) + 0.012, R(k) + 0.012, seg, 0); g.use(W, K.CLOTH, 0.9, { tint: 1 }).cyl(0, 0.2, z0 - 0.12, 0, 0.82, z0 - 0.08, 0.17, 0.085, seg, 2); }
+  if (!lod) { g.use('#8d897e', K.PLAIN, 0.7); for (let k = 0.12; k < 0.95; k += 0.2) g.cyl(0, Y(k), Z(k) - 0.007, 0, Y(k), Z(k) + 0.007, R(k) + 0.006, R(k) + 0.006, seg, 0); g.use(W, K.CLOTH, 0.9, { tint: 1 }).cyl(0, 0.2, z0 - 0.12, 0, 0.82, z0 - 0.08, 0.17, 0.085, seg, 2); }
   g.pop();
 }
 // The jib rolled round the fore stay: a drum at the foot, fat below and thin above, close up in its coloured sun strip.
@@ -121,7 +121,7 @@ const T = {
     const h = H_(6.2, 2.35, [1.02, 0.7, 0.66], { stem: 0.9, stern: 0.04, deck: { a: 0.46, p: 2.3, b: 0.8, q: 2, s: 0.92 }, water: { a: 0.54, p: 1.7, b: 0.75, q: 2, s: 0.85 }, flare: 1.25 }), S = h.sheer, ts = STATIONS[lod];
     skin(g, h, ts, [[-0.16, 0.07, '#2d3136', { aux: 0.2 }], [0.07, t => S(t) - 0.1, W, { tint: 0.5, aux: 0.15, rough: 0.3 }], [t => S(t) - 0.1, S, W, { aux: 0.1 }]]); deck(g, h, ts, t => t < 0.28 ? S(t) - 0.06 : 0.3, { color: '#c6c3b9', kind: K.PLAIN }); if (lod < 2) bulwark(g, h, ts, S, { cap: W, w: 0.14, y0: 0.3, inner: '#cfcdc4' });
     house(g, { z0: -0.35, z1: 0.45, w: 0.86, y0: 0.3, h: 0.86, rf: 0.2, rs: 0.05, taper: 0.8, color: W, rc: '#cfccc2', over: 0, crown: 0.02 });
-    if (lod < 2) { panes(g, [0.36, 1.16, -0.12, -0.36, 1.16, -0.12, -0.3, 1.5, 0.05, 0.3, 1.5, 0.05], 1, { v0: 0, v1: 1, u0: 0, u1: 1, color: '#3c525c' }); for (const s of [1, -1]) line(g, [s * 0.36, 1.16, -0.12], [s * 0.3, 1.52, 0.05], 0.012, 0.012, STEEL, 0.7); line(g, [-0.3, 1.52, 0.05], [0.3, 1.52, 0.05], 0.012, 0.012, STEEL, 0.7);
+    if (lod < 2) { g.use('#2b3d46', K.PLAIN, 0.08).q(0.36, 1.16, -0.12, -0.36, 1.16, -0.12, -0.3, 1.5, 0.05, 0.3, 1.5, 0.05); /* not glass: an open boat's screen has no lamp behind it */ for (const s of [1, -1]) line(g, [s * 0.36, 1.16, -0.12], [s * 0.3, 1.52, 0.05], 0.012, 0.012, STEEL, 0.7); line(g, [-0.3, 1.52, 0.05], [0.3, 1.52, 0.05], 0.012, 0.012, STEEL, 0.7);
       g.use(W, K.PLAIN, 0.4).box(-0.4, 0.3, 0.9, 0.4, 0.84, 1.24, 55, 0.04); g.use('#31527a', K.CLOTH, 0.85).box(-0.4, 0.84, 0.9, 0.4, 0.94, 1.24, 63, 0.04);
       for (const s of [1, -1]) for (const z of [-0.2, 0.75]) line(g, [s * 0.46, 0.32, z], [s * 0.58, 2.2, z * 1.4], 0.02, 0.02, STEEL, 0.7); g.use(W, K.CLOTH, 0.9, { tint: 1 }).box(-0.72, 2.2, -0.45, 0.72, 2.28, 1.2, 63, 0.05); }
     outboard(g, 3.1, 0.42, 1.05); rails(g, h, lod, [0.02, 0.12, 0.26], 0.28, false);

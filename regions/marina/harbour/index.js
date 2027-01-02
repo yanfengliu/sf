@@ -54,7 +54,7 @@ export async function raise(sf, key, soft = false) {
   });
   if (moor.length) H.thin.push(moorLines(e, moor)); if (lettered.length) H.named.push(names(e, lettered));
   // After dark every lamp on the docks is a bright point, and the light on the jetty a larger one.
-  const glow = D.lamps.map(p => ({ a: p, b: [p[0], p[1] + 0.12, p[2]], at: 0, cd: 260, every: 0.12, size: 0.1, still: true }));
+  const glow = D.lamps.map(p => ({ a: p, b: [p[0], p[1] + 0.12, p[2]], at: 0, cd: 800, every: 0.12, size: 0.2, still: true }));
   if (light) glow.push({ a: [light[0], light[1] - 0.2, light[2]], b: [light[0], light[1] + 0.2, light[2]], at: 0, cd: 900, every: 0.4, size: 0.34, still: true });
   if (glow.length) e.glows.push(await new Ropes(e, glow, [1.25, 0.94, 0.62]).build());
   console.log('[sf] harbour', key, JSON.stringify({ boats: H.boats, homes: L.boats.length - [...by.values()].reduce((a, l) => a + l.length, 0), lines: masts.n + thin.n, moor: moor.length, ms: Math.round(performance.now() - t0) }));

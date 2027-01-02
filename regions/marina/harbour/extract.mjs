@@ -1,7 +1,7 @@
 // node regions/marina/harbour/extract.mjs: reads the open map (data/work/osm/city.json, © OpenStreetMap contributors, ODbL) and writes plan.js: for every harbour its dock lines, its piers that stand on the ground, its shore.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), D = JSON.parse(fs.readFileSync(path.join(here, '../../../data/work/osm/city.json')));
-const BOX = { west: [-2450, -780, -1800, -420], east: [-1450, -740, -1070, -420], south: [2780, 2190, 3010, 2590], creek: [1900, 3050, 2300, 3450] }; // a way belongs to a harbour if part of it lies in its box
+const BOX = { west: [-2450, -780, -1800, -420], east: [-1450, -740, -1070, -420], south: [2780, 2190, 3010, 2590], creek: [1900, 3050, 2300, 3450], clipper: [4150, -1800, 4600, -1400] }; // a way belongs to a harbour if part of it lies in its box
 const r1 = v => Math.round(v * 10) / 10, len = p => p.reduce((s, q, i) => i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0);
 const out = {};
 for (const [name, [x0, z0, x1, z1]] of Object.entries(BOX)) {
