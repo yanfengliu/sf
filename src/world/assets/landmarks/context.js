@@ -38,6 +38,8 @@ export class Context extends Shines {
   }
   wires(name, lines, opt) { if (!lines.n) return; this.lines.push(...addLines(this.e, lines, opt)); this.stats[name + ' members'] = (this.stats[name + ' members'] || 0) + lines.n; }
   main(cam) {
+    // A flat look at the city, for rays or for the light that comes up from the ground, takes what stands there for the visitor. It has no near and far: by its scale everything is tiny, so near versions would give way to far ones, and rays would find both in the same place.
+    if (cam.isOrthographicCamera && this.stands) return; this.stands = true;
     const H = this.e.h, k = cam.projectionMatrix.elements[5] * 0.5 * H, p = cam.position; updateLines(this.lines, cam, H, this.e);
     for (const l of this.lods) { const d = Math.max(1, l.c.distanceTo(p) - l.r), v = l.feature * k / d > 0.8 && !(l.until && l.until < k / d); l.m.visible = v; if (l.s) l.s.visible = v && d < 700; }
     this.works?.update(cam, H);
