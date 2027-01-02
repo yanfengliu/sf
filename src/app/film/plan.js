@@ -98,7 +98,7 @@ function lead(camera, ground, flow, own, whole, name, tame = false) {
 // One shot, ready to be asked. film: for what holds everywhere. take: the one camera of a film without cuts, start: second of the film at which the shot begins
 export function shotOf(shot, film = {}, ground = () => 0, take = null, start = 0) {
   const own = !!shot.follow && !take, L = shot.length ?? max(1, ...(shot.camera ?? []).map((p, i) => p.t ?? i)), C = take ?? lead(shot.camera, ground, !!shot.flow, own, k => shot[k] ?? film[k], `shot "${shot.name ?? ''}"`), from = take ? start : 0, later = f => { if (!take) return f; const g = (t, ...more) => f(t + from, ...more); if (f.tied) g.tied = t => f.tied(t + from); return g; };
-  const at = later(C.at), look = later(C.look), dial = Object.fromEntries(Object.entries(C.dial).map(([k, f]) => [k, later(f)]));
+  const at = later(C.at), look = later(C.look), dial = Object.fromEntries(Object.entries(C.dial).map(([k, f]) => [k, later(f)])); if (take) for (const k of ['mist', 'rays']) if (shot[k] !== undefined) dial[k] = () => shot[k]; // these stand for a whole shot, also where one camera goes through all of them
   // Seconds that have passed in the city t seconds into the shot.
   const N = max(1, Math.ceil(L * 120)), W = new Float64Array(N + 1); for (let i = 0; i < N; i++) W[i + 1] = W[i] + (dial.speed(i * L / N) + 4 * dial.speed((i + 0.5) * L / N) + dial.speed((i + 1) * L / N)) / 6 * L / N;
   const world = t => { const u = t / L * N; if (u <= 0) return t * dial.speed(0); if (u >= N) return W[N] + (t - L) * dial.speed(L); const i = Math.floor(u); return W[i] + (W[i + 1] - W[i]) * (u - i); };
