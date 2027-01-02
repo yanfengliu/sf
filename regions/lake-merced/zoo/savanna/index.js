@@ -27,7 +27,7 @@ export function things(ctx, fine) {
   TREES.forEach(([x, z, h, r, alive, turn = 0], i) => { const g = G(); snag(g, x, lie(x, z), z, h, r, 11 + i * 3, fine, alive, turn); put('tree', g); }); LOGS.forEach((l, i) => { const g = G(); log(g, l, lie, 5 + i, fine); put('trunk', g); });
   { const g = G(); ROCKS.forEach((r, i) => field(g, r, lie, 3 + i, fine, r[0] > -7465 && r[1] > 7745)); put('stones', g); } // the two before the lens of the film are made finer
   BROWSE.forEach((b, i) => { const g = G(); pole(g, W, b, lie, 21 + i, fine); bundle(g, [b.at[0], lie(...b.at) + b.high, b.at[1]], b.r, b.from, 31 + i, fine); put('leaves on a pole', g); }); SAVANNA.hay.forEach((h, i) => { const g = G(); hay(g, h, lie, 41 + i, fine); put('hay', g); });
-  if (fine) { const g = ctx.geo(); strewn(g, 420, [-7512, 7716, -7445, 7764], lie, (x, z) => edge(x, z) > 0.5 && shore(x, z) > 2.2 && worn(x, z) < 0.75, 91); dropped(g, W); put('crumbs', g); } else ctx.put('savanna from afar', all);
+  if (fine) { const g = ctx.geo(); strewn(g, 420, [-7512, 7716, -7445, 7764], lie, (x, z) => edge(x, z) > 0.5 && shore(x, z) > 4.5 && worn(x, z) < 0.75, 91); dropped(g, W); put('crumbs', g); } else ctx.put('savanna from afar', all);
 }
 const NONE = { use() {}, seg() {} };
 export default (ctx, near) => {
