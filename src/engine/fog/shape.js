@@ -1,5 +1,5 @@
 // The shape of the fog in a film (film.js), for all its shaders: how thick it is at a place.
-// A smooth bed (BED, drawn anew for every picture, a number every 24 metres) says how high the layer stands, how dense and how torn it is, and where its air came from (flow.js). On it grow heads of four sizes from a block of cloud (noise.js), 110 metres wide down to one, which ride on the stream and rise a little. Where the layer is torn the threads of the block eat its edge away.
+// A smooth bed (BED, drawn anew for every picture, a number every 24 metres) says how high the layer stands, how dense and how torn it is, and where its air came from (flow.js). On it grow heads of five sizes from a block of cloud (noise.js), 110 metres wide down to a hand's breadth close to the lens, which ride on the stream and rise a little. Where the layer is torn the threads of the block eat its edge away.
 import { MAP } from './flow.js';
 import { GG, LG, TL, STRUTS } from '../../world/assets/landmarks/bridge/plan.js';
 
@@ -25,9 +25,9 @@ float fogAt(vec3 p, float w, vec4 B, vec4 Q, out float deep) {
   vec3 m = vec3(p.x + Q.x + push.x, p.y * 1.25 - uFilm.x * 0.45, p.z + Q.y + push.y), s = vec3(p.x + Q.z + push.x, p.y * 1.25 - uFilm.x * 0.6, p.z + Q.w + push.y);
   float a = textureLod(tBlock, T1 * m / 430.0, level(430.0, w)).r - ${f(MEAN)}; deep = d + 30.0 * a; if (deep < -11.0) return 0.0;
   vec4 e = textureLod(tBlock, T2 * s / 118.0, level(118.0, w)); deep += 12.0 * (e.r - ${f(MEAN)}); if (deep < -4.0 - 5.0 * B.z) return 0.0;
-  if (deep < 30.0) { deep += 4.5 * (textureLod(tBlock, T3 * s / 36.0, level(36.0, w)).r - ${f(MEAN)}); if (w < 3.0) deep += 1.6 * smoothstep(3.0, 1.5, w) * (textureLod(tBlock, T1 * s.zxy / 11.0, level(11.0, w)).r - ${f(MEAN)}); }
+  if (deep < 30.0) { deep += 4.5 * (textureLod(tBlock, T3 * s / 36.0, level(36.0, w)).r - ${f(MEAN)}); if (w < 3.0) deep += 3.2 * smoothstep(3.0, 1.5, w) * (textureLod(tBlock, T1 * s.zxy / 11.0, level(11.0, w)).r - ${f(MEAN)}); if (w < 0.6) deep += 1.3 * smoothstep(0.6, 0.25, w) * (textureLod(tBlock, T2 * s.yzx / 4.3, level(4.3, w)).r - ${f(MEAN)}); }
   // Threads along the wind: where it is torn they are what is left of its edge.
-  float g = textureLod(tBlock, T4 * vec3(s.x * 0.42, s.y, s.z) / 74.0, level(74.0, w * 0.7)).g, torn = B.z, soft_ = mix(0.8, 7.0, torn), in_ = deep - torn * 13.0 * (0.62 - g);
+  float g = textureLod(tBlock, T4 * vec3(s.x * 0.42, s.y, s.z) / 74.0, level(74.0, w * 0.7)).g, torn = B.z, soft_ = mix(0.6, 4.0, torn), in_ = deep - torn * 13.0 * (0.62 - g);
   float c = 1.0 - exp(-max(in_, 0.0) / soft_); c *= mix(1.0, 0.45 + 0.9 * g, torn * exp(-max(in_, 0.0) / 30.0)); return c * B.y * smoothstep(-3.0, 9.0, p.y); }
 `;
 // The shade of the bridge: its towers, 14 metres wide for the evening sun, which looks at them from the side, with their struts, and its roadway. What the sun, half a degree wide, still sends past them.
@@ -55,9 +55,11 @@ void main() {
   float top = 30.0 + 74.0 * k + (14.0 + 34.0 * k) * a + (12.0 + 24.0 * k) * a2 + 10.0 * k * puff(mat2(0.3, 0.95, -0.95, 0.3) * l, 330.0, 0.47);
   // What the place does to it: it piles up before the bridge, drops behind it, and in the lee of Lime Point lies a hollow, in which the roadway comes out.
   top += 9.0 * hump(p, vec2(-5520.0, -1900.0), vec2(190.0, 620.0)) - 9.0 * smoothstep(-5330.0, -5000.0, p.x) * smoothstep(-3600.0, -4700.0, p.x) - 27.0 * hump(p, vec2(-5060.0, -2420.0), vec2(330.0, 260.0));
+  // The roadway combs it: over the bridge the layer lies lower and is thinner, here more and there less, and there its lamps shine through.
+  vec2 q = p - vec2(${f(GG.x)}, ${f(GG.z)}); float t = dot(q, vec2(${f(-GG.uz, 5)}, ${f(GG.ux, 5)})), r = dot(q, vec2(${f(GG.ux, 5)}, ${f(GG.uz, 5)})), comb = exp(-t * t / 6500.0) * smoothstep(-520.0, -160.0, r) * smoothstep(${f(LG + 260)}, ${f(LG - 60)}, r), uneven = puff(vec2(r, 0.4 * t) + 37.0 - vec2(uFilm.x * 2.0, 0.0), 700.0, 0.2); top -= max(9.0 + 26.0 * uneven, 0.0) * comb;
   top += 0.34 * max(F.z - 22.0, 0.0); /* it climbs what it runs against */
   float torn = sat(0.16 + 1.5 * (th - 0.34) + 0.85 * (1.0 - edge) + 0.5 * hump(p, vec2(-5000.0, -2450.0), vec2(420.0, 320.0)) + 0.4 * smoothstep(20.0, 90.0, F.z));
-  o = vec4(top, edge * (0.72 + 0.5 * th), torn, F.z); o1 = vec4(l - p, s - p);
+  o = vec4(top, edge * (0.72 + 0.5 * th) * (1.0 - 0.66 * comb), torn, F.z); o1 = vec4(l - p, s - p);
 }`;
 // The highest bed round about, for lines of sight that are still above it.
 export const ROOF = /* glsl */`uniform sampler2D tBed; out vec4 o; void main() { ivec2 c = ivec2(gl_FragCoord.xy), m = textureSize(tBed, 0) - 1; float t = -99.0; for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) { vec4 b = texelFetch(tBed, clamp(c + ivec2(i, j), ivec2(0), m), 0); t = max(t, b.y > 0.004 ? b.x : -99.0); } o = vec4(t); }`;

@@ -8,13 +8,22 @@ import { frame } from '../materials.js';
 import { lampU } from '../lamps.near.js';
 import { KELVIN, cellOf } from '../lamps.table.js';
 import { GG, LG } from '../../world/assets/landmarks/bridge/plan.js';
+import { CARLIGHT, Cars } from './cars.js';
 import { MAP, hills, stream } from './flow.js';
 import { GATE, Light, PLACES, lay } from './light.js';
 import { cloudBlock } from './noise.js';
 import { BED, MARGIN, ROOF, SHADE, SHAPE } from './shape.js';
 
 const TOPMOST = 190, THICK = 0.2; // metres: no fog stands higher; per metre, where it is thickest: what the lens sees through five metres of it is down to a third
-const MARCH = VIEW + SKY_SAMPLE + AERIAL + SHAPE + SHADE + PLACES + /* glsl */`
+const ROW = { from: -470, step: 45.72, n: 64, deep: 4 }; // the lamps of the bridge by where they stand along it: in every stretch of one lamp's distance at most four
+const LAMPLIGHT = /* glsl */`
+uniform sampler2D tStand; uniform vec3 uBulbTone;
+vec3 lampsNear(vec3 p, float c) {
+  vec2 d = p.xz - vec2(${GG.x.toFixed(3)}, ${GG.z.toFixed(3)}); if (p.y > 140.0 || p.y < 45.0 || abs(dot(d, vec2(${(-GG.uz).toFixed(6)}, ${GG.ux.toFixed(6)}))) > 45.0) return vec3(0.0); int b = int(floor((dot(d, vec2(${GG.ux.toFixed(6)}, ${GG.uz.toFixed(6)})) - ${ROW.from}.0) / ${ROW.step})); float s = 0.0;
+  for (int i = max(b - 1, 0); i <= min(b + 1, ${ROW.n - 1}); i++) for (int j = 0; j < ${ROW.deep}; j++) { vec4 B = texelFetch(tStand, ivec2(i, j), 0); if (B.w <= 0.0) break; vec3 l = p - B.xyz; float r2 = dot(l, l) + 1.5, r = sqrt(r2); s += B.w * exp(-0.6 * c * r) * (0.4 + 0.6 * max(-l.y / r, 0.0)) * max(1.0 / r2 - 1.0 / 64.0, 0.0); }
+  return uBulbTone * s / (4.0 * PI); }
+`;
+const MARCH = VIEW + SKY_SAMPLE + AERIAL + SHAPE + SHADE + PLACES + LAMPLIGHT + CARLIGHT + /* glsl */`
 uniform highp sampler3D tOut0, tOut1; uniform vec2 uMoment; layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1; // the light of the fog and what gets through it; how far away it has let through 86, 60, 33 and 10 of 100
 void main() {
   ivec2 px = ivec2(gl_FragCoord.xy); float d = texelFetch(tDepth, px, 0).r; vec3 ray = rayAt(gl_FragCoord.xy / uRes); float rl = length(ray), far = d <= 0.0 ? 30000.0 : min(linZ(d) * rl, 30000.0); vec3 dir = ray / rl; o = vec4(0.0, 0.0, 0.0, 1.0); o1 = vec4(1e5);
@@ -30,9 +39,9 @@ void main() {
     if (c > 2e-5) {
       dt = min(dt, end - t); float a = 1.0 - exp(-c * dt), b = tr * a, m = t + dt * xi; vec4 L = inBoth(tOut0, tOut1, q); vec3 light = L.rgb;
       if (b > 0.002) { // light from the sky has to come past the heads close by as well. The blocks of light are too coarse to know them, and without this their creases were lost wherever the sun does not reach
-        float s; light *= mix(0.68, 1.19, exp(-9.0 * uFilm.z * fogAt(q + above * 6.0, w + 1.0, B, Q, s))); }
+        float s; light *= mix(0.68, 1.19, exp(-9.0 * uFilm.z * fogAt(q + above * 6.0, w + 1.0, B, Q, s))); if (w < 0.8) light *= mix(1.0, mix(0.8, 1.12, exp(-5.0 * uFilm.z * fogAt(q + above * 1.8, w, B, Q, s))), smoothstep(0.8, 0.3, w)); light += lampsNear(q, c) + carsNear(q); }
       if (b > 0.002) { // the sun itself, with the shade of the heads close by, of towers and hills
-        float v = hillSun(q) * bridgeSun(q, uSun), tau = 0.0, s, e; if (v > 0.01) { vec3 k = q + uSun * 4.0; tau += fogAt(k, w + 1.5, B, Q, e) * 8.0; k = q + uSun * 15.0; u = onMap(k.xz); tau += fogAt(k, w + 4.0, textureLod(tBed, u, 0.0), textureLod(tWarp, u, 0.0), e) * 16.0; tau *= uFilm.z; k = q + uSun * 24.0; s = inBoth(tOut0, tOut1, k).a; tau += s > 0.0 ? min(-4.0 * log(s), 40.0) : 40.0; light += uSunCol * v * (one * exp(-tau) + few * max(exp(-0.25 * tau) - exp(-tau), 0.0)); } }
+        float v = hillSun(q) * bridgeSun(q, uSun), tau = 0.0, s, e; if (v > 0.01) { vec3 k = q + uSun * 1.3; tau += fogAt(k, w + 0.2, B, Q, e) * 2.6; k = q + uSun * 5.0; tau += fogAt(k, w + 1.5, B, Q, e) * 5.4; k = q + uSun * 15.0; u = onMap(k.xz); tau += fogAt(k, w + 4.0, textureLod(tBed, u, 0.0), textureLod(tWarp, u, 0.0), e) * 16.0; tau *= uFilm.z; k = q + uSun * 24.0; s = inBoth(tOut0, tOut1, k).a; tau += s > 0.0 ? min(-4.0 * log(s), 40.0) : 40.0; light += uSunCol * v * (one * exp(-tau) + few * max(exp(-0.25 * tau) - exp(-tau), 0.0)); } }
       rad += b * light; at += b * m; sum += b; float was = tr; last = t + dt; tr *= 1.0 - a; vec4 mark = vec4(0.86, 0.6, 0.33, 0.1); for (int k = 0; k < 4; k++) if (when[k] < 0.0 && tr < mark[k]) when[k] = t + dt * sat(log(was / mark[k]) / max(log(was / max(tr, 1e-5)), 1e-5));
       if (tr < 0.006) { tr = 0.0; break; } t += dt * clamp(0.32 / (c * dt), 0.75, 2.2);
     } else t += max(dt, min(-0.42 * deep / (abs(dir.y) + 0.55), 40.0));
@@ -52,10 +61,10 @@ void main() {
   o = vec4(c * f.a + f.rgb, was.a);
 }`;
 // The lamps along the roadway of the bridge, in the list of all lamps of the city, and the floodlights at the feet of its towers: [x, y, z, candelas, when it gets dark enough for it, colour]. GLOW: a film lets them glow more than they would against a sky that is still bright, as a cameraman puts stronger bulbs in.
-const GLOW = 40, bridgeLamps = () => { const a = lampU.tHead.value.image?.data, out = []; if (a?.length > 8) for (let o = 0; o + 7 < a.length && out.length < 160; o += 8) if (a[o + 1] > 60 && a[o + 1] < 110 && a[o] > -5560 && a[o] < -4980 && a[o + 2] > -2960 && a[o + 2] < -1000) out.push([a[o], a[o + 1], a[o + 2], a[o + 4], a[o + 5], a[o + 6] >> 3]); if (out.length) for (const s of [0, LG]) for (const t of [-15, 15]) { const x = GG.X(s, t), z = GG.Z(s, t); out.push([x, 90, z, 5000 * LUX, cellOf(x, z), out[0][5]]); } return out; };
+const GLOW = 500, bridgeLamps = () => { const a = lampU.tHead.value.image?.data, out = []; if (a?.length > 8) for (let o = 0; o + 7 < a.length && out.length < 160; o += 8) if (a[o + 1] > 60 && a[o + 1] < 110 && a[o] > -5560 && a[o] < -4980 && a[o + 2] > -2960 && a[o + 2] < -1000) out.push([a[o], a[o + 1], a[o + 2], a[o + 4], a[o + 5], a[o + 6] >> 3]); if (out.length) for (const s of [0, LG]) for (const t of [-15, 15]) { const x = GG.X(s, t), z = GG.Z(s, t); out.push([x, 90, z, 5000 * LUX, cellOf(x, z), out[0][5]]); } return out; };
 const data = (a, filter = THREE.LinearFilter) => Object.assign(new THREE.DataTexture(a, MAP.w, MAP.h, THREE.RGBAFormat, THREE.FloatType), { minFilter: filter, magFilter: filter, needsUpdate: true });
 export class FilmFog {
-  constructor(engine, bank) { this.e = engine; this.bank = bank; this.middle = 1003; /* the city's clock in the middle of the shot */ this.tiles = 6; }
+  constructor(engine, bank) { this.e = engine; this.bank = bank; this.middle = 1003; /* the city's clock in the middle of the shot */ this.tiles = 6; this.glow = GLOW; }
   // at, look: the camera in the middle of the shot. The blocks of light are laid before it, and the stream is worked out for the country round about.
   place(at, look) {
     const where = at ? lay(at, look) : GATE, [x, z] = where.map, u = this.pBed.uniforms; this.light.place(where); if (this.base && u.uMapAt.value.x === x && u.uMapAt.value.y === z) return;
@@ -68,11 +77,11 @@ export class FilmFog {
     const u = this.u = { tBed: t(this.bed.textures[0]), tWarp: t(this.bed.textures[1]), tRoof: t(this.roof.texture), tBlock: t(this.block.texture), uFilm: t(new THREE.Vector4(0, 1e-3, THICK, 2600)), tHills: t(null), uMapAt: t(new THREE.Vector2(MAP.x, MAP.z)) };
     this.light = new Light(e, u); const out = { ...this.light.where, tOut0: t(this.light.out[0]), tOut1: t(this.light.out[1]) };
     this.pBed = new Pass(BED, { ...u, tBase: t(null), tPast: t(null) }, { name: 'fog film bed' }); this.pRoof = new Pass(ROOF, { tBed: u.tBed }, { name: 'fog film roof' });
-    this.pMarch = new Pass(MARCH, { ...e.view, ...e.skyU, ...e.sky.haze, ...u, ...out, uMoment: t(new THREE.Vector2(0, 1)) }, { name: 'fog film march' }); this.pSo = new Pass('uniform sampler2D tSo; out vec4 o; void main() { o = texelFetch(tSo, ivec2(gl_FragCoord.xy), 0); }', { tSo: t(null) }, { name: 'fog film so far' });
+    this.pMarch = new Pass(MARCH, { ...e.view, ...e.skyU, ...e.sky.haze, ...u, ...out, uMoment: t(new THREE.Vector2(0, 1)), tStand: t(this.stand = Object.assign(new THREE.DataTexture(new Float32Array(ROW.n * ROW.deep * 4), ROW.n, ROW.deep, THREE.RGBAFormat, THREE.FloatType), { needsUpdate: true })), uBulbTone: this.light.tone, tCars: t((this.cars = new Cars(e)).table) }, { name: 'fog film march' }); this.pSo = new Pass('uniform sampler2D tSo; out vec4 o; void main() { o = texelFetch(tSo, ivec2(gl_FragCoord.xy), 0); }', { tSo: t(null) }, { name: 'fog film so far' });
     this.pOver = new Pass(OVER, { ...e.view, ...e.g, ...out, uSH: e.ambient.uSH, uSunCol: e.skyU.uSunCol, uSun: e.skyU.uSun, tSo: t(null), tFog: t(null) }, { name: 'fog film over' });
     this.place(...look_at); await compiled(e.r, this.pBed, this.pRoof, this.pMarch, this.pSo, this.pOver, ...this.light.passes); return this;
   }
-  lamps() { const L = this.light, dusk = frame.uDusk.value, lit = (this.bridge ??= bridgeLamps()).filter(l => dusk < l[4] + 0.1), k = GLOW * frame.uGain.value; lit.forEach((l, i) => L.bulb[i].set(l[0], l[1], l[2], l[3] * k * THREE.MathUtils.smoothstep(l[4] + 0.1 - dusk, 0, 0.2))); L.bulbs.value = lit.length; if (lit.length) L.tone.value.set(...KELVIN[lit[0][5]] ?? KELVIN[0]); }
+  lamps() { const L = this.light, dusk = frame.uDusk.value, lit = (this.bridge ??= bridgeLamps()).filter(l => dusk < l[4] + 0.1), k = this.glow * frame.uGain.value, a = this.stand.image.data; a.fill(0); lit.forEach((l, i) => { const cd = l[3] * k * THREE.MathUtils.smoothstep(l[4] + 0.1 - dusk, 0, 0.2), b = Math.floor(((l[0] - GG.x) * GG.ux + (l[2] - GG.z) * GG.uz - ROW.from) / ROW.step); L.bulb[i].set(l[0], l[1], l[2], cd); for (let j = 0; j < ROW.deep && b >= 0 && b < ROW.n; j++) { const o = (j * ROW.n + b) * 4; if (!a[o + 3]) { a.set([l[0], l[1], l[2], cd], o); break; } } }); this.stand.needsUpdate = true; this.cars.drive(this.glow); L.bulbs.value = lit.length; if (lit.length) L.tone.value.set(...KELVIN[lit[0][5]] ?? KELVIN[0]); }
   size(w, h) { if (this.out?.width === w && this.out.height === h) return; this.out?.dispose(); this.so?.dispose(); this.out = rt(w, h, { filter: THREE.NearestFilter, count: 2 }); this.so = rt(w, h, { filter: THREE.NearestFilter }); }
   render(r, to) {
     const e = this.e, film = e.shutter, u = this.u, L = e.sky.light, haze = e.sky.haze; this.size(to.width, to.height); haze.tFogA.value = this.out.textures[0]; haze.tFogB.value = this.out.textures[1]; haze.uFogLayer.value.x = 2;
@@ -85,5 +94,5 @@ export class FilmFog {
     const m = this.pMarch.uniforms; m.uMoment.value.set(film?.i ?? 0, film?.n ?? 1); const { out } = this, N = this.tiles; out.scissorTest = true; for (let k = 0; k < N; k++) { const a = Math.floor(out.height * k / N), b = Math.floor(out.height * (k + 1) / N); out.scissor.set(0, a, out.width, b - a); this.pMarch.render(r, out); } out.scissorTest = false;
     this.pSo.uniforms.tSo.value = to.texture; this.pSo.render(r, this.so); const o = this.pOver.uniforms; o.tSo.value = this.so.texture; o.tFog.value = out.textures[0]; o.tG.value = e.g.tG.value; this.pOver.render(r, to);
   }
-  dispose() { const u = this.pBed.uniforms; for (const t of [this.bed, this.roof, this.block, this.out, this.so, u.tBase.value, u.tPast.value, u.tHills.value]) t?.dispose(); this.light?.dispose(); for (const p of [this.pBed, this.pRoof, this.pMarch, this.pSo, this.pOver]) if (p) Pass.all.delete(p); }
+  dispose() { const u = this.pBed.uniforms; for (const t of [this.bed, this.roof, this.block, this.out, this.so, this.stand, u.tBase.value, u.tPast.value, u.tHills.value]) t?.dispose(); this.light?.dispose(); this.cars?.dispose(); for (const p of [this.pBed, this.pRoof, this.pMarch, this.pSo, this.pOver]) if (p) Pass.all.delete(p); }
 }
