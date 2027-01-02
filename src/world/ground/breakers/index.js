@@ -7,7 +7,7 @@ import { frame } from '../../../engine/materials.js';
 import { load } from '../../load.js';
 import { SHORES, STEP } from './place.js';
 import { ROWS, SEA, clockOf, crestOf, crestTable } from './swell.js';
-import { foamSkin } from './foam.js';
+import { foamNet, foamSkin } from './foam.js';
 import { breakerMaterial } from './look.js';
 import { Spray } from './spray.js';
 
@@ -20,9 +20,9 @@ class Breakers {
   open() {
     return this.ready ??= load(this.at.file).then(async ([d]) => {
       const e = this.e, { W, H } = d, n = W * H, { when, depth, reach, rock, steep } = d.data, T = new Float32Array(n * 4), S = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { T[i * 4] = when.array[i] * d.unit.when; T[i * 4 + 1] = depth.array[i] * d.unit.depth + d.low; T[i * 4 + 2] = reach.array[i] / 255; T[i * 4 + 3] = rock.array[i] * d.unit.rock; S[i * 4] = steep.array[i]; S[i * 4 + 3] = 255; }
-      this.W = W; this.H = H; this.T = T; this.S = S; const soft = t => Object.assign(t, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true }), skin = foamSkin(e.r), sea = e.sea.u;
-      this.beat = { value: new THREE.Vector4() }; this.eye = { value: new THREE.Vector4() }; const u = { tWhen: { value: soft(new THREE.DataTexture(T, W, H, THREE.RGBAFormat, THREE.FloatType)) }, tShore: { value: soft(new THREE.DataTexture(S, W, H, THREE.RGBAFormat, THREE.UnsignedByteType)) }, tCrest: { value: crestTable(this.at) }, tSkin: { value: skin.texture }, uBeat: this.beat, uEye: this.eye, tS0: sea.tS0, tS1: sea.tS1, tS2: sea.tS2, tS3: sea.tS3, tFoam: sea.tFoam, tLace: sea.tLace, uGust: sea.uGust, tLee: sea.tLee, uLee: sea.uLee };
-      const mat = breakerMaterial(this.at, u), spray = this.spray = new Spray(e, this, u); await compiled(e.r, skin.pass, mat.main, ...spray.materials); skin.draw(); this.build(mat.main); spray.build(); this.field = new THREE.Vector4(this.at.box.x0 + 2, this.at.box.z0 + 2, this.at.box.x0 + this.at.box.w - 2, this.at.box.z0 + this.at.box.h - 2); (e.sets ??= []).push(this); return this;
+      this.W = W; this.H = H; this.T = T; this.S = S; const soft = t => Object.assign(t, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true }), skin = foamSkin(e.r), net = foamNet(e.r), sea = e.sea.u;
+      this.beat = { value: new THREE.Vector4() }; this.eye = { value: new THREE.Vector4() }; const u = { tWhen: { value: soft(new THREE.DataTexture(T, W, H, THREE.RGBAFormat, THREE.FloatType)) }, tShore: { value: soft(new THREE.DataTexture(S, W, H, THREE.RGBAFormat, THREE.UnsignedByteType)) }, tCrest: { value: crestTable(this.at) }, tSkin: { value: skin.texture }, tNet: { value: net.texture }, uBeat: this.beat, uEye: this.eye, tS0: sea.tS0, tS1: sea.tS1, tS2: sea.tS2, tS3: sea.tS3, tFoam: sea.tFoam, tLace: sea.tLace, uGust: sea.uGust, tLee: sea.tLee, uLee: sea.uLee };
+      const mat = breakerMaterial(this.at, u), spray = this.spray = new Spray(e, this, u); await compiled(e.r, skin.pass, net.pass, mat.main, ...spray.materials); skin.draw(); net.draw(); this.build(mat.main); spray.build(); this.field = new THREE.Vector4(this.at.box.x0 + 2, this.at.box.z0 + 2, this.at.box.x0 + this.at.box.w - 2, this.at.box.z0 + this.at.box.h - 2); (e.sets ??= []).push(this); return this;
     }).catch(err => { console.error('[sf] the breaking sea:', err); return null; });
   }
   build(mat) {
