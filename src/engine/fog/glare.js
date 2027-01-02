@@ -6,7 +6,7 @@ import { VIEW } from '../renderer.js';
 import { AERIAL, SKY_SAMPLE } from '../sky.js';
 import { GG, LG, TL } from '../../world/assets/landmarks/bridge/plan.js';
 
-const MOST = 176, HALF = 0.014, CORE = 6, FROM = 640, PEAK = 1.5; // how many at most; half its square in shares of the height of the picture, and how many times smaller its bright middle is; from so many metres away its middle is so bright (white is 0.8). Farther away it is dimmer, but less than the lamp itself: the eye does the same.
+const MOST = 176, HALF = 0.014, CORE = 8.4, FROM = 640, PEAK = 4; // how many at most; half its square in shares of the height of the picture, and how many times smaller its bright middle is; from so many metres away its middle is so bright (white is 0.8). Farther away it is dimmer, but less than the lamp itself: the eye does the same.
 const TOPS = [0, LG].map(s => [GG.X(s, TL), 230.05, GG.Z(s, TL)]), RED = [3.4, 0.28, 0.1];
 const VERT = /* glsl */`precision highp float; precision highp int; precision highp sampler2D; uniform sampler2D tDepth; uniform vec2 uDz, uRes; uniform vec3 uCam; uniform mat4 projectionMatrix, viewMatrix; in vec2 position; in vec4 aAt; in vec3 aTone; out vec2 vQ; flat out vec3 vC; flat out vec3 vP;
 void main() {
