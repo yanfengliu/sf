@@ -5,6 +5,7 @@ import { PIECE, FLAGS } from './massing.js';
 import { LAMP_HOME, LAMP_OFFICE, LIGHTS } from '../buildings/lights.js';
 import { DEN } from '../buildings/den.js';
 import { BEAM, CEMENT, DEEP, EDGE as RIM, PANES, POST, ROWS, meansOf } from '../buildings/flanks.js';
+import { ABOVE, ABOVE_VERT, MARK } from '../assets/roofs/above.js';
 
 // Far houses. No vertex data at all: a corner's number says which piece of which house it belongs to, and both are read from two textures.
 const V = a => `vec${a.length}(${a.map(v => v.toFixed(4)).join(', ')})`;
@@ -12,19 +13,19 @@ const V = a => `vec${a.length}(${a.map(v => v.toFixed(4)).join(', ')})`;
 const VERT = /* glsl */`
 uniform highp usampler2D tQuad, tHome;
 #ifndef SHADOW
-flat out uvec4 vC, vD, vE; flat out vec4 vF, vG, vL, vS; flat out int vK; out vec2 vP;
+flat out uvec4 vC, vD, vE, vR; flat out ivec2 vW; flat out vec4 vF, vG, vL, vS; flat out int vK; out vec2 vP;${ABOVE_VERT}
 #endif
 vec2 pt(uint a) { return vec2(float(int(a << 19) >> 19), float(int(a << 6) >> 19)) * 0.0625; } // see put() in massing.js
 void main() {
   int q = gl_VertexID >> 2, c = gl_VertexID & 3; uvec4 Q = texelFetch(tQuad, ivec2(q & 4095, q >> 12), 0); int b = int(Q.w & 0x3FFFFu), k = int(Q.w >> 18 & 7u); ivec2 t = ivec2((b & 1023) * 5, b >> 10); vec4 A = uintBitsToFloat(texelFetch(tHome, t, 0));
-  uint E = Q.x >> 26 | (Q.y >> 26) << 6 | (Q.z >> 26) << 12; vec2 p0 = pt(Q.x), p1 = pt(Q.y), p; float y = float(Q.w >> 21) * 0.125 - 2.0, u = 0.0, L = 1.0, hi = 0.0; vec3 N = vec3(0, 1, 0); vec4 line = vec4(0);
+  uint E = Q.x >> 26 | (Q.y >> 26) << 6 | (Q.z >> 26) << 12; if (k == ${PIECE.LID} && (E & ${MARK}u) != 0u) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } /* the card of a house, see note() in massing.js */ vec2 p0 = pt(Q.x), p1 = pt(Q.y), p; float y = float(Q.w >> 21) * 0.125 - 2.0, u = 0.0, L = 1.0, hi = 0.0; vec3 N = vec3(0, 1, 0); vec4 line = vec4(0);
   if (k == ${PIECE.ROOF} || k == ${PIECE.LID}) {
-    p = c == 0 ? p0 : c == 1 ? p1 : pt(Q.z); y += float(E >> 16) * 0.03125; u = p.x; hi = p.y;
+    p = c == 0 ? p0 : c == 1 ? p1 : pt(Q.z); y += float(E >> 16) * 0.03125; L = y; u = p.x; hi = p.y;
     if (k == ${PIECE.ROOF}) { float S = float(E & 127u) * 0.02, a = float(E >> 7 & 511u) * 0.01227184630; vec2 d = vec2(cos(a), sin(a)); y += S * dot(p - p0, d); N = vec3(-d.x * S, 1.0, -d.y * S); u = dot(p, vec2(-d.y, d.x)); hi = y * sqrt(1.0 + S * S) / S; } else k |= int(E & 3u) << 3; // rises by S towards d; hi: metres up the slope
   } else { vec2 d = p1 - p0; L = max(length(d), 1e-3); float s0 = float(E & 255u) / 255.0, s1 = float(E >> 8 & 255u) / 255.0; bool far = c == 0 || c == 3; float s = far ? s1 : s0; p = p0 + d * s; u = L * s; line = vec4(L * s0, L * s1, float(Q.z & 8191u) * 0.0625 - 2.0, float(Q.z >> 13 & 8191u) * 0.0625 - 2.0); if (c > 1) y = far ? line.w : line.z; N = vec3(d.y, 0.0, -d.x); k |= int(E >> 16 & 3u) << 3; }
   vec3 w = vec3(A.x + p.x, A.z + y, A.y + p.y);
 #ifndef SHADOW
-  vC = texelFetch(tHome, t + ivec2(1, 0), 0); vD = texelFetch(tHome, t + ivec2(3, 0), 0); vE = texelFetch(tHome, t + ivec2(4, 0), 0); uvec4 S = texelFetch(tHome, t + ivec2(2, 0), 0); vF = vec4(unpackHalf2x16(S.x), unpackHalf2x16(S.y)); vG = vec4(unpackHalf2x16(S.z), unpackHalf2x16(S.w)); vL = vec4(L, A.w, float(Q.w >> 21) * 0.125 - 2.0, float(q & 1023)); vS = line; vK = k; vP = vec2(u, k == ${PIECE.ROOF} || k == ${PIECE.LID} ? hi : y);
+  vC = texelFetch(tHome, t + ivec2(1, 0), 0); vD = texelFetch(tHome, t + ivec2(3, 0), 0); vE = texelFetch(tHome, t + ivec2(4, 0), 0); uvec4 S = texelFetch(tHome, t + ivec2(2, 0), 0); vF = vec4(unpackHalf2x16(S.x), unpackHalf2x16(S.y)); vG = vec4(unpackHalf2x16(S.z), unpackHalf2x16(S.w)); vL = vec4(L, A.w, float(Q.w >> 21) * 0.125 - 2.0, float(q & 1023)); vS = line; vK = k; if ((k & 7) == ${PIECE.LID}) cardOf(E, q); else { vR = uvec4(0u); vW = ivec2(0); } vP = vec2(u, k == ${PIECE.ROOF} || k == ${PIECE.LID} ? hi : y);
 #endif
   emit(w, w, normalize(N));
 }`;
@@ -56,14 +57,15 @@ vec4 paneOf(float i, int row, int turn, float P, float fh) { vec4 a = PANE[ROWS[
 // The concrete frame of an office block where the street does not see it: columns every P metres and a beam under each floor.
 float posts(float x, float yy, float P, float fh, vec2 w) { float a = row(x + ${(POST / 2).toFixed(3)}, P, 0.0, ${POST.toFixed(2)}, w.x), b = row(yy + ${BEAM.toFixed(2)}, fh, 0.0, ${BEAM.toFixed(2)}, w.y); return a + b - a * b; }
 bool has(uint f, int b) { return (f & uint(b)) != 0u; }
+${ABOVE(PIECE.ROOF, PIECE.LID)}
 void main() {
   int K = vK & 7; bool level = (vK & 8) != 0; vec3 N = normalize(vN); vec2 p = vP, gx = dFdx(p), gy = dFdy(p), w = max(vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))), 1e-3), wx = dFdx(vWorld.xz), wy = dFdy(vWorld.xz); float s1 = float(vC.y >> 24) / 255.0, s2 = float(vC.w >> 24) / 255.0;
   if (K == ${PIECE.ROOF} || K == ${PIECE.LID}) {
-    int lies = K == ${PIECE.LID} ? vK >> 3 : 0; // 1 the mouth of a light well: mostly the shade in it, 2 a terrace of boards, 3 solar panels, whose rows leave a third of the roof free
+    int lies = K == ${PIECE.LID} ? vK >> 3 : 0; if (K == ${PIECE.LID} && lies == 0 && vR.w != 0u) { above(p, gx, gy, rgb(vE.y), rgb(vC.y), rgb(vC.z), s1, vL.x); return; } // 1 the mouth of a light well: mostly the shade in it, 2 a terrace of boards, 3 solar panels, whose rows leave a third of the roof free
     vec3 c = lies == 1 ? mix(rgb(vC.y), vec3(0.75), 0.3) * 0.26 : lies == 2 ? (int(vC.y >> 24) % 3 == 1 ? vec3(0.216, 0.122, 0.065) : vec3(0.270, 0.246, 0.209)) : lies == 3 ? mix(vec3(0.008, 0.011, 0.026), rgb(vE.y), 0.2) : rgb(K == ${PIECE.ROOF} && vD.w >> 31 != 0u ? vD.w : vE.y); c *= 0.84 + 0.16 * vnoise(vWorld.xz * 0.21 + s1 * 50.0) + 0.12 * vnoise(vWorld.xz * 0.83 + s2 * 90.0); // read off the aerial photographs where the roof really lies in them (tools/bake/houses/tones.mjs)
-    if (K == ${PIECE.ROOF}) c *= 1.0 - 0.22 * row(p.y, 0.29, 0.0, 0.05, w.y); bool glass = lies == 3; writeG(c, N, glass ? 0.06 : 0.9, 0.0, glass ? ${FLAG.GLASS}.0 : 0.0, glass ? 0.3 : 0.0, lies == 1 ? 0.5 : 1.0); return; }
+    if (K == ${PIECE.ROOF}) c = pitched(rgb(vD.w >> 31 != 0u ? vD.w : vE.y), p, w, s1, s2); if (lies == 2 && vR.w != 0u) c *= planks(p, gx, gy, s1); bool glass = lies == 3; if (glass && vR.w != 0u) { vec2 m = modules(p, gx, gy, vW.y); c = mix(mix(vec3(0.010, 0.012, 0.021), vec3(0.20, 0.21, 0.22), m.x), rgb(vE.y) * 0.5, m.y); writeG(c, N, 0.24 + 0.6 * m.y, 0.0, 0.0, 0.0, 1.0); return; } writeG(c, N, glass ? 0.06 : 0.9, 0.0, glass ? ${FLAG.GLASS}.0 : 0.0, glass ? 0.3 : 0.0, lies == 1 ? 0.5 : 1.0); return; }
   uint flags = vC.z >> 24; int style = int(vC.x >> 24 & 15u), crown = int(vC.x >> 28); bool main = K == ${PIECE.MAIN}, front = main || K == ${PIECE.FRONT}, old = style < 3, round = (vD.w >> 26 & 1u) != 0u; vec3 wall = weathered(rgb(front ? vC.x : vC.y)), second = weathered(rgb(vD.z)), crest = weathered(rgb(vC.z)); uint paints = vD.z >> 24 & 7u, plan = vE.x & 0xFFFFFFFu; bool braced = (plan & 31u) == 31u, tower = (plan & 31u) == 30u; uint more = plan; vec2 field = vec2(plan >> 5 & 127u, plan >> 12 & 255u) * 0.25; if (braced || tower) plan = 0u;
-  if (!gl_FrontFacing) { writeG(rgb(vC.y) * 0.85, -N, 0.9, 0.0, 0.0, 0.0, 0.8); return; }
+  if (!gl_FrontFacing) { inner(p, w, vS.z + (vS.w - vS.z) / max(vS.y - vS.x, 0.01) * (p.x - vS.x) - p.y, rgb(vC.y), rgb(vC.z), rgb(vE.y), s2, K < 4 && level, N, 0.0); return; }
   wall *= 0.90 + 0.10 * vnoise(vec2(p.x * 0.45 + s1 * 70.0, p.y * 0.16)) + 0.08 * vnoise(vec2(p.x * 2.1, p.y * 0.35) + s2 * 40.0);
   uint kin = vD.w >> 27 & 3u, sides = front ? 0u : kin, tiers = vD.w >> 29 & 3u; int S = int(vC.y >> 24); vec3 cement = weathered(mix(rgb(vC.y), ${V(CEMENT)}, 0.55)) / max(weathered(rgb(vC.y)), vec3(0.01)); if (sides == 2u && K != ${PIECE.BOX} && vL.x > 2.5) wall *= mix(vec3(1.0), cement, posts(p.x, p.y - vF.x, vL.x / max(1.0, floor(vL.x / 4.9 + 0.5)), vF.y, w));
   if (K == ${PIECE.PARTY} || K == ${PIECE.BOX}) { writeG(blind(wall, p, w, vS.z + (vS.w - vS.z) / max(vS.y - vS.x, 0.01) * (p.x - vS.x), vL.x, vec2(s1, s2)), N, 0.9, 0.0, 0.0, 0.0, 1.0); return; }
