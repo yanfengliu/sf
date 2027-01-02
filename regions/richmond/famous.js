@@ -47,9 +47,15 @@ export default [
   },
   {
     id: 'legion-of-honor', name: 'Legion of Honor', text: 'California Palace of the Legion of Honor\nOpened on Armistice Day 1924 in memory of the Californians who fell in the First World War\nArchitects: George Applegarth and Henri Guillaume\nAfter the Palais de la Légion d’Honneur in Paris',
-    at: [-7136.85, 1920.75], ground: 116.3, r: 54, top: 18.7, face: [0.7515, -0.6598],
+    at: [-7136.85, 1920.75], ground: 116.3, r: 54, top: 15.5, face: [0.7515, -0.6598],
     over: [[-7138, 1921.75]],
     open: () => import('./legion-of-honor.js'),
+  },
+  {
+    id: 'legion-rotunda', name: 'Rotunda of the Legion of Honor', text: 'The rounded middle of the rear front, towards the golf course and the Golden Gate\nSix statues on the parapet, a low dome of painted copper with ribs of laurel',
+    at: [-7168.92, 1948.98], ground: 110.8, r: 8, top: 24.2, face: [-0.7515, 0.6598],
+    free: true, walls: [],
+    open: () => import('./legion-round.js'),
   },
   {
     id: 'legion-forecourt', name: 'Forecourt of the Legion of Honor', text: 'El Cid and Joan of Arc by Anna Hyatt Huntington, bronze\nTwo lions, balustrades of 1924 round the lawns, basin in the middle of the drive',

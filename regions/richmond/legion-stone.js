@@ -6,21 +6,25 @@ import { STY, plain, win } from '../../src/world/assets/landmarks/kit.js';
 export const PLACE = frame(-7143.422, 1926.519, 131.28 * Math.PI / 180);
 
 // ---- surfaces ----
-plain('lhStone', 'stone', { joint: [1.24, 0.305, 0.009, -0.13], weather: [0.07, 0.13, 0.05, 0] }); // smooth ashlar, joints filled with light mortar
-plain('lhChannel', 'stone', { joint: [0, 0.305, 0.02, 0.4], weather: [0.07, 0.13, 0.05, 0] }); // courses with a channel between them
-plain('lhBlock', 'stone', { joint: [1.24, 0.61, 0.026, 0.36], weather: [0.12, 0.2, 0.07, 0] }); // basement of the long sides
-plain('lhStain', 'stone', { joint: [1.24, 0, 0.012, -0.16], weather: [0.24, 0.42, 0.1, 0] }); // what the rain hits: parapets, tops of cornices, the wall under the columns
-plain('lhPave', 'stone', { joint: [0.8, 0.8, 0.008, 0.34], weather: [0.13, 0, 0.3, 0] }); // slabs of the court
+// What rain finds to run down from: under the main cornice, under the string course over the columns, under the parapet, under the base of the long sides: [height, how far down].
+const RUNS = [126.56, 2.1, 122.42, 0.9, 128.02, 0.85, 116.1, 1.6], STONE = { of: 'stone', bed: 0.75, pit: 0.5, sand: 0.5, mortar: 0.8, chip: 0.4, soot: 0.6, grow: 0.5 };
+plain('lhStone', 'stone', { joint: [1.24, 0.305, 0.009, -0.13], weather: [0.07, 0.13, 0.05, 0], more: [1, 0.11, 0, 0.55, ...RUNS], fine: STONE }); // smooth ashlar, joints filled with light mortar
+plain('lhChannel', 'stone', { joint: [0, 0.305, 0.02, 0.4], weather: [0.07, 0.13, 0.05, 0], more: [0, 0.11, 0, 0.45, ...RUNS], fine: { ...STONE, long: 1.24, groove: 0.014 } }); // courses with a channel between them
+plain('lhBlock', 'stone', { joint: [1.24, 0.61, 0.026, 0.36], weather: [0.12, 0.2, 0.07, 0], more: [1, 0.13, 0, 0.6, ...RUNS], fine: { ...STONE, groove: 0.02, soot: 0.8, grow: 0.8, lichen: 0.3, foot: [112.4, 1.2] } }); // basement of the long sides
+plain('lhStain', 'stone', { joint: [1.24, 0, 0.012, -0.16], weather: [0.24, 0.42, 0.1, 0], more: [0, 0.08, 0, 0.6, ...RUNS], fine: { ...STONE, bed: 0.45, soot: 0.8, grow: 0.9, lichen: 0.3 } }); // what the rain hits: parapets, tops of cornices, the wall under the columns
+plain('lhCarved', 'stone', { weather: [0.05, 0.1, 0.04, 0], more: [0, 0, 0, 0.4, ...RUNS], fine: { of: 'stone', bed: 0.3, pit: 0.4, sand: 0.6, soot: 0.8, grow: 0.8 } }); // mouldings, capitals, reliefs
+plain('lhShaft', 'stone', { weather: [0.1, 0.24, 0.07, 0], more: [0, 0, 0, 0.5, 121.5, 1.8, 121.5, 4.2], fine: { of: 'stone', bed: 0.35, pit: 0.45, sand: 0.5, soot: 0.5, grow: 0.6, foot: [117.05, 0.9] } }); // shafts of the columns
+plain('lhPave', 'stone', { joint: [0.8, 0.8, 0.008, -0.3], weather: [0.04, 0, 0.03, 0], more: [0, 0.17, 0, 0], fine: { of: 'granite', size: 5, show: 0.6, rub: 0.15, mortar: 0.35, chip: 0.5, grow: 0.16 } }); // slabs of the court
 win('lhBal', { cell: [0.17, 0.46], open: [0.22, 0.02, 0.78, 0.98], depth: 0.02, glass: '#6f6d66', frame: '#aca799', blinds: 0, lit: 0, tilt: 0, rough: 0.9, kind: 'stone', weather: [0.08, 0.1, 0.05, 0] }); // balusters from far away
 win('lhWin', { cell: [1.31, 3.16], open: [0.045, 0.02, 0.955, 0.985], depth: 0.03, panes: [2, 1], bar: [0.09, 0.02], glass: '#aab4b6', shine: 0.12, frame: '#c9c3ae', row: [0, 1], blinds: 0, lit: 0.08, tilt: 0.01, rough: 0.3, kind: 'stone', weather: [0.03, 0.04, 0, 0] }); // windows with drawn blinds
 win('lhSky', { cell: [0.62, 2.2], open: [0.05, 0, 0.95, 1], depth: 0.01, glass: '#9aa19d', shine: 0.2, frame: '#b9b8ae', blinds: 0, lit: 0.05, tilt: 0.01, rough: 0.35, kind: 'metal', weather: [0.12, 0.1, 0.05, 0] }); // painted roof lights
-plain('lhGranite', 'brick', { joint: [0.008, 0.0065, 0.0004, 0], weather: [0.05, 0.05, 0.1, 0] }); // speckled granite: every grain has its own tone
-plain('lhBronze', 'metal', { weather: [0.3, 0.4, 0.12, 0] });
+plain('lhGranite', 'stone', { weather: [0.05, 0.05, 0.05, 0], more: [0, 0, 0, 0.35, 118.5, 1.1, 118.33, 0.9], fine: { of: 'granite', size: 8, show: 0.85, rub: 0.3, soot: 0.6, grow: 0.25, foot: [116.9, 0.3] } }); // the Thinker's pedestal: coarse, pinkish
+plain('lhBronze', 'metal', { weather: [0.3, 0.4, 0.12, 0], fine: { of: 'bronze', lump: 0.7, green: 0.45, wax: 0.6, soot: 0.3 } });
 plain('lhCrag', 'rock', { weather: [0.24, 0.2, 0.2, 0] }); // the bronze rock under the Thinker: relief down to a centimetre
 plain('lhCopper', 'metal', { joint: [0, 0.62, 0.012, 0.16], weather: [0.18, 0.3, 0.08, 0] });
 
 // ---- colours (in even light) ----
-export const C = { stone: 0xb9b4a6, carved: 0xb6b1a2, column: 0xb4b0a4, light: 0xc3beb0, plinth: 0xada89b, stain: 0x8b8779, top: 0x79766b, shade: 0x8f8a7c, granite: 0x938b7a, pave: 0x7b736a, foot: 0xb6b3a9, loggia: 0xbdb499, bronze: 0x3b3a31, iron: 0x2b2c2a, sheet: 0xb1afa5, felt: 0x55544f, cream: 0xc9c3ae, dark: 0x23211d, white: 0xd6d4cc, verdigris: 0x9aa078 };
+export const C = { stone: 0xb9b4a6, carved: 0xb6b1a2, column: 0xb4b0a4, light: 0xc3beb0, plinth: 0xada89b, stain: 0x8b8779, top: 0x79766b, shade: 0x8f8a7c, granite: 0x938b7a, pave: 0x7b736a, foot: 0xb6b3a9, loggia: 0xc0b39b, bronze: 0x3b3a31, iron: 0x2b2c2a, sheet: 0xb1afa5, felt: 0x55544f, cream: 0xc9c3ae, dark: 0x23211d, white: 0xd6d4cc, verdigris: 0x9aa078 };
 export { STY };
 
 // ---- heights ----

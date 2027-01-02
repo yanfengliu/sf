@@ -1,4 +1,4 @@
-import { mix, rnd, settle, squares } from './kit.js';
+import { mix, settle, squares } from './kit.js';
 import { PLACE, STY } from './legion-stone.js';
 import { limb, egg, block, trunk, cut, bunch, carve, whole, noise, set } from './legion-sculpt.js';
 
@@ -311,36 +311,29 @@ const skin = (x, y, z) => {
   let d = 0.0042 * (noise(x * 19, y * 19, z * 19) - 0.5) + 0.0032 * (noise(x * 43 + 9, y * 43, z * 43) - 0.5); const p = x - HEADAT[0], q = y - HEADAT[1], r = z - HEADAT[2], l = p * p + q * q + r * r;
   if (l < 0.06) { const [, U, F] = AXIS, u = p * U[0] + q * U[1] + r * U[2], f = p * F[0] + q * F[1] + r * F[2], h = Math.min(1, Math.max(0, Math.max((u + 0.04) * 40, (-0.05 - f) * 40))) * Math.min(1, (0.06 - l) * 60); if (h > 0) d += h * 0.012 * (noise(x * 27, u * 52, f * 34) - 0.5); } return d;
 };
-export function thinker(fine = 1) {
-  const L = all(figure()), c = v => v * fine, q = k => c(k.startsWith('foot') ? 0.014 : 0.0125), M = { rock: carve([rock()], [-0.56, -0.05, -0.56, 0.56, 0.93, 0.56], c(0.0225), { open: 0.1, step: 0.006 }), body: carve(L, BODY, c(0.0185), { open: 0.05, rough: skin, step: 0.0055, holes: Object.entries(FINE).map(([k, b]) => whole(b, q(k))) }) };
-  for (const k in FINE) M[k] = carve(L, FINE[k], q(k), { open: 0.05, rough: skin, step: 0.0055 }); return M;
+export function thinker(fine = 1, quick = true) {
+  const L = all(figure()), c = v => v * fine, q = k => c(k.startsWith('foot') ? 0.014 : 0.0125), M = { rock: carve([rock()], [-0.56, -0.05, -0.56, 0.56, 0.93, 0.56], c(0.0225), { open: 0.1, step: 0.006, quick, edge: 0.022 }), body: carve(L, BODY, c(0.0185), { open: 0.05, rough: skin, step: 0.0055, quick, edge: 0.02, holes: Object.entries(FINE).map(([k, b]) => whole(b, q(k))) }) };
+  for (const k in FINE) M[k] = carve(L, FINE[k], q(k), { open: 0.05, rough: skin, step: 0.0055, quick, edge: 0.013 }); return M;
 }
 const faraway = () => ({ rock: carve([rock()], [-0.56, -0.05, -0.56, 0.56, 0.93, 0.56], 0.08, { open: 0.1 }), body: carve(all(figure(MASS, null)), BODY, 0.06, { open: 0.06 }) });
 
 // ---- slab and pedestal of speckled pinkish granite: a tall block that narrows upwards, its top course with a level joint, corner stones, a small plaque low in front ----
 const AT = [0, 118.5, 36];
 function pedestal(G, near) {
-  const half = y => 0.565 - 0.035 * (y - 116.9) / 1.6, stone = (tone, seed) => G.use(tone, { sty: STY.lhGranite, rough: 0.7, seed }), face = (k, a, b, y0, y1) => { const c = [1, 0, -1, 0][k], s = [0, 1, 0, -1][k], p = (t, y) => { const h = half(y); return [t * h * c + h * s, y, -t * h * s + h * c]; }; G.quad(...p(a, y0), ...p(b, y0), ...p(b, y1), ...p(a, y1), a * 0.55 + k * 3, y0, b * 0.55 + k * 3, y1); };
-  G.at(0, 0, AT[2]); stone(0x877b6b, 181); squares(G, 0, 0, [[1.36, 115.5], [1.36, 116.885], [1.345, 116.9]], { top: true }); if (near) { G.use(0x4f493f, { sty: STY.paint }); G.box(-0.003, 116.3, 0.56, 0.003, 116.903, 1.363, 'bk'); G.box(-0.003, 116.3, -1.363, 0.003, 116.903, -0.56, 'bt'); } // the slab is of two stones
+  const half = y => 0.565 - 0.035 * (y - 116.9) / 1.6, E = 0.011, stone = (tone, seed) => G.use(tone, { sty: STY.lhGranite, rough: 0.7, seed }), side = k => { const c = [1, 0, -1, 0][k & 3], s = [0, 1, 0, -1][k & 3]; return (t, y) => { const h = half(y); return [t * h * c + h * s, y, -t * h * s + h * c]; }; }, face = (k, a, b, y0, y1) => { const p = side(k); G.quad(...p(a, y0), ...p(b, y0), ...p(b, y1), ...p(a, y1), a * 0.55 + k * 3, y0, b * 0.55 + k * 3, y1); }, corner = (k, y0, y1) => { const p = side(k), q = side(k + 1); G.quad(...p(1 - E, y0), ...q(-1 + E, y0), ...q(-1 + E, y1), ...p(1 - E, y1), k * 3 + 0.55, y0, k * 3 + 0.56, y1); };
+  G.at(0, 0, AT[2]); stone(0x8a7f70, 181); squares(G, 0, 0, near ? [[1.36, 115.5], [1.36, 116.888], [1.348, 116.9]] : [[1.36, 115.5], [1.36, 116.885], [1.345, 116.9]], { top: true });
   if (!near) { stone(0x9b8e7d, 182); squares(G, 0, 0, [[0.565, 116.895], [0.53, 118.5]], { top: true }); G.at(); return; }
-  G.use(0x6a6157, { sty: STY.paint }); squares(G, 0, 0, [[0.553, 116.89], [0.517, 118.49]]); const J = 118.33, g = 0.0025;
-  for (let k = 0; k < 4; k++) { const c = k % 2 ? 0.66 : 0.79, d = k % 2 ? 0.79 : 0.68; stone(0xa29583, 183 + k); face(k, -c + g, d - g, 116.895, J - g); stone(0x9b8f7e, 187 + k); face(k, -1, -c - g, 116.895, J - g); stone(0x9f9381, 191 + k); face(k, d + g, 1, 116.895, J - g); stone(0xa19482, 195); face(k, -1, 1, J + g, 118.494); }
-  stone(0xa19482, 196); squares(G, 0, 0, [[half(118.494), 118.494], [half(118.5) - 0.006, 118.5]], { top: true });
+  G.use(0xb9b2a2, { sty: STY.lhCarved, rough: 0.9, ao: 0.8, seed: 180 }); G.box(-0.004, 116.5, 0.56, 0.004, 116.9015, 1.3615, 'bk'); G.box(-0.004, 116.5, -1.3615, 0.004, 116.9015, -0.56, 'bt'); // the slab is of two stones
+  squares(G, 0, 0, [[0.5635, 116.89], [0.5285, 118.49]]); squares(G, 0, 0, [[0.574, 116.899], [0.5655, 116.911]]); squares(G, 0, 0, [[1.366, 116.598], [1.3605, 116.61]]); const J = 118.33, g = 0.004; // mortar in the joints, at the foot of the block and round the slab
+  for (let k = 0; k < 4; k++) { const c = k % 2 ? 0.66 : 0.79, d = k % 2 ? 0.79 : 0.68; stone(0xa29583, 183 + k); face(k, -c + g, d - g, 116.895, J - g); stone(0x9b8f7e, 187 + k); face(k, -1 + E, -c - g, 116.895, J - g); stone(0x9f9381, 191 + k); face(k, d + g, 1 - E, 116.895, J - g); corner(k, 116.895, J - g); stone(0xa19482, 195); face(k, -1 + E, 1 - E, J + g, 118.492); corner(k, J + g, 118.492); }
+  stone(0xa19482, 196); squares(G, 0, 0, [[half(118.492) - 0.002, 118.492], [half(118.5) - 0.008, 118.5]], { top: true });
   G.use(0x57503f, { sty: STY.lhBronze, rough: 0.42 }); { const z = half(117.44), y = 117.43; G.box(-0.03, y - 0.115, z - 0.03, 0.28, y + 0.115, z + 0.018, 'k'); G.use(0x9a8c6c, { sty: STY.lhBronze, rough: 0.35 }); for (let i = 0; i < 5; i++) G.box(0.0 + (i % 2) * 0.03, y + 0.07 - i * 0.034, z + 0.015, 0.25 - (i % 3) * 0.03, y + 0.082 - i * 0.034, z + 0.024, 'k'); }
-  G.at();
-}
-// The grain of the granite: small dark splinters, some light ones, laid on the stone; seen from less than ten metres.
-function grain(G) {
-  let seed = 0; const R = () => rnd(4711, seed++), half = y => 0.565 - 0.035 * (y - 116.9) / 1.6 + 0.0025, speck = (o, a, b, n) => { const t = R() * Math.PI, l = 0.003 + 0.005 * R() * R(), w = l * (0.3 + 0.5 * R()), c = Math.cos(t), s = Math.sin(t), p = (x, y) => o.map((v, i) => v + a[i] * (x * c - y * s) + b[i] * (x * s + y * c)); G.tri(...p(-l, -w), ...p(l, -w * R()), ...p(l * (R() - 0.5), w)); };
-  G.at(0, 0, AT[2]); const tone = i => { const d = R(); G.use(d < 0.7 ? 0x4a4137 : d < 0.85 ? 0x6e6050 : 0xc6baa6, { sty: STY.paint, rough: 0.6 }); };
-  for (let i = 0; i < 7600; i++) { if (i % 40 === 0) tone(i); const k = i % 4, c = [1, 0, -1, 0][k], s = [0, 1, 0, -1][k], y = 116.92 + 1.565 * R(), h = half(y), t = (2 * R() - 1) * (h - 0.012); speck([t * c + h * s, y, -t * s + h * c], [c, 0, -s], [0, 1, 0]); }
-  for (let i = 0; i < 2600; i++) { if (i % 40 === 0) tone(i); const k = i % 4, c = [1, 0, -1, 0][k], s = [0, 1, 0, -1][k], t = (2 * R() - 1) * 1.33; if (i < 900) speck([t * c + 1.3625 * s, 116.62 + 0.25 * R(), -t * s + 1.3625 * c], [c, 0, -s], [0, 1, 0]); else { const q = 0.58 + 0.75 * R(), u = (2 * R() - 1) * q; speck([u * c + q * s, 116.9025, -u * s + q * c], [c, 0, -s], [-s, 0, -c]); } }
   G.at();
 }
 export const BRONZE = 0x423e38;
 export default (ctx, near) => {
-  const S = ctx.geo(), G = ctx.geo(), M = near ? thinker(1.07) : faraway(); pedestal(S, near);
-  for (const [k, m] of Object.entries(M)) set(G, m, { x: AT[0], y: AT[1], z: AT[2], col: k === 'rock' ? 0x403b35 : BRONZE, sty: STY.lhBronze, rough: k === 'rock' ? 0.66 : 0.62, dark: 0.42, seed: 200 });
-  ctx.put('thinker pedestal', settle(S, PLACE)); ctx.put('thinker', settle(G, PLACE)); if (near) { const Q = ctx.geo(); grain(Q); ctx.put('thinker granite', settle(Q, PLACE), { feature: 0.006 }); }
+  const S = ctx.geo(), G = ctx.geo(), M = near ? thinker(0.72) : faraway(); pedestal(S, near);
+  for (const [k, m] of Object.entries(M)) set(G, m, { x: AT[0], y: AT[1], z: AT[2], col: k === 'rock' ? 0x403b35 : BRONZE, sty: STY.lhBronze, rough: k === 'rock' ? 0.66 : 0.62, dark: 0.5, seed: 200, rubbed: near ? 1.1 : 0 });
+  ctx.put('thinker pedestal', settle(S, PLACE)); ctx.put('thinker', settle(G, PLACE));
   const w = PLACE.w; ctx.flood(w(0.4, 116.9, 41.5), w(0, 119.3, 36), { cd: 900, tone: 0, wide: 0.35, reach: 9 });
 };

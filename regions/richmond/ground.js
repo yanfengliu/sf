@@ -23,6 +23,10 @@ const SLAB = { stone: 'concrete', colour: '#8d897f', size: [1.83, 1.22], joint: 
 const lie = (P, s = 1) => P.map(([x, z]) => W(s * x, z)), tops = (P, s = 1) => P.map(([x, z, y]) => [...W(s * x, z), y]), walk = (a, b, d = 0) => [[-4, a], [4, a], [0, b]].map(([x, z]) => [...W(x, z), walkY(z) + d]);
 const legion = [
   { name: 'Legion of Honor, under the floor of the court', pave: POUR, edge: POUR, ring: lie([[-21, 2], [21, 2], [21, 50.6], [-21, 50.6]]), y: 116.3 },
+  // a centimetre below the floors that the building brings along (legion-court.js), so that people stand on those and not in them
+  { name: 'Legion of Honor, court', pave: POUR, edge: POUR, ring: lie([[-14.88, 6.38], [14.88, 6.38], [14.88, 46.58], [-14.88, 46.58]]), y: 116.59 },
+  { name: 'Legion of Honor, passage of the gateway', pave: POUR, edge: POUR, ring: lie([[-2.11, 46.55], [2.11, 46.55], [2.11, 50.52], [-2.11, 50.52]]), y: [[-2, 46.5, 116.59], [2, 46.5, 116.59], [0, 50.68, 116.31]].map(([x, z, y]) => [...W(x, z), y]) },
+  { name: 'Legion of Honor, loggias and portico', pave: POUR, edge: POUR, ring: lie([[-17.9, 3.44], [-5.74, 3.44], [-5.74, 6.22], [5.74, 6.22], [5.74, 3.44], [17.9, 3.44], [17.9, 50.43], [4.97, 50.43], [4.97, 46.68], [14.92, 46.68], [14.92, 6.34], [6.28, 6.34], [6.28, 11.43], [-6.28, 11.43], [-6.28, 6.34], [-14.92, 6.34], [-14.92, 46.68], [-4.97, 46.68], [-4.97, 50.43], [-17.9, 50.43]]), y: 116.76 },
   { name: 'Legion of Honor, parking before the steps', pave: 'asphalt', edge: POUR, ring: lie([[-20.2, 92], [20.2, 92], [20.2, 105.6], [-20.2, 105.6]]), y: tops(PAVED) },
   ...[1, -1].flatMap((s, i) => [
     { name: `Legion of Honor, ${i ? 'left' : 'right'} lawn`, pave: GRASS, edge: EARTH, ring: lie(LAWN, s), y: tops(HEIGHTS[i], s) },

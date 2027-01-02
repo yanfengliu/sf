@@ -3,7 +3,7 @@ import { STY, C } from './legion-stone.js';
 import { limb, egg, block, trunk, carve, set } from './legion-sculpt.js';
 
 // Busts in the shells, the six statues over the rotunda and the trophies under its busts, after a photograph of the rear front. Heads and busts are nets whose corners sit where a face needs them.
-const PAINT = { sty: STY.paint, rough: 0.88 };
+const PAINT = { sty: STY.lhCarved, rough: 0.88 };
 
 // ---- heads ----
 // Rings from the foot of the neck to the crown: height over the middle of the head, half width, depth in front and behind. A head is a quarter of a metre high and looks along +z.
@@ -49,7 +49,7 @@ const pleats = (x, y, z) => y > 1.16 || y < 0.03 ? 0 : 0.024 * Math.sin(Math.ata
 const BODY = []; // carved once, whatever stands where
 export function statue(G, kind, { x, y, z, rot, flip = false, col, seed }) {
   const [f, [hx, hy, hz], h, nod] = STATUE[kind], m = flip ? -1 : 1, c = Math.cos(rot), s = Math.sin(rot); BODY[kind] ??= carve([block([0, 0, 0], [0.34, 0.04, 0.27], 0.01, 0), ...f()], [-0.76, -0.03, -0.42, 0.62, 1.88, 0.42], 0.094, { open: 0.1, step: 0.02, rough: kind === 2 ? null : pleats });
-  set(G, BODY[kind], { x, y, z, turn: rot, flip, col, sty: STY.paint, dark: 0.42, seed }); G.use(col, { ...PAINT, seed }); const C0 = G.C, X0 = [G.ox, G.oy, G.oz, G.c, G.s], px = x + hx * m * c + hz * s, pz = z - hx * m * s + hz * c; G.at(X0[0] + px * X0[3] + pz * X0[4], X0[1] + y + hy, X0[2] - px * X0[4] + pz * X0[3], Math.atan2(X0[4], X0[3]) + rot + nod * m); head(G, h, 1.12); G.C = C0; [G.ox, G.oy, G.oz, G.c, G.s] = X0;
+  set(G, BODY[kind], { x, y, z, turn: rot, flip, col, sty: STY.lhCarved, dark: 0.42, seed }); G.use(col, { ...PAINT, seed }); const C0 = G.C, X0 = [G.ox, G.oy, G.oz, G.c, G.s], px = x + hx * m * c + hz * s, pz = z - hx * m * s + hz * c; G.at(X0[0] + px * X0[3] + pz * X0[4], X0[1] + y + hy, X0[2] - px * X0[4] + pz * X0[3], Math.atan2(X0[4], X0[3]) + rot + nod * m); head(G, h, 1.12); G.C = C0; [G.ox, G.oy, G.oz, G.c, G.s] = X0;
 }
 export const forget = () => { BODY.length = 0; };
 

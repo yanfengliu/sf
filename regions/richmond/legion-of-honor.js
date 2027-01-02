@@ -4,10 +4,9 @@ import { walls, entablature, rear, roofs, roofThings } from './legion-walls.js';
 import { pavilion } from './legion-front.js';
 import { gateway, gate, plaque } from './legion-gate.js';
 import { floors, paving, loggias, balustrades, portico, porticoThings, pyramid, patterns, columns, COLUMNS } from './legion-court.js';
-import { rotunda } from './legion-rotunda.js';
 import { figures } from './legion-figures.js';
 
-// Legion of Honor in Lincoln Park, 1924: court of honour behind a triumphal gateway, galleries on both sides, a rotunda towards the golf course.
+// Legion of Honor in Lincoln Park, 1924: court of honour behind a triumphal gateway, galleries on both sides. The rotunda towards the golf course is a landmark of its own (legion-round.js).
 // Drawn at rest, the right half first; its mirror image is the left one. What stands on one side only comes after that; at the end everything moves to its place (PLACE).
 export default (ctx, near) => {
   const G = ctx.geo(), pieces = [], piece = (name, opt) => { const g = ctx.geo(); if (near) pieces.push([name, g, opt]); return g; };
@@ -21,7 +20,7 @@ export default (ctx, near) => {
   // ---- the whole ----
   paving(G, near); porticoThings(near ? H : G, near); roofThings(G, near);
   const W = ctx.thin(); pyramid(G, T, W, near); if (near) { plaque(F); fences(W); }
-  if (near) { const a = piece('legion rotunda', { feature: 0.2 }), b = piece('legion rotunda, simple', { until: 4 }); rotunda(ctx, a, a, true); rotunda(ctx, b, b, false); figures(ctx, piece('legion figures', { feature: 0.24 }), H, R, a); } else rotunda(ctx, G, G, false);
+  if (near) figures(piece('legion figures', { feature: 0.24 }), H, R);
   ctx.put('legion', settle(G, PLACE)); for (const [name, g, opt] of pieces) if (g.n) ctx.put(name, settle(g, PLACE), opt); if (near) ctx.wires('legion fences', settleLines(W, PLACE), { round: true });
   lights(ctx);
 };
