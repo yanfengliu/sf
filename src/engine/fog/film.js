@@ -10,6 +10,7 @@ import { KELVIN, cellOf } from '../lamps.table.js';
 import { GG, LG } from '../../world/assets/landmarks/bridge/plan.js';
 import { CARLIGHT, Cars } from './cars.js';
 import { MAP, hills, stream } from './flow.js';
+import { Glare } from './glare.js';
 import { GATE, Light, PLACES, lay } from './light.js';
 import { cloudBlock } from './noise.js';
 import { BED, MARGIN, ROOF, SHADE, SHAPE } from './shape.js';
@@ -61,7 +62,7 @@ void main() {
   o = vec4(c * f.a + f.rgb, was.a);
 }`;
 // The lamps along the roadway of the bridge, in the list of all lamps of the city, and the floodlights at the feet of its towers: [x, y, z, candelas, when it gets dark enough for it, colour]. GLOW: a film lets them glow more than they would against a sky that is still bright, as a cameraman puts stronger bulbs in.
-const GLOW = 900, bridgeLamps = () => { const a = lampU.tHead.value.image?.data, out = []; if (a?.length > 8) for (let o = 0; o + 7 < a.length && out.length < 160; o += 8) if (a[o + 1] > 60 && a[o + 1] < 110 && a[o] > -5560 && a[o] < -4980 && a[o + 2] > -2960 && a[o + 2] < -1000) out.push([a[o], a[o + 1], a[o + 2], a[o + 4], a[o + 5], a[o + 6] >> 3]); if (out.length) for (const s of [0, LG]) for (const t of [-15, 15]) { const x = GG.X(s, t), z = GG.Z(s, t); out.push([x, 90, z, 5000 * LUX, cellOf(x, z), out[0][5]]); } return out; };
+const GLOW = 600, bridgeLamps = () => { const a = lampU.tHead.value.image?.data, out = []; if (a?.length > 8) for (let o = 0; o + 7 < a.length && out.length < 160; o += 8) if (a[o + 1] > 60 && a[o + 1] < 110 && a[o] > -5560 && a[o] < -4980 && a[o + 2] > -2960 && a[o + 2] < -1000) out.push([a[o], a[o + 1], a[o + 2], a[o + 4], a[o + 5], a[o + 6] >> 3]); if (out.length) for (const s of [0, LG]) for (const t of [-15, 15]) { const x = GG.X(s, t), z = GG.Z(s, t); out.push([x, 90, z, 5000 * LUX, cellOf(x, z), out[0][5]]); } return out; };
 const data = (a, filter = THREE.LinearFilter) => Object.assign(new THREE.DataTexture(a, MAP.w, MAP.h, THREE.RGBAFormat, THREE.FloatType), { minFilter: filter, magFilter: filter, needsUpdate: true });
 export class FilmFog {
   constructor(engine, bank) { this.e = engine; this.bank = bank; this.middle = 1003; /* the city's clock in the middle of the shot */ this.tiles = 6; this.glow = GLOW; }
@@ -79,9 +80,9 @@ export class FilmFog {
     this.pBed = new Pass(BED, { ...u, tBase: t(null), tPast: t(null) }, { name: 'fog film bed' }); this.pRoof = new Pass(ROOF, { tBed: u.tBed }, { name: 'fog film roof' });
     this.pMarch = new Pass(MARCH, { ...e.view, ...e.skyU, ...e.sky.haze, ...u, ...out, uMoment: t(new THREE.Vector2(0, 1)), tStand: t(this.stand = Object.assign(new THREE.DataTexture(new Float32Array(ROW.n * ROW.deep * 4), ROW.n, ROW.deep, THREE.RGBAFormat, THREE.FloatType), { needsUpdate: true })), uBulbTone: this.light.tone, tCars: t((this.cars = new Cars(e)).table) }, { name: 'fog film march' }); this.pSo = new Pass('uniform sampler2D tSo; out vec4 o; void main() { o = texelFetch(tSo, ivec2(gl_FragCoord.xy), 0); }', { tSo: t(null) }, { name: 'fog film so far' });
     this.pOver = new Pass(OVER, { ...e.view, ...e.g, ...out, uSH: e.ambient.uSH, uSunCol: e.skyU.uSunCol, uSun: e.skyU.uSun, tSo: t(null), tFog: t(null) }, { name: 'fog film over' });
-    this.place(...look_at); await compiled(e.r, this.pBed, this.pRoof, this.pMarch, this.pSo, this.pOver, ...this.light.passes); return this;
+    this.place(...look_at); this.glare = new Glare(e); await compiled(e.r, this.pBed, this.pRoof, this.pMarch, this.pSo, this.pOver, this.glare.mesh.material, ...this.light.passes); return this;
   }
-  lamps() { const L = this.light, dusk = frame.uDusk.value, lit = (this.bridge ??= bridgeLamps()).filter(l => dusk < l[4] + 0.1), k = this.glow * frame.uGain.value, a = this.stand.image.data; a.fill(0); lit.forEach((l, i) => { const cd = l[3] * k * THREE.MathUtils.smoothstep(l[4] + 0.1 - dusk, 0, 0.2), b = Math.floor(((l[0] - GG.x) * GG.ux + (l[2] - GG.z) * GG.uz - ROW.from) / ROW.step); L.bulb[i].set(l[0], l[1], l[2], cd); for (let j = 0; j < ROW.deep && b >= 0 && b < ROW.n; j++) { const o = (j * ROW.n + b) * 4; if (!a[o + 3]) { a.set([l[0], l[1], l[2], cd], o); break; } } }); this.stand.needsUpdate = true; this.cars.drive(this.glow); L.bulbs.value = lit.length; if (lit.length) L.tone.value.set(...KELVIN[lit[0][5]] ?? KELVIN[0]); }
+  lamps() { const L = this.light, dusk = frame.uDusk.value, lit = (this.bridge ??= bridgeLamps()).filter(l => dusk < l[4] + 0.1), k = this.glow * frame.uGain.value, a = this.stand.image.data; a.fill(0); lit.forEach((l, i) => { const cd = l[3] * k * THREE.MathUtils.smoothstep(l[4] + 0.1 - dusk, 0, 0.2), b = Math.floor(((l[0] - GG.x) * GG.ux + (l[2] - GG.z) * GG.uz - ROW.from) / ROW.step); L.bulb[i].set(l[0], l[1], l[2], cd); for (let j = 0; j < ROW.deep && b >= 0 && b < ROW.n; j++) { const o = (j * ROW.n + b) * 4; if (!a[o + 3]) { a.set([l[0], l[1], l[2], cd], o); break; } } }); this.stand.needsUpdate = true; this.cars.drive(this.glow); L.bulbs.value = lit.length; const tone = KELVIN[lit[0]?.[5]] ?? KELVIN[0], l = tone[0] * 0.2126 + tone[1] * 0.7152 + tone[2] * 0.0722; L.tone.value.set(...tone); this.glare.set(lit.filter(l => l[1] < 89 || l[1] > 91).map(l => [l[0], l[1], l[2], THREE.MathUtils.smoothstep(l[4] + 0.1 - dusk, 0, 0.2)]), tone.map(v => v / l), dusk); }
   size(w, h) { if (this.out?.width === w && this.out.height === h) return; this.out?.dispose(); this.so?.dispose(); this.out = rt(w, h, { filter: THREE.NearestFilter, count: 2 }); this.so = rt(w, h, { filter: THREE.NearestFilter }); }
   render(r, to) {
     const e = this.e, film = e.shutter, u = this.u, L = e.sky.light, haze = e.sky.haze; this.size(to.width, to.height); haze.tFogA.value = this.out.textures[0]; haze.tFogB.value = this.out.textures[1]; haze.uFogLayer.value.x = 2;
@@ -94,5 +95,5 @@ export class FilmFog {
     const m = this.pMarch.uniforms; m.uMoment.value.set(film?.i ?? 0, film?.n ?? 1); const { out } = this, N = this.tiles; out.scissorTest = true; for (let k = 0; k < N; k++) { const a = Math.floor(out.height * k / N), b = Math.floor(out.height * (k + 1) / N); out.scissor.set(0, a, out.width, b - a); this.pMarch.render(r, out); } out.scissorTest = false;
     this.pSo.uniforms.tSo.value = to.texture; this.pSo.render(r, this.so); const o = this.pOver.uniforms; o.tSo.value = this.so.texture; o.tFog.value = out.textures[0]; o.tG.value = e.g.tG.value; this.pOver.render(r, to);
   }
-  dispose() { const u = this.pBed.uniforms; for (const t of [this.bed, this.roof, this.block, this.out, this.so, this.stand, u.tBase.value, u.tPast.value, u.tHills.value]) t?.dispose(); this.light?.dispose(); this.cars?.dispose(); for (const p of [this.pBed, this.pRoof, this.pMarch, this.pSo, this.pOver]) if (p) Pass.all.delete(p); }
+  dispose() { const u = this.pBed.uniforms; for (const t of [this.bed, this.roof, this.block, this.out, this.so, this.stand, u.tBase.value, u.tPast.value, u.tHills.value]) t?.dispose(); this.light?.dispose(); this.cars?.dispose(); this.glare?.dispose(); for (const p of [this.pBed, this.pRoof, this.pMarch, this.pSo, this.pOver]) if (p) Pass.all.delete(p); }
 }
