@@ -13,7 +13,7 @@ export function living(h) {
   const { L, P, all, add, in_, near, rm } = h;
   // Hall and living room: old plaster under many coats of warm white paint (cell.js gives it the waves of the trowel), panels of painted wood up to the height of a chair's back, a rail for pictures under the ceiling, and one floor of old oak that runs through both
   const low = { h: 0.98, col: '#e8dfcb', wood: false, panel: true }, floor = { id: M.STRIP, col: '#9d7c55', s: [77, 57, 150, 3], turn: P.S.spanX ? 1 : 0 };
-  Object.assign(L.paint, { [HALL]: { wall: { id: M.PAINT, col: '#dfd2b6', s: [140, 30] }, low, floor }, [LIVING]: { wall: { id: M.PAINT, col: '#e0d4ba', s: [90, 30] }, low, floor, rail: 2.92 }, [DINING]: { floor } });
+  Object.assign(L.paint, { [HALL]: { wall: { id: M.PAINT, col: '#e1dbce', s: [140, 30] }, low, floor }, [LIVING]: { wall: { id: M.PAINT, col: '#e3ddd1', s: [90, 30] }, low, floor, rail: 2.92 }, [DINING]: { wall: { id: M.PAINT, col: '#e3ddd1', s: [61, 30] }, floor } });
   // The pictures a house gets by the rules go: this family has its own
   for (const p of all.filter(p => p.kind === 'picture' && [HALL, LIVING, DINING].includes(p.room))) rm(p);
   // Beside the chimney an ink landscape on silk, over the double door a line of the brush: harmony at home makes everything thrive. The long wall has the quilt
