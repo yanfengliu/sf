@@ -11,7 +11,7 @@ import { COPIES, EXT } from '../../../engine/batch.js';
 import { KIND } from '../../kit.js';
 import { decalTexture, drawing } from '../../decals.js';
 
-export const FLOOR = 40; // the kind of the box round the wheels
+export const FLOOR = 40, BEHIND = 1; // kinds of the glass pass: the box round the wheels; a pane as one sees it from inside (from outside it keeps GLASS, 2)
 
 // The walls of four makes of tyre, each once round the wheel: a name nobody owns, the size, the small type, all of it twice.
 const WALLS = [['VELORIA', 'TOURING A/S', '205/55R16 91V'], ['NORDELL', 'GRAND ROUTE', '225/50R17 94V'], ['TARAVEL', 'ECO 4', '195/65R15 91H'], ['CASTOVA', 'HIGHWAY H/T', '235/60R18 103H']]; let walls = null;
@@ -144,7 +144,7 @@ void main() {
     oaux = -1.0 - sat(dull);
   } else if (kind == ${KIND.GLASS}) { flag = ${FLAG.GLASS}.0; rough = 0.05; c = mix(c, DUST, 0.10 * dirt); ao = 1.0; }
   else if (kind == ${KIND.LIGHT}) { oaux = aux * 24.0; rough = 0.3; }
-  else if (kind == ${KIND.INTERIOR}) { c *= 0.55; ao = 0.44; /* panes and their dust let a good half of the sun through; the light of the sky in the cabin is counted in ao */ if (n.y > 0.5 && o.y > 1.15 && c.r > 0.13) c *= 0.05; } // the back of the roof lining, seen through the top of the windscreen: light in the grid of the shadow map there came out as a row of dots
+  else if (kind == ${KIND.INTERIOR}) { c *= 0.55; ao = 0.44; /* panes and their dust let a good half of the sun through; the light of the sky in the cabin is counted in ao */ if (n.y > 0.5 && o.y > 1.15 && o.z < 0.6 && c.r > 0.13) c *= 0.05; } // the back of the roof lining, seen through the top of the windscreen: light in the grid of the shadow map there came out as a row of dots
   else if (kind == ${KIND.PLAIN} && aux > 0.7) { // coloured glass of lamps and reflectors: prisms on its inner side throw the light back
     bool flank = abs(n.x) > 0.7; float w = seen(0.0045, px), f = fract((flank ? o.z : o.x) / 0.0042), g = fract(o.y / 0.0084); vec3 t = flank ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0); N = normalize(N + vTurn * (t * (f < 0.5 ? 0.42 : -0.42) + vec3(0.0, g < 0.5 ? 0.16 : -0.16, 0.0)) * w); c *= mix(0.80, 0.42 + 0.95 * abs(f - 0.5) * 2.0, w); rough = mix(0.34, 0.16, w); }
   else if (metal > 0.6) { if (rough > 0.05) { c = mix(c, DUST, 0.25 * dirt * (0.4 + smoothstep(0.7, 0.1, o.y))); rough = sat(rough + 0.15 * dirt); } } // all but the glass of the mirrors
@@ -204,7 +204,7 @@ void main() {
     float v = mix(1.0, roomFor(p, half_, vC.y, vec4(vD.yz * 4.0, vC.z * 2.0, vC.w * 0.5)), (1.0 - smoothstep(0.03, 0.34, p.y)) * smoothstep(-0.45, -0.20, p.y)); if (v > 0.985) discard;
     vec3 q = uCam + (vW - uCam) * s; float sky = lum(uSH[0]) * 0.886 * 0.75, lit = L.y > 0.0 && p.y < 0.2 ? lum(uSunCol) * L.y * sunShadow(q + vec3(0.0, 0.02, 0.0), vec3(0.0, 1.0, 0.0), L, ns) : 0.0;
     o = vec4(0.0, 0.0, 0.0, mix(1.0, (lit + sky * v) / (lit + sky), vFade)); return; }
-  if (d > gl_FragCoord.z * 1.0002) discard; vec3 v = uMacro.w > 0.5 ? uRay * vec3(gl_FragCoord.xy, 1.0) / gl_FragCoord.w : vW - uCam, wp = vW; float dist = length(v); vec3 dir = v / dist, V = -dir, N = normalize(vN), n = N; bool within = dot(N, V) < 0.0; if (within) N = -N;
+  if (d > gl_FragCoord.z * 1.0002) discard; vec3 v = uMacro.w > 0.5 ? uRay * vec3(gl_FragCoord.xy, 1.0) / gl_FragCoord.w : vW - uCam, wp = vW; float dist = length(v); vec3 dir = v / dist, V = -dir, N = normalize(vN), n = N; bool within = dot(N, V) < 0.0; if (within != (vKind < ${BEHIND}.5)) discard; if (within) N = -N;
   float nv = sat(dot(N, V)), f1 = 0.04 + 0.96 * pow(1.0 - nv, 5.0), F = 2.0 * f1 / (1.0 + f1), dirt = dirtOf(vCar), dark = smoothstep(0.55, 0.30, vC.g); // both faces of the sheet
   vec3 R = reflect(dir, N), c, day = uSunCol * max(L.y, 0.0), sky = uSH[0] * 0.886; const float rough = 0.03; const bool leaf = false; float vis = 1.0; vec3 bounce = vec3(0.0), E = vec3(0.0); vec4 canyon = vec4(0.0);
   if (within) { c = (day * 0.02 + sky * 0.05) * 0.35 / PI; F *= 0.8; } // from inside it mirrors the cabin
@@ -215,7 +215,7 @@ void main() {
     float below = smoothstep(0.03, -0.03, R.y); if (below > 0.0 && rf.a < 1.0) { float t = max(vObj.y, 0.1) / max(-R.y, 0.015); vec3 g = wp + R * min(t, 40.0) + vec3(0.0, 0.04, 0.0); float lit = L.y > 0.0 ? sunShadow(g, vec3(0.0, 1.0, 0.0), L, ns) : 0.0; c = mix(c, (day * lit + sky * mix(0.2, 0.8, smoothstep(0.1, 1.5, t * length(R.xz)))) * 0.09 / PI, below); } // the road, with the shade that lies on it
     c = mix(c, rf.rgb, rf.a); }
   // What is on a pane. vPane: how far from its edge, how high above its foot, both in metres; vD.x: which one.
-  float px = length(fwidth(vObj)), stuck = 0.0, wiped = 0.0, shut = 0.0; vec3 what = vec3(0.0); int who = vD.z > -0.5 ? int(floor(vD.x * 8.0 + 0.5)) : 0;
+  float px = length(fwidth(vObj)), stuck = 0.0, wiped = 0.0, shut = 0.0; vec3 what = vec3(0.0); int who = vD.z > -0.5 ? int(floor(vD.x * 8.0 + 0.5)) : 0; if (who == 0 && vObj.z > 0.0) F *= 0.55; // tail lamps are red all through: only their outer face mirrors the sky
   if (who < 0) { float x = vObj.x, e = vPane.x, b = vPane.y; bool front = who == -1;
     if (front) for (int k = 0; k < 2; k++) { vec2 q = vec2(x - (k == 0 ? -0.62 : -0.02), b + 0.02); float r = length(q), a = atan(q.y, q.x); wiped = max(wiped, smoothstep(0.10, 0.12, r) * smoothstep(0.64, 0.625, r) * smoothstep(0.05, 0.10, a) * smoothstep(1.95, 1.88, a)); } // where the wipers go
     if (px < 0.004) { vec2 g = vec2(x, b) / 0.0042; g.x += 0.5 * mod(floor(g.y), 2.0); float s = length(fract(g) - 0.5), size = 0.52 * sat((0.056 - e) / 0.024); shut = max(shut, smoothstep(size + px / 0.0042, size, s) * step(0.02, size) * step(e, 0.056)); } // the black edge ends in dots
@@ -242,8 +242,9 @@ export function carPane(engine, { instanced = true, moving = false } = {}) {
 // The glass of a model with the box round its wheels in front of it. o: its entry in specs.js. Who draws this needs carPane(), for any other glass the box would be a pane too.
 const boxed = new Map();
 export function floored(o, glass, key = '') {
-  const k = o.name + key; if (boxed.has(k)) return boxed.get(k); const G = glass?.attributes, a = o.W / 2 + 1.25, b = o.L / 2 + 1.25, y0 = -0.45, y1 = 0.34, n = G ? G.position.count : 0, out = new THREE.BufferGeometry(), P = new Float32Array((n + 8) * 3), N = new Int16Array((n + 8) * 4), C = new Uint8Array((n + 8) * 4), A = new Uint8Array((n + 8) * 4), U = new Int16Array((n + 8) * 4), q = v => Math.round(v / 4 * 32767), t = o.tyre;
+  const k = o.name + key; if (boxed.has(k)) return boxed.get(k); const G = glass?.attributes, a = o.W / 2 + 1.25, b = o.L / 2 + 1.25, y0 = -0.45, y1 = 0.34, n = G ? G.position.count : 0, all = 8 + 2 * n, out = new THREE.BufferGeometry(), P = new Float32Array(all * 3), N = new Int16Array(all * 4), C = new Uint8Array(all * 4), A = new Uint8Array(all * 4), U = new Int16Array(all * 4), q = v => Math.round(v / 4 * 32767), t = o.tyre;
   for (let i = 0; i < 8; i++) { P.set([i & 1 ? a : -a, i & 2 ? y1 : y0, i & 4 ? b : -b], i * 3); N[i * 4 + 1] = 32767; C.set([(o.L / 2 - 0.10) / 4 * 255, 0.19 * 255, (o.W / 2 - t.w / 2 - 0.02) / 2 * 255, t.w / 2 / 0.5 * 255].map(Math.round), i * 4); A.set([0, 0, FLOOR, 0], i * 4); U.set([q(o.W / 2 - 0.05), q(o.fa - o.L / 2), q(o.fa + o.wb - o.L / 2), q(t.R)], i * 4); }
-  if (G) { P.set(G.position.array, 24); N.set(G.normal.array, 32); C.set(G.aCol.array, 32); A.set(G.aMat.array, 32); U.set(G.aUv.array, 32); } const box = [0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5], I = glass?.index.array ?? [];
-  out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); out.setAttribute('aCol', new THREE.BufferAttribute(C, 4, true)); out.setAttribute('aMat', new THREE.BufferAttribute(A, 4, false)); out.setAttribute('aUv', new THREE.BufferAttribute(U, 4, true)); const J = new Uint16Array(box.length + I.length); J.set(box); for (let i = 0; i < I.length; i++) J[box.length + i] = I[i] + 8; out.setIndex(new THREE.BufferAttribute(J, 1)); out.computeBoundingSphere(); out.computeBoundingBox(); boxed.set(k, out); return out;
+  // Every pane twice: first all as they look from inside (kind BEHIND), then as they look from outside. So what lies behind is always drawn first, and the sky in the near pane is not dimmed by the far one.
+  if (G) for (const s of [8, 8 + n]) { P.set(G.position.array, s * 3); N.set(G.normal.array, s * 4); C.set(G.aCol.array, s * 4); A.set(G.aMat.array, s * 4); U.set(G.aUv.array, s * 4); if (s === 8) for (let i = s; i < s + n; i++) A[i * 4 + 2] = BEHIND; } const box = [0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5], I = glass?.index.array ?? [];
+  out.setAttribute('position', new THREE.BufferAttribute(P, 3)); out.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); out.setAttribute('aCol', new THREE.BufferAttribute(C, 4, true)); out.setAttribute('aMat', new THREE.BufferAttribute(A, 4, false)); out.setAttribute('aUv', new THREE.BufferAttribute(U, 4, true)); const J = new Uint16Array(box.length + 2 * I.length); J.set(box); for (let i = 0; i < I.length; i++) { J[box.length + i] = I[i] + 8; J[box.length + I.length + i] = I[i] + 8 + n; } out.setIndex(new THREE.BufferAttribute(J, 1)); out.computeBoundingSphere(); out.computeBoundingBox(); boxed.set(k, out); return out;
 }
