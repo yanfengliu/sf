@@ -6,7 +6,7 @@ export function lee(F, s0, s1, y, long, k, w, free = false) {
   if (s1 + F.s0 > 127 || y > 127 || y - w.gnd < 0.4) return; let list = [[s0, s1]];
   for (const h of w.holes) { if (h.y0 > y - 0.01 || h.y1 < y - long || h.s1 < s0 || h.s0 > s1) continue; const room = y - h.y1 - 0.02; if (room > 0.07) { long = Math.min(long, room); continue; } list = list.flatMap(([a, b]) => h.s1 + 0.02 <= a || h.s0 - 0.02 >= b ? [[a, b]] : [[a, h.s0 - 0.02], [h.s1 + 0.02, b]]); }
   list = list.filter(([a, b]) => b - a > 0.2); if (!list.length) return; w.pen();
-  const g = F.g, n = F.out, at = (s, y, c) => { g.c = c; const p = F.p(s, y, 0.0026); return g.v(p[0], p[1], p[2], n[0], n[1], n[2], s + F.s0, y, y - w.gnd, w.hi - y); }, rows = w.fine ? [[y, k], [y - 0.28 * long, 0.55 * k], [y - long, 0]] : [[y, k], [y - long, 0]];
+  const g = F.g, n = F.out, at = (s, y, c) => { g.c = c; const p = F.p(s, y, 0.0026); return g.v(p[0], p[1], p[2], n[0], n[1], n[2], s + F.s0, y, F.over(s, y, w.gnd), w.hi - y); }, rows = w.fine ? [[y, k], [y - 0.28 * long, 0.55 * k], [y - long, 0]] : [[y, k], [y - long, 0]];
   for (const [a, b] of list) { const S = w.fine && free ? [a, a + 0.05, b - 0.05, b] : [a, b], v = rows.map(([h, q]) => S.map((s, i) => at(s, h, q && !(S.length > 2 && i % 3 === 0) ? shade(w.col, 1 - q) : w.col))); for (let j = 0; j + 1 < v.length; j++) for (let i = 0; i + 1 < S.length; i++) { g.tri(v[j][i], v[j][i + 1], v[j + 1][i + 1]); g.tri(v[j][i], v[j + 1][i + 1], v[j + 1][i]); } }
 }
 // Under the sills of all windows of a wall. trim: width of the boards round them, 0: a plain sill. How dark: a number of the house, and each window a little different. Windows that share a post share their sill, and so the dark below it.

@@ -15,7 +15,7 @@ export function pours(F, w) {
   // the dark below the coping, where its edge drips, and below the sills, where no rain comes to wash the dust off: { a, b, y, long, d } as in ledges.js
   const bands = parts.map(([a, b, e]) => ({ a: a + 0.02, b: b - 0.02, y: e - 0.08, long: 0.26, d: 0.20 + 0.10 * old })); if (fine) for (const h of holes) if (!h.t && h.y0 > foot + 0.4) bands.push({ a: Math.max(0.02, h.s0 - 0.06), b: Math.min(L - 0.02, h.s1 + 0.06), y: h.y0 - 0.05, long: 0.13 + 0.06 * R(), d: 0.24 });
   // what is there of the wall's colour at a place: its storey and those two. Whatever is drawn goes on from that, or its edges would stand out. f: how much is left of it, one number or three
-  const at = (s, y, d, f = 1) => { const t = tones[Math.floor((y - G) / fh) - k0] ?? [1, 1, 1], k = under(bands, s, y); g.c = col.map((v, i) => Math.max(0, Math.min(255, Math.round(v * t[i] * k * (f[i] ?? f))))); const p = F.p(s, y, d); return g.v(p[0], p[1], p[2], n[0], n[1], n[2], s + F.s0, y, y - gnd, hi - y); };
+  const at = (s, y, d, f = 1) => { const t = tones[Math.floor((y - G) / fh) - k0] ?? [1, 1, 1], k = under(bands, s, y); g.c = col.map((v, i) => Math.max(0, Math.min(255, Math.round(v * t[i] * k * (f[i] ?? f))))); const p = F.p(s, y, d); return g.v(p[0], p[1], p[2], n[0], n[1], n[2], s + F.s0, y, F.over(s, y, gnd), hi - y); };
   // rows from top to bottom at the places S
   const sheet = (S, Y, tone, d) => { const v = Y.map((y, j) => S.map((s, i) => at(s, y, d, tone(i, j)))); for (let j = 0; j + 1 < v.length; j++) for (let i = 0; i + 1 < S.length; i++) { g.tri(v[j][i], v[j][i + 1], v[j + 1][i + 1]); g.tri(v[j][i], v[j + 1][i + 1], v[j + 1][i]); } };
   // a run: dark where it begins, gone at its edges and at its foot, and it ends above the next window

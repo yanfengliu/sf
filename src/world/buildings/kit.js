@@ -1,5 +1,6 @@
 // Tools for houses modelled one by one from photographs. Plan positions are in the record's own axes (u east along the street, v south),
 // heights are metres above the sea. A face runs with its outside on the right: west to east for a north wall, north to south for an east wall.
+import { archFrame, frame, moulded } from './casing.js';
 import earcut from 'earcut';
 import { Face, Geo, MAT, bar, clamp, inPoly, note, rng, sweep } from './geo.js';
 import { shade as dim, windowUnit } from './parts.js';
@@ -79,7 +80,7 @@ export class Kit {
     if (L > 1) { const st = { trim: h.trim, trimCol: tc, sashCol: sc, depth: r, nx: h.nx, ny: h.ny, sill: h.sill, head: h.head }; windowUnit(F, { ...h, k: Array.isArray(h.n) || h.n > 1 ? 'cas' : 'fx' }, st, 2); return; }
     g.ao = 0.82; this.pen(h.revealMat ?? MAT.TRIM, h.revealCol ?? tc, h.seed); F.reveal(s0, s1, y0, y1, -r - 0.04); g.ao = 1; if (h.trim) this.casing(F, h, tc); if (h.sill) this.sill(F, h, tc); this.panes(F, h, -r, sc);
   }
-  casing(F, h, tc) { const t = h.trim, p = h.proj ?? 0.03, S = this.lod ? 'F' : 'FLRTB', { s0, s1, y0, y1 } = h; this.pen(MAT.TRIM, tc, h.seed, 0); F.box(s0 - t, s0, y0, y1, 0, p, S); F.box(s1, s1 + t, y0, y1, 0, p, S); F.box(s0 - t, s1 + t, y1, y1 + t, 0, p, S); if (h.t === 'win' && !h.sill) F.box(s0 - t, s1 + t, y0 - t, y0, 0, p, S); }
+  casing(F, h, tc) { const t = h.trim, p = h.proj ?? 0.03, S = this.lod ? 'F' : 'FLRTB', { s0, s1, y0, y1 } = h; this.pen(MAT.TRIM, tc, h.seed, 0); if (!this.lod && h.t !== 'garage' && moulded(t)) frame(F, s0, s1, y0, y1, t, t, p); else { F.box(s0 - t, s0, y0, y1, 0, p, S); F.box(s1, s1 + t, y0, y1, 0, p, S); F.box(s0 - t, s1 + t, y1, y1 + t, 0, p, S); } if (h.t === 'win' && !h.sill) F.box(s0 - t, s1 + t, y0 - t, y0, 0, p, S); }
   sill(F, h, tc) { const k = h.sill === true ? {} : h.sill, t = h.trim || 0.04, p = k.out ?? 0.1, H = k.h ?? 0.1, w = k.w ?? 0.05; this.pen(MAT.TRIM, k.col ?? tc, h.seed, 0); F.box(h.s0 - t - w, h.s1 + t + w, h.y0 - H, h.y0, 0, p, this.lod ? 'FTB' : 'FLRTB'); }
   // Sashes with panes behind the wall face. h.n may list relative widths, or objects { w, nx, ny }.
   panes(F, h, d, sc) {
@@ -98,7 +99,7 @@ export class Kit {
     if (h.trim) this.band(F, h, h.trim, h.proj ?? 0.04, tc, h.y0);
   }
   // Raised band of width t round an arched opening, down to height yb on both sides.
-  band(F, h, t, p, c, yb) { const g = this.g, A = [[h.s0, yb], ...this.curve(h), [h.s1, yb]], B = [[h.s0 - t, yb], ...this.curve(h, t), [h.s1 + t, yb]]; this.pen(MAT.TRIM, c, h.seed, 0); for (let i = 0; i + 1 < A.length; i++) { const [a, b, x, y] = [A[i], A[i + 1], B[i + 1], B[i]]; g.quad(F.p(a[0], a[1], p), F.p(b[0], b[1], p), F.p(x[0], x[1], p), F.p(y[0], y[1], p), F.out); if (this.lod) continue; for (const [q, w, k] of [[y, x, 1], [a, b, -1]]) { const l = Math.hypot(w[0] - q[0], w[1] - q[1]) || 1, no = [-(w[1] - q[1]) / l * k, (w[0] - q[0]) / l * k]; g.quad(F.p(q[0], q[1], 0), F.p(w[0], w[1], 0), F.p(w[0], w[1], p), F.p(q[0], q[1], p), [F.t[0] * no[0], no[1], F.t[1] * no[0]]); } } }
+  band(F, h, t, p, c, yb) { const g = this.g, A = [[h.s0, yb], ...this.curve(h), [h.s1, yb]], B = [[h.s0 - t, yb], ...this.curve(h, t), [h.s1 + t, yb]]; this.pen(MAT.TRIM, c, h.seed, 0); if (!this.lod && moulded(t)) { archFrame(F, A, t, p); return; } for (let i = 0; i + 1 < A.length; i++) { const [a, b, x, y] = [A[i], A[i + 1], B[i + 1], B[i]]; g.quad(F.p(a[0], a[1], p), F.p(b[0], b[1], p), F.p(x[0], x[1], p), F.p(y[0], y[1], p), F.out); if (this.lod) continue; for (const [q, w, k] of [[y, x, 1], [a, b, -1]]) { const l = Math.hypot(w[0] - q[0], w[1] - q[1]) || 1, no = [-(w[1] - q[1]) / l * k, (w[0] - q[0]) / l * k]; g.quad(F.p(q[0], q[1], 0), F.p(w[0], w[1], 0), F.p(w[0], w[1], p), F.p(q[0], q[1], p), [F.t[0] * no[0], no[1], F.t[1] * no[0]]); } } }
   // Arched window: sashes below the spring line; above it a solid panel (fan: 'panel') or radial bars.
   archWin(F, h, mat, wc, board, tc, sc) {
     const g = this.g, L = this.lod, r = h.depth, cs = (h.s0 + h.s1) / 2, body = { ...h, y1: h.spring };

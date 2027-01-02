@@ -45,6 +45,8 @@ export class Face {
   constructor(g, a, b, d = 0) { this.g = g; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6; this.a = a; this.L = l; this.t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; this.n = [this.t[1], -this.t[0]]; this.d0 = d; this.s0 = 0; }
   p(s, y, d = 0) { d += this.d0; return [this.a[0] + this.t[0] * s + this.n[0] * d, y, this.a[1] + this.t[1] * s + this.n[1] * d]; }
   get out() { return [this.n[0], 0, this.n[1]]; }
+  // How high a place of this wall lies above the ground: above that right below it where the wall knows it (soil: metres along it -> height), so that damp and dirt follow a sidewalk down a hill, else above gnd.
+  over(s, y, gnd) { return y - (this.soil ? this.soil(s) : gnd); }
   // Rectangle facing out at depth d. uv: function (s, y) -> 4 numbers.
   front(s0, s1, y0, y1, d, uv) { const f = uv || ((s, y) => [s + this.s0, y, 0, 0]); this.g.quad(this.p(s0, y0, d), this.p(s1, y0, d), this.p(s1, y1, d), this.p(s0, y1, d), this.out, [f(s0, y0), f(s1, y0), f(s1, y1), f(s0, y1)]); }
   // Box standing on the wall from depth d0 to d1. Sides: F front, L left, R right, T top, B bottom.
@@ -69,14 +71,14 @@ export class Face {
     if (g.far && !holes.length && pts.length === 2 && pts[0][0] === s0 && pts[1][0] === s1 && s1 - s0 > 0.006 && s1 + this.s0 <= 127.9 && Math.max(pts[0][1], pts[1][1]) <= 127.9) {
       const a = at(s0, 1), b = at(s1, -1);
       if (Math.min(a, b) - yb >= 0.004) {
-        const corner = (s, y) => { const p = this.p(s, y, d); return g.v(p[0], y, p[2], n[0], n[1], n[2], s + this.s0, y, y - gnd, hi - y); };
+        const corner = (s, y) => { const p = this.p(s, y, d); return g.v(p[0], y, p[2], n[0], n[1], n[2], s + this.s0, y, beat ? y - gnd : this.over(s, y, gnd), hi - y); };
         const u = corner(s0, yb), v = corner(s1, yb), w = corner(s1, b), x = corner(s0, a);
         g.tri(u, w, v); g.tri(u, x, w); return;
       }
     }
     const uniq = a => a.sort((p, q) => p - q).filter((v, i, l) => !i || v - l[i - 1] > 0.006), S = [s0, s1], long = s1 + this.s0 > 127.9, high = Math.max(...pts.map(p => p[1])) > 127.9, laps = (a, b) => { const o = []; for (let v = LAP * Math.ceil(a / LAP); v < b; v += LAP) o.push(v); return o; }; for (const h of holes) S.push(h.s0, h.s1); for (const p of pts) S.push(p[0]); if (long) S.push(...laps(s0 + this.s0, s1 + this.s0).map(v => v - this.s0)); const A = uniq(S.filter(v => v >= s0 - eps && v <= s1 + eps)), Y = [yb, ...uniq([...holes.flatMap(h => [h.y0, h.y1]), ...high ? laps(yb, Math.max(...pts.map(p => p[1]))) : []]).filter(y => y > yb + 0.006)];
     const id = new Map(); let bs = 0, by = 0, bh = 0; const from = (i, y) => { bs = long ? LAP * Math.floor((A[i] + this.s0 + 0.01) / LAP) : 0; by = high ? LAP * Math.floor((y + 0.01) / LAP) : 0; bh = beat && high && y - gnd > 60 ? beat * Math.floor((y - gnd) / beat) : 0; };
-    const vert = (i, y) => { const k = i + ':' + y.toFixed(3) + (long || high ? ':' + bs + ':' + by + ':' + bh : ''); let q = id.get(k); if (q === undefined) { const p = this.p(A[i], y, d); q = g.v(p[0], p[1], p[2], n[0], n[1], n[2], A[i] + this.s0 - bs, y - by, y - gnd - bh, hi - y); id.set(k, q); } return q; };
+    const vert = (i, y) => { const k = i + ':' + y.toFixed(3) + (long || high ? ':' + bs + ':' + by + ':' + bh : ''); let q = id.get(k); if (q === undefined) { const p = this.p(A[i], y, d); q = g.v(p[0], p[1], p[2], n[0], n[1], n[2], A[i] + this.s0 - bs, y - by, beat ? y - gnd - bh : this.over(A[i], y, gnd), hi - y); id.set(k, q); } return q; };
     const L = A.map((s, i) => i ? at(s, -1) : at(s, 1)), R = A.map((s, i) => i < A.length - 1 ? at(s, 1) : at(s, -1)); // R[i]: top at the left edge of column i, L[i + 1]: at its right edge
     for (let i = 0; i + 1 < A.length; i++) {
       const ta = R[i], tb = L[i + 1], sm = (A[i] + A[i + 1]) / 2, low = Math.min(ta, tb), mine = holes.filter(h => sm > h.s0 && sm < h.s1); let j = 0;
@@ -85,7 +87,7 @@ export class Face {
       // The last piece reaches the roof line. Any cut a neighbour makes on a shared edge is repeated here.
       const other = (k, top0, nb) => Y.filter(v => v > y + 0.004 && v < top0 - 0.004 && v < nb - 0.004), rt = other(i + 1, tb, i + 2 < A.length ? Math.min(R[i + 1], L[i + 2]) : -1e9), lt = other(i, ta, i > 0 ? Math.min(R[i - 1], L[i]) : -1e9); const loop = [vert(i, y), vert(i + 1, y), ...rt.map(v => vert(i + 1, v)), vert(i + 1, tb), vert(i, ta), ...lt.reverse().map(v => vert(i, v))].filter((v, k, l) => v !== l[(k + 1) % l.length]);
       if (loop.length < 3) continue; if (loop.length <= 4 && !rt.length && !lt.length) { for (let k = 1; k + 1 < loop.length; k++) g.tri(loop[0], loop[k + 1], loop[k]); continue; }
-      const c = this.p(sm, ym, d), m = g.v(c[0], c[1], c[2], n[0], n[1], n[2], sm + this.s0 - bs, ym - by, ym - gnd - bh, hi - ym); for (let k = 0; k < loop.length; k++) g.tri(m, loop[(k + 1) % loop.length], loop[k]);
+      const c = this.p(sm, ym, d), m = g.v(c[0], c[1], c[2], n[0], n[1], n[2], sm + this.s0 - bs, ym - by, beat ? ym - gnd - bh : this.over(sm, ym, gnd), hi - ym); for (let k = 0; k < loop.length; k++) g.tri(m, loop[(k + 1) % loop.length], loop[k]);
     }
   }
 }

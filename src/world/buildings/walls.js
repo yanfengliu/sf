@@ -91,7 +91,7 @@ export class Walls {
     const e = this.engine; this.rush(1); if (e.frameNo % LOOK === 0) this.look(this.eye(), 1); for (const h of this.homes.values()) if (h.born < 1) h.born = e.first ? 1 : Math.min(1, h.born + (e.dt || 0) / 0.5);
   }
   main(cam) {
-    const e = this.engine; if (!this.homes.size) return; const near = cam === e.camera, R = own.uReach.value = this.reach(cam), eye = cam.position; if (near) aim(cam); let any = false;
+    const e = this.engine; if (!this.homes.size) return; const near = cam === e.camera, R = own.uReach.value = this.reach(cam), eye = cam.position; own.uKeen.value = 1 / (e.finer ?? 1); if (near) aim(cam); let any = false;
     for (const h of this.homes.values()) for (const o of h.meshes ?? []) { const { box, mid: m, r } = o.userData; o.visible = near && h.born > 0 && gap(box, eye) < R && sees(m[0], m[1], m[2], r) >= 0 && !e.opaque.roomMask?.hides(m[0], m[1], m[2], r); any ||= o.visible; }
     if (any) this.light(cam);
   }

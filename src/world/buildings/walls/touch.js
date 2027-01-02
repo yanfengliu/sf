@@ -4,8 +4,8 @@ import { FLAG } from '../../../engine/materials.js';
 import { LIGHTS } from '../lights.js';
 
 export const PANES = 6; // lit windows that count at once
-// Shared by all programs here, set once a picture (../walls.js). uReach: metres from the lens where the house's own picture of a wall has taken over again. uWinA: a corner of a pane and how far it has come into play; uWinB: along the pane, and its height; uWinC: its light.
-export const own = { uReach: { value: 14 }, uWinN: { value: 0 }, uWinA: { value: Array.from({ length: PANES }, () => new THREE.Vector4()) }, uWinB: { value: Array.from({ length: PANES }, () => new THREE.Vector4()) }, uWinC: { value: Array.from({ length: PANES }, () => new THREE.Vector4()) }, uRake: { value: new THREE.Vector4(0, 0, 0, 0) }, uBorn: { value: 1 } };
+// Shared by all programs here, set once a picture (../walls.js). uReach: metres from the lens where the house's own picture of a wall has taken over again. uKeen: how wide a pixel counts: 1, and less in a recording, where every picture is the mean of many that are a fraction of a pixel apart, so that finer things survive. uWinA: a corner of a pane and how far it has come into play; uWinB: along the pane, and its height; uWinC: its light.
+export const own = { uReach: { value: 14 }, uKeen: { value: 1 }, uWinN: { value: 0 }, uWinA: { value: Array.from({ length: PANES }, () => new THREE.Vector4()) }, uWinB: { value: Array.from({ length: PANES }, () => new THREE.Vector4()) }, uWinC: { value: Array.from({ length: PANES }, () => new THREE.Vector4()) }, uRake: { value: new THREE.Vector4(0, 0, 0, 0) }, uBorn: { value: 1 } };
 
 // aT: along the wall, w: which way the third axis turns. aR: where this stretch of wall begins and ends, how far (metres) it has to stand before what the house itself draws there, and for the sides of something round, whose corners look apart, how steep the look on them is taken to be at least.
 // It lies exactly on the wall, for else it would shift against the frames of the windows when one walks by. Only its depth says that it is nearer, just as if the whole plane had been moved: that is one factor for all of the plane.
@@ -23,7 +23,7 @@ void main() {
 }`;
 export const TOUCH_FRAG = /* glsl */`
 flat in vec4 vS, vR; flat in vec3 vTan, vBin; flat in vec2 vW; in vec3 vCol, vTint; in vec4 vUv; in float vAo;
-uniform float uReach, uBorn; uniform int uWinN; uniform vec4 uWinA[${PANES}], uWinB[${PANES}], uWinC[${PANES}], uRake;
+uniform float uReach, uKeen, uBorn; uniform int uWinN; uniform vec4 uWinA[${PANES}], uWinB[${PANES}], uWinC[${PANES}], uRake;
 ${LIGHTS}
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 float h1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }

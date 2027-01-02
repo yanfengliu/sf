@@ -62,9 +62,9 @@ const joined = (rects, y) => { const out = []; for (const r of rects.filter(r =>
 export function bricks(g, r, st) {
   return walled(g, r, (m, up) => m === MAT.BRICK && up < 89, s => { const own = bondOf(r, isFront(st, s.col, 0, MAT.BRICK)), paint = s.sd[1] > 5; return { col: s.col, worn: own.worn, even: (s.sd[2] >> 2) / 63, seed: s.sd[0], how: (s.sd[2] & 3) + (paint ? 4 : 0), joint: s.sd[3] * 1e-4, deep: paint ? own.deep * 0.6 : own.deep }; }, true);
 }
-// Stucco, boards and shingles, painted or bare. how: which of them, see plain.js; the two free bytes are those of the house.
-const PLAIN = new Set([MAT.STUCCO, MAT.SIDING, MAT.SHINGLE]), hows = ([, kind], m) => m === MAT.STUCCO ? (kind === 2 ? 1 : 0) : m === MAT.SHINGLE ? 6 : kind < 2 ? 2 : kind === 2 ? 3 : kind === 3 ? 4 : 5;
-export function plain(g, r) { const old = oldOf(r); return walled(g, r, (m, up, i) => PLAIN.has(m) && up < 89 && g.nor[i * 4 + 3] >= 0 && g.sd[i * 4 + 1] !== POT && !(m === MAT.SHINGLE && g.sd[i * 4 + 1] > 4), s => ({ col: s.col, worn: old, even: 0, seed: s.sd[0], how: hows(s.sd, s.mat), joint: s.sd[2] * 1e-4, deep: s.sd[3] * 1e-4 }), false); }
+// Stucco, blocks of cast stone, boards and shingles, painted or bare. how: which of them, see plain.js; the two free bytes are those of the house.
+const PLAIN = new Set([MAT.STUCCO, MAT.SIDING, MAT.SHINGLE, MAT.STONE]), hows = ([, kind], m) => m === MAT.STUCCO ? (kind === 2 ? 1 : 0) : m === MAT.STONE ? 7 : m === MAT.SHINGLE ? 6 : kind < 2 ? 2 : kind === 2 ? 3 : kind === 3 ? 4 : 5;
+export function plain(g, r) { const old = oldOf(r); return walled(g, r, (m, up, i) => PLAIN.has(m) && up < 89 && g.nor[i * 4 + 3] >= 0 && g.sd[i * 4 + 1] !== POT && !(m === MAT.SHINGLE && g.sd[i * 4 + 1] > 4) && !(m === MAT.STONE && g.sd[i * 4 + 1] > 8 /* steps */), s => ({ col: s.col, worn: old, even: 0, seed: s.sd[0], how: hows(s.sd, s.mat), joint: s.sd[2] * 1e-4, deep: s.sd[3] * 1e-4 }), false); }
 // How old the paint of a house is, 0 to 1: most are kept, some are not; in Chinatown it stands longer than elsewhere.
 const oldOf = r => { const x = ((r.seed * 37 + 11) % 97) / 96; return Math.min(1, Math.max(0.15, Math.min(1, (2015 - (r.year || 1910)) / 100)) * (0.22 + 0.78 * x ** 2.5) * (quarter(r.o[0], r.o[1]) === 'china' ? 1.15 : 0.8)); };
 
@@ -72,7 +72,7 @@ const onEnd = s => (s.sd[2] & 3) === 3, sign = s => s.sd[1] === 4 || s.sd[1] ===
 
 // All walls of one kind. want: which corners belong to them, lookOf: what a connected piece looks like.
 function walled(g, r, want, lookOf, brick) {
-  const o = [r.o[0], r.y, r.o[1]], out = new Pieces(), list = sheets(g, want, o), walls = [], stains = [];
+  const round = s => s.mat === MAT.STONE && s.verts.some(q => g.nor[q * 4] * s.n[0] + g.nor[q * 4 + 1] * s.n[1] + g.nor[q * 4 + 2] * s.n[2] < 125), o = [r.o[0], r.y, r.o[1]], out = new Pieces(), list = sheets(g, want, o).filter(s => !round(s)) /* the foot of a pillar is left to the house */, walls = [], stains = [];
   const uvw = i => [g.uv[i * 4 + 2] / 256, g.uv[i * 4 + 3] / 256], ao = i => Math.abs(g.nor[i * 4 + 3]) / 127, place = i => [g.pos[i * 3], g.pos[i * 3 + 1], g.pos[i * 3 + 2]];
   // a stain lies a few millimetres before a wall that holds it whole
   for (const s of list) if (!s.flat) stretches(s); const big = list.filter(s => !s.flat && !(brick && onEnd(s)) && s.tris.length > 1 && (s.x1 - s.x0) * (s.y1 - s.y0) > 0.3);
