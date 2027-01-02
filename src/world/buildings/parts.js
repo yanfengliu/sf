@@ -1,6 +1,7 @@
 // Facade parts: windows, doors, garage doors, bays, fire escapes, balconies. Every part exists in a near version (lod 0) and a light one (lod 1) with the same layout.
 import { MAT, Face, bar, clamp, note, sweep } from './geo.js';
 import { BX, BY } from './walls/laid.js';
+import { archFrame, frame, moulded, posts } from './casing.js';
 
 export const shade = (c, k) => c.map(v => clamp(Math.round(v * k), 0, 255));
 export const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
@@ -62,11 +63,12 @@ export function windowUnit(F, op, w, lod) {
   const A = op.arch && w.wall ? op.arch : null, rise = A ? riseOf(A, W, H) : 0; if (lod > 1) { if (A) { archFill(F, s0, s1, y1, rise, A, w.wall, 2, { d: 0.021 }); if (w.trim) { g.pen(MAT.TRIM, w.trimCol, sd, 0); archBand(F, s0, s1, y1, rise, A, y0, w.trim, 0.03, 2); } } const t = A ? 0 : w.trim || 0, cs = (s0 + s1) / 2, cy = (y0 + y1) / 2, e = t ? t + 0.04 : 0; g.pen(MAT.WINDOW, op.coat && !t ? op.coat : w.trimCol, sd, (op.coat && !t ? COATED[op.cover] : op.cover) | op.room << 3 | (t ? w.head > 1 ? 2 : 1 : 0) << 6, frameId(op, w), pack332(col)); F.front(s0 - e, s1 + e, y0 - (t || w.sill ? 0.07 : 0), y1 + (t ? t * 1.15 : 0), 0.015, (s, y) => [s - cs, y - cy, W / 2, H / 2]); return; }
   g.pen(w.revealMat ?? MAT.TRIM, w.revealCol || w.trimCol, sd); const ao = g.ao; g.ao = 0.82; F.reveal(s0, s1, y0, y1, -r - 0.05); g.ao = ao;
   if (A) archFill(F, s0, s1, y1, rise, A, w.wall, lod, { back: r + 0.05 });
-  if (w.trim && A) { const t = w.trim, p = w.proj ?? 0.03; g.pen(MAT.TRIM, w.trimCol, sd, 0); archBand(F, s0, s1, y1, rise, A, y0 - 0.02, t, p, lod); F.box(s0 - t - 0.04, s1 + t + 0.04, y0 - 0.07, y0, 0, p + 0.055, lod ? 'FT' : 'FLRTB'); if (!lod && w.head > 1) { const c = (s0 + s1) / 2; F.box(c - 0.06, c + 0.06, y1 - 0.03, y1 + t + 0.06, 0, p + 0.04, 'FLRTB'); archBand(F, s0 - t, s1 + t, y1 + t, rise + t, A, y1 - rise + t, 0.045, p + 0.06, 0); } }
+  if (w.trim && A) { const [l, r] = lod ? [] : posts(F.cut, op, w.trim), t = lod ? w.trim : Math.min(l, r), p = w.proj ?? 0.03; g.pen(MAT.TRIM, w.trimCol, sd, 0); if (!lod && moulded(t)) archFrame(F, [[s0, y0 - 0.02], ...arcOf(A, (s0 + s1) / 2, W / 2, y1 - rise, rise, 14), [s1, y0 - 0.02]], t, p); else archBand(F, s0, s1, y1, rise, A, y0 - 0.02, t, p, lod); F.box(s0 - t - 0.04, s1 + t + 0.04, y0 - 0.07, y0, 0, p + 0.055, lod ? 'FT' : 'FLRTB'); if (!lod && w.head > 1) { const c = (s0 + s1) / 2; F.box(c - 0.06, c + 0.06, y1 - 0.03, y1 + t + 0.06, 0, p + 0.04, 'FLRTB'); archBand(F, s0 - t, s1 + t, y1 + t, rise + t, A, y1 - rise + t, 0.045, p + 0.06, 0); } }
   else if (w.trim) { // casing boards, sill and head
-    const t = w.trim, p = w.proj ?? 0.03; g.pen(MAT.TRIM, w.trimCol, sd, 0); const S = lod ? 'F' : 'FLRTB';
-    F.box(s0 - t, s0, y0 - 0.02, y1, 0, p, S); F.box(s1, s1 + t, y0 - 0.02, y1, 0, p, S); F.box(s0 - t - (w.head > 1 ? 0.04 : 0), s1 + t + (w.head > 1 ? 0.04 : 0), y1, y1 + t * 1.15, 0, p + 0.008, S);
-    F.box(s0 - t - 0.04, s1 + t + 0.04, y0 - 0.07, y0 - 0.0, 0, p + 0.055, lod ? 'FT' : 'FLRTB'); if (!lod) F.box(s0 - t + 0.01, s1 + t - 0.01, y0 - 0.07 - t * 0.7, y0 - 0.07, 0, p - 0.008, 'FLRB');
+    const t = w.trim, p = w.proj ?? 0.03; g.pen(MAT.TRIM, w.trimCol, sd, 0); const S = lod ? 'F' : 'FLRTB', fine = !lod && w.head !== 5 && moulded(t), [l, r] = fine ? posts(F.cut, op, t) : [t, t], a = s0 - l - (l < t ? 0 : 0.04), b = s1 + r + (r < t ? 0 : 0.04); // a, b: how far the sill reaches, to the middle of a post that two windows share
+    if (fine) frame(F, s0, s1, y0 - 0.02, y1, t, t * 1.15, p, l, r, w.head > 1); else { F.box(s0 - t, s0, y0 - 0.02, y1, 0, p, S); F.box(s1, s1 + t, y0 - 0.02, y1, 0, p, S); }
+    if (!fine || w.head > 1) F.box(s0 - t - (w.head > 1 ? 0.04 : 0), s1 + t + (w.head > 1 ? 0.04 : 0), y1, y1 + t * 1.15, 0, p + 0.008, S);
+    F.box(a, b, y0 - 0.07, y0 - 0.0, 0, p + 0.055, lod ? 'FT' : 'FLRTB'); if (!lod) F.box(s0 - l + (l < t ? 0 : 0.01), s1 + r - (r < t ? 0 : 0.01), y0 - 0.07 - t * 0.7, y0 - 0.07, 0, p - 0.008, 'FLRB');
     if (w.head > 1 && !lod) { F.box(s0 - t - 0.07, s1 + t + 0.07, y1 + t * 1.15, y1 + t * 1.15 + 0.035, 0, p + 0.05); F.box(s0 - t - 0.10, s1 + t + 0.10, y1 + t * 1.15 + 0.035, y1 + t * 1.15 + 0.075, 0, p + 0.085); }
     else if (w.head > 1) F.box(s0 - t - 0.10, s1 + t + 0.10, y1 + t * 1.15, y1 + t * 1.15 + 0.075, 0, p + 0.08, 'FTB');
     const yh = y1 + t * 1.15, cs = (s0 + s1) / 2; if (w.head === 3) for (const s of [s0 - t * 0.5, s1 + t * 0.5]) F.box(s - 0.045, s + 0.045, yh - 0.24, yh, 0, p + 0.07, lod ? 'F' : 'FLRB');
@@ -76,7 +78,7 @@ export function windowUnit(F, op, w, lod) {
   if (!A && !w.trim && op.wing && w.lay) soldiers(F, s0, s1, y1, op.wing, w.lay, sd);
   if (lod) { pane(F, s0, s1, y0, y1, -r, { ...op, glass: col }, frameId(op, w)); return; }
   const f = w.stile || 0.045, mid = y0 + H * (w.split || 0.5); op.putty = w.putty && op.k !== 'sl' && !op.coat;
-  if (op.k === 'dh') { sash(F, s0, s1, mid - 0.018, y1, -r, f, w.nx || 1, w.ny || 1, col, op, sd); sash(F, s0, s1, y0, mid + 0.018, -r - 0.036, f, w.lx || 1, w.ly || 1, col, op, sd); }
+  if (op.k === 'dh') { sash(F, s0, s1, mid - 0.018, y1, -r, f, w.nx || 1, w.ny || 1, col, op, sd); sash(F, s0, s1, y0, mid + 0.018, -r - 0.036, f, w.lx || 1, w.ly || 1, col, op, sd); if (A && rise > 2 * f) { g.pen(MAT.TRIM, col, sd, 1); archBand(F, s0 + f, s1 - f, y1 - f, rise - f, A, y1 - rise, f, 0.004 - r, 0); } } // its upper rail follows the arch
   else if (op.k === 'cas') { const n = Math.max(1, Math.round(W / 0.62)); for (let i = 0; i < n; i++) sash(F, s0 + W * i / n, s0 + W * (i + 1) / n, y0, y1, -r - (i % 2) * 0.004, f, w.nx || 1, w.ny || 1, col, op, sd); }
   else if (op.k === 'sl') { const m = s0 + W * (sd % 3 === 0 ? 0.36 : 0.5), a = (sd & 1) ? 0.03 : 0; sash(F, s0, m + 0.02, y0, y1, -r - a, f * 0.75, 1, 1, col, op, sd); sash(F, m - 0.02, s1, y0, y1, -r - (0.03 - a), f * 0.75, 1, 1, col, op, sd); }
   else if (op.k === 'tri') { const a = Math.min(0.75, W * 0.24), m = 0.07; g.pen(MAT.TRIM, w.trimCol, sd, 1); F.box(s0 + a, s0 + a + m, y0, y1, -r - 0.05, -0.01, 'FLR'); F.box(s1 - a - m, s1 - a, y0, y1, -r - 0.05, -0.01, 'FLR'); for (const [p, q] of [[s0, s0 + a], [s1 - a, s1]]) { sash(F, p, q, mid - 0.018, y1, -r, f, 1, 1, col, op, sd); sash(F, p, q, y0, mid + 0.018, -r - 0.036, f, 1, 1, col, op, sd); } sash(F, s0 + a + m, s1 - a - m, y0, y1, -r, f, w.nx || 1, w.ny || 1, col, op, sd); }

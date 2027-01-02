@@ -59,6 +59,8 @@ export const nearest = (w, list) => { let best = list[0], d = 1e9; for (const h 
 const WOODS = [...new Set([...PAINTS.wood, ...PAINTS.fine, ...PAINTS.bold])], SHAKES = [...PAINTS.shingles, ...PAINTS.wood], bricky = r => r.o[0] > -350 && r.o[0] < 2500 && r.o[1] > 250 && r.o[1] < 3100; // where red brick is common: downtown, Nob Hill, the Tenderloin, SoMa
 // Walls towards the neighbours are plain: the colour of the front, else what is left over or cheap, cement, buff, pale grey. Towers and slabs stand free and are the same all round.
 const SIDES = ['CFC8BA', 'BFB9AC', 'D9D4C8', 'A8A294', 'C9BFA9', 'E2DED3', 'B7A98F', '9C988E', 'C4B7A6', 'B4B2AA', 'D8CDB0', '8F8A7D'];
+// A wall of boards or shingles on studs is thin: the sash stands five centimetres behind it, not ten as in plaster or brick, and the frame round it is nailed on from outside.
+const WOODEN = [MAT.SIDING, MAT.SHINGLE, MAT.WOOD], THIN = 0.055;
 // Metres from end to end of the walls on the main street; u runs along it.
 const wideOf = r => { let a = 1e9, b = -1e9; r.ring.forEach((p, i) => { const q = r.ring[(i + 1) % r.ring.length]; if (r.e[i].k === 'f' && Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1])) { a = Math.min(a, p[0], q[0]); b = Math.max(b, p[0], q[0]); } }); return b > a ? b - a : 7.6; };
 function typed(r, o) {
@@ -72,6 +74,8 @@ function typed(r, o) {
   st.garCol ??= shade(st.trimCol, 0.94); st.garKind = Math.floor(R() * 5); st.baseMat ??= st.wallMat; st.baseCol ??= st.baseMat === st.wallMat || R() < 0.6 ? st.wallCol : shade(st.wallCol, 0.88); st.porchCol = shade(st.wallCol, 1.02); st.railCol = R() < 0.72 ? [32, 33, 35] : shade(st.trimCol, 0.95);
   st.sideMat ??= st.kind === 'edwardian' ? (R() < 0.78 ? MAT.SIDING : MAT.STUCCO) : st.wallMat === MAT.WOOD || st.wallMat === MAT.BRICK ? MAT.STUCCO : st.wallMat; if (!st.sideCol) { const own = R() < 0.66, other = own ? null : shade(some(SIDES), 0.95); st.sideCol = own || (r.tall ?? r.h) > 22 && st.sideMat === st.wallMat ? shade(st.wallCol, 0.97) : other; }
   if (o.trim) st.trimCol = hex(o.trim); W.trimCol = st.trimCol; override(st, W, o); if (o.wall) st.wallCol = hex(o.wall); if (o.side) st.sideCol = hex(o.side); if (o.door) st.doorCol = hex(o.door); if (o.sash) W.sashCol = st.sash = hex(o.sash); if (o.trim) W.trimCol = st.trimCol = hex(o.trim); if (o.sideMat !== undefined) st.sideMat = o.sideMat; if (o.look) dressed(st, W, o.look); if ((o.look ?? o.tops)?.hat) st.roofCol = hex((o.look ?? o.tops).hat.col);
+  if (W.trim > 0 && WOODEN.includes(st.wallMat) && o.win?.depth === undefined) W.depth = Math.min(W.depth, THIN);
+  if (W.trim > 0 && st.wallMat === MAT.SIDING && st.board < 4 && !st.corner && !st.quoin) st.corner = st.bare = true; // boards end at a post on every corner; panels below the windows of a bay (house.js) are for those who had them drawn
   W.revealCol ??= (W.revealMat ?? MAT.TRIM) === MAT.TRIM ? st.trimCol : st.wallCol; st.round ??= !!st.glazed; st.coat = st.glazed ? st.wallCol : st.late && st.kind !== 'apartment' ? [63, 72, 76] : null; return st; // coat: the colour of coated glass; the far version counts the same way
 }
 

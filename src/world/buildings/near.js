@@ -10,7 +10,7 @@ export const level = (d, zoom, cur = 2) => d < NEAR * zoom * (cur === 0 ? KEEP :
 // Longer lenses bring houses closer, so they get their detail from further away.
 export const zoomOf = fov => Math.max(1, Math.min(3, Math.tan(25 * Math.PI / 180) / Math.tan(fov * Math.PI / 360)));
 // How far an eye is from something r metres large. An eye may know more than where it stands, because a film knows its way: also: [[x, y, z], ...], places it will reach in a moment, count like the one it is at; lens: { u: [x, y, z], wide, k }, the narrow view of a long lens: whatever lies within it (u: its direction, wide: tangent of half its opening) is as good as k times as near; haste: everything counts as so many times further away, for an eye that rushes past.
-export const wise = eye => !!(eye.also || eye.lens);
+export const wise = eye => !!(eye.also || eye.lens || eye.haste);
 export function away(eye, x, y, z, r = 0) {
   const a = x - eye.x, b = y - eye.y, c = z - eye.z, L = eye.lens; let d = Math.hypot(a, b, c) - r;
   if (L && d > 0) { const t = a * L.u[0] + b * L.u[1] + c * L.u[2]; if (t > 0 && Math.hypot(a - t * L.u[0], b - t * L.u[1], c - t * L.u[2]) < t * L.wide + r + 12) d *= L.k; }

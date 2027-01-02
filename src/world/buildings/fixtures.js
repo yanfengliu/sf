@@ -1,8 +1,9 @@
 // What gathers on the walls of a house in a hundred years: downpipes with their straps, the mast of the electric line behind the parapet, boxes and cables, grilles and caps of vents, a dish, meters in a row, a line of tar where a wall rises above the neighbor's roof; patches where paint was mended or hides what somebody had sprayed there, and streaks below the ends of window sills.
 // The small things stand only near the eye, up to 62 m: where the next version of the house takes over they are about as thin as a pixel, or hardly darker than the wall behind them. What is long or large (pipes, the line of tar, a dish, the box of the meters) is kept up to 170 m in a plainer form; lod tells which. Shares are estimates from photographs of the Sunset, the Richmond, the Mission and Alamo Square. What a house has follows from its seed.
 import { MAT, bar, clamp, rng } from './geo.js';
-import { shade } from './parts.js';
+import { mix, shade } from './parts.js';
 import { hang, stand } from './hung.js';
+import { dusts, under } from './ledges.js';
 
 const GREY = [[150, 152, 150], [122, 124, 124], [168, 166, 158]], TAR = [44, 42, 40];
 const hits = (holes, s0, s1, y0, y1, m = 0.05) => holes.some(h => h.s0 < s1 + m && h.s1 > s0 - m && h.y0 < y1 + m && h.y1 > y0 - m);
@@ -12,10 +13,12 @@ export function age(F, s0, s1, yb, top, holes, w) {
   if (s1 + F.s0 > 127 || top > 127 || s1 - s0 < 0.6) return; w.pen();
   const g = F.g, L = s1 - s0, R = rng(w.seed * 977 + Math.round(L * 91) + Math.round(top * 13)), worn = R() ** 1.6, n = F.out;
   const at = (s, y, d, c) => { g.c = c; const p = F.p(s, y, d); return g.v(p[0], p[1], p[2], n[0], n[1], n[2], s + F.s0, y, y - w.gnd, w.hi - y); };
-  // streaks: dark at the end of the sill, gone at their edges and at their foot
+  // streaks: dark at the end of the sill, gone at their edges and at their foot; they run through the dust below the sill (ledges.js)
+  const dust = w.trim === undefined ? [] : dusts(s0, s1, w, w.trim, w.seed);
   const mark = (s, y, half, long, k) => {
-    const c = shade(w.col, 1 - k), a = at(s - half, y, 0.003, w.col), b = at(s, y, 0.003, c), e = at(s + half, y, 0.003, w.col), f = at(s + half * 0.7, y - long, 0.003, w.col), h = at(s, y - long, 0.003, w.col), i = at(s - half * 0.7, y - long, 0.003, w.col);
-    for (const t of [[a, b, h], [a, h, i], [b, e, f], [b, f, h]]) g.tri(t[0], t[1], t[2]);
+    const S = [-half, -0.3 * half, 0.38 * half, half], Y = [0, 0.38 * long, long]; for (const q of dust) if (s > q.a && s < q.b && Math.abs(q.y - y) < 0.2) for (const e of [y - q.y, y - q.y + 0.28 * q.long, y - q.y + q.long]) if (e > 0.01 && e < long - 0.02) Y.push(e); Y.sort((a, b) => a - b);
+    const v = Y.map(e => S.map((x, i) => { const p = s + x * (1 - 0.3 * e / long), h = y - e, q = e / long, t = under(dust, p, h) * (i % 3 ? 1 - k * (1 - q) * (i > 1 ? 0.8 : 1) : 1); return at(p, h, 0.003, t < 1 ? shade(w.col, t) : w.col); }));
+    for (let j = 0; j + 1 < Y.length; j++) for (let i = 0; i < 3; i++) { g.tri(v[j][i], v[j][i + 1], v[j + 1][i + 1]); g.tri(v[j][i], v[j + 1][i + 1], v[j + 1][i]); }
   };
   if (holes.length < 60) for (const h of holes) if (!h.t && h.y0 - yb > 0.7) for (const s of [h.s0 - 0.03, h.s1 + 0.03]) {
     const k = (0.10 + 0.22 * R()) * (0.35 + 0.9 * worn), long = Math.min(0.35 + 0.95 * R(), h.y0 - yb - 0.12), half = 0.05 + 0.06 * R();
@@ -85,7 +88,11 @@ export function fitFront(F, w) {
 export function fitSide(F, w) {
   const { L, lo, top, holes, seed, nb, lod } = w; if (L < 2.4) return;
   const g = F.g, R = rng(seed * 353 + Math.round(L * 11) + 5), sd = seed & 255, free = (a, b, y0, y1) => a > 0.05 && b < L - 0.05 && !hits(holes, a, b, y0, y1), foot = s => nb === undefined ? lo(s) : Math.max(nb, lo(s)), pick = l => l[Math.floor(R() * l.length)], tone = R() < 0.55 ? shade(w.col, 0.93) : pick(GREY);
-  if (nb !== undefined) { if (top(L / 2) - nb < 0.6) return; g.pen(MAT.DARK, R() < 0.7 ? TAR : [150, 150, 146], sd); F.front(Math.max(0.02, w.bare ?? 0), L - 0.02 + Math.min(0, w.bare ?? 0), nb - 0.4, nb + 0.14 + 0.08 * R(), 0.006); }
+  if (nb !== undefined) { // the neighbor's roof was sealed against this wall once, with tar or sheet metal: a strip a hand wide, no straighter than the brush that left it, and faded since. It must not be wider, for the neighbor often ends before this wall does, and then all of it shows
+    if (top(L / 2) - nb < 0.6) return; const tin = R() >= 0.7, Q = rng(seed * 419 + Math.round(L * 7)), a = Math.max(0.02, w.bare ?? 0), b = L - 0.02 + Math.min(0, w.bare ?? 0), n = lod ? 1 : Math.max(1, Math.round((b - a) / 0.9)), k = 0.40 + 0.25 * R();
+    const skin = F.skin?.[0]; if (tin || !skin || lod) for (let i = 0; i < n; i++) { g.pen(MAT.DARK, tin ? shade([150, 150, 146], 0.86 + 0.2 * Q()) : mix(TAR, w.col, k + 0.12 * Q()), sd); F.front(a + (b - a) * i / n, a + (b - a) * (i + 1) / n, nb - 0.05 - 0.05 * Q(), nb + 0.06 + 0.07 * Q(), 0.006); }
+    else { // brushed on: it follows the boards or the plaster under it, its edges wander, it is thin at the top and worn through in places
+      skin.pen(); const N = F.out, m = Math.max(2, Math.round((b - a) / 0.32)), put = (s, y, c) => { g.c = c; const p = F.p(s, y, 0.0042); return g.v(p[0], p[1], p[2], N[0], N[1], N[2], s + F.s0, y, y - skin.gnd, skin.hi - y); }; let was = null, bare = Q(); for (let i = 0; i <= m; i++) { bare = clamp(bare + 0.7 * (Q() - 0.5), 0, 1); const s = a + (b - a) * i / m, y = nb + 0.02 * (Q() - 0.5), c = mix(TAR, w.col, k * (0.5 + 0.7 * bare)), now = [put(s, y + 0.045 + 0.06 * Q(), mix(c, w.col, 0.35 + 0.4 * bare)), put(s, y + 0.03, c), put(s, y - 0.035 - 0.05 * Q(), c)]; if (was) for (let j = 0; j < 2; j++) { g.tri(was[j], now[j], now[j + 1]); g.tri(was[j], now[j + 1], was[j + 1]); } was = now; } } }
   const n = nb === undefined ? Math.max(1, Math.round(L / 9)) : 0; for (let i = 0; i < n; i++) if (R() < 0.66) for (const s of [clamp(L * (i + 0.5) / n + (R() - 0.5) * 3, 0.22, L - 0.22), R() < 0.5 ? 0.2 : L - 0.2]) if (free(s - 0.09, s + 0.09, foot(s), top(s))) { pipe(F, s, foot(s), top(s) - 0.12, tone, sd, lod, 0.04); break; }
   const M = rng(seed * 733 + Math.round(L * 5)), k = Math.min(w.flats, 8); if (nb === undefined && k > 2 && M() < 0.3) for (const s of [0.9, L - 0.9 - 0.3 * k]) { // the meters
     const b = s + 0.3 * k, y = Math.max(lo(s), lo(b)) + 1.05; if (s < 0.2 || !free(s - 0.1, b + 0.1, y - 0.15, y + 0.75)) continue;

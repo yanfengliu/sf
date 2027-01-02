@@ -8,7 +8,7 @@ float pieceOf(float x, float r, float a) { float i = floor(x); return i + (x < s
 vec4 boards(float f, float e, bool drop, float id, float gap, float dark, float w, vec3 L) {
   float long_ = min(0.0098 * max(L.y, 0.0) / max(L.z, 0.05), 0.9 * e);
   return vec4((0.955 + 0.09 * id) * (1.0 - (0.24 + 0.30 * dark) * band(f, e - 0.006, e, w)) * (1.0 - 0.50 * gap), (1.0 - (drop ? 0.70 : 0.62) * band(f, e - (drop ? 0.012 : 0.009), e, w)) * (1.0 - 0.4 * gap), 1.0 - band(f, e - long_, e, w), (drop ? 0.42 * band(f, e - 0.032, e - 0.009, w) : 0.10) * sat(1.4 - w / e * 3.0)); }
-// Where the paint has come off down to the wood, 0 to 1. n: three noises, from large to small, f: metres above the lower edge of a board, foot: metres above the ground, worn: age of the paint.
-float bared(vec3 n, float f, float id, float foot, float worn, float w) { float k = dot(n, vec3(0.46, 0.12, 0.42)) + 0.10 * (id - 0.5) + 0.07 * exp(-f / 0.022) + 0.05 * exp(-max(foot, 0.0) / 0.8), t = mix(0.93, 0.72, worn); return smoothstep(t, t + 0.022 + 1.5 * w, k); }
+// Where the paint has come off down to the wood, 0 to 1. Houses here are painted every ten or fifteen years, so most show none of it and the worst a few flakes: along the lower edges of boards, near the ground, in a field here and there. n: three noises, from large to small, f: metres above the lower edge of a board, foot: metres above the ground, worn: age of the paint.
+float bared(vec3 n, float f, float id, float foot, float worn, float w) { float k = dot(n, vec3(0.46, 0.12, 0.42)) + 0.10 * (id - 0.5) + 0.10 * exp(-f / 0.018) + 0.09 * exp(-max(foot, 0.0) / 0.7), t = mix(1.02, 0.83, worn * worn); return 0.8 * smoothstep(t, t + 0.022 + 1.5 * w, k); }
 const vec3 TIMBER = vec3(0.205, 0.180, 0.152); // what stands under the paint, grey from the weather
 `;

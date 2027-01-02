@@ -3,6 +3,7 @@
 // The near version (house.js) and the far one (../town/massing.js, ../town/material.js) read the same table and count the same way: whatever a wall gets here follows from its length and its heading as the far version keeps them (1/16 m) and from the seed of the house, and is equal at every distance.
 import { Face, MAT, bar, rng } from './geo.js';
 import { balcony, shade } from './parts.js';
+import { pours } from './pours.js';
 import { T } from './types.js';
 
 // What a column can hold: width of its window or its pair of windows, their height, the sill over the floor, how they open, how many stand beside each other, width of a balcony before it.
@@ -55,8 +56,11 @@ export function flank(F, w) {
 
 // What stands on the blank columns. Plain numbers, since the far version builds the flues too: { s, w, d, y0, y1 } from the wall's foot to over its edge.
 export function fluesOf(w, L, foot, top) { if (w.mode !== FLATS) return []; const { P, list } = columnsOf(w, L), S = w.r.seed & 255, out = []; list.forEach(({ s, kind }, i) => { if (kind || P < 2 || L < 5) return; const w = 0.72 + 0.12 * ((S >> 3) + i & 3), y1 = Math.min(top(s - w / 2), top(s + w / 2)) + 1.1 + 0.3 * ((S >> 5) + i & 3); if (y1 - foot > 8) out.push({ s, w, d: 0.38, y0: foot, y1 }); }); return out; }
-// Everything that stands before such a wall. w as for flank(), and: lod, det(y): the level of what is y metres up, holes: its windows, mat, col, board: the wall, trim: the colour of belts, st, foot: where it begins, from: the roof of the neighbour before it
+// Everything that stands before such a wall. w as for flank(), and: lod, det(y): the level of what is y metres up, holes: its windows, mat, col, board: the wall, trim: the colour of belts, st, foot: where it begins, from: the roof of the neighbour before it, skin: { gnd, hi, pen } of the wall (house.js)
 export function dressFlank(F, w) {
+  const mouths = []; dress(F, w, mouths); const L = F.L, from = Math.max(w.from ?? -99, Math.min(w.lo(0.1), w.lo(L / 2), w.lo(L - 0.1))); if (w.skin) pours(F, { ...w.skin, seed: w.r.seed, lod: w.lod, mat: w.mat, col: w.col, holes: w.holes, top: w.top, foot: from, G: w.G, fh: w.fh, mouths });
+}
+function dress(F, w, mouths) {
   const { r, mode, lod, lo, top, holes, mat, col, board } = w, g = F.g, L = F.L, sd = r.seed & 255, R = rng(r.seed * 131 + Math.round(F.L * 7) + 5), { P, list } = columnsOf(w, L), foot = s => Math.max(lo(s) - 0.3, w.from ?? -99);
   if (mode === FRAME) frame(F, w, P, list.length); if (w.blank) return; if (mode === SLAB) { slab(F, w, P, list); return; } if (sd & 64) belts(F, w); if (mode === FRAME) return;
   for (const q of fluesOf(w, L, w.foot, top)) {
@@ -69,7 +73,7 @@ export function dressFlank(F, w) {
     if (!lod) for (let y = y0 + 1.5; y < y1 - 0.6; y += w.fh) { F.box(x - 0.085, x + 0.085, y, y + 0.05, 0, 0.15, 'FLRTB'); } }
   if (lod > 1) return;
   // The small mouths of fans beside the baths, and of ovens beside the kitchens.
-  for (const h of holes) { if (h.s1 - h.s0 > 0.9 || h.y1 - h.y0 > 1.2 || h.s0 < 0.6 || h.s1 > L - 0.6) continue; const x = h.s0 - 0.28, y = h.y1 - 0.12, pipe = 0.11; g.pen(MAT.METAL, shade(col, 0.72), sd, 1); if (lod) F.front(x - pipe, x + pipe, y - pipe, y + pipe, 0.03); else { F.box(x - pipe, x + pipe, y - pipe, y + pipe, 0, 0.07, 'FLRTB'); g.pen(MAT.DARK, [26, 26, 26], sd); F.front(x - pipe + 0.02, x + pipe - 0.02, y - pipe + 0.015, y - 0.02, 0.073); } }
+  for (const h of holes) { if (h.s1 - h.s0 > 0.9 || h.y1 - h.y0 > 1.2 || h.s0 < 0.6 || h.s1 > L - 0.6) continue; const x = h.s0 - 0.28, y = h.y1 - 0.12, pipe = 0.11; mouths.push([x, y - pipe]); g.pen(MAT.METAL, shade(col, 0.72), sd, 1); if (lod) F.front(x - pipe, x + pipe, y - pipe, y + pipe, 0.03); else { F.box(x - pipe, x + pipe, y - pipe, y + pipe, 0, 0.07, 'FLRTB'); g.pen(MAT.DARK, [26, 26, 26], sd); F.front(x - pipe + 0.02, x + pipe - 0.02, y - pipe + 0.015, y - 0.02, 0.073); } }
 }
 const at = (F, s, d) => { const p = F.p(s, 0, d); return [p[0], p[2]]; };
 // Belts at the heights of those on the front, flat and narrow.

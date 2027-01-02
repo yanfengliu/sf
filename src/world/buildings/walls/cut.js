@@ -12,18 +12,20 @@ const LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; re
 // How far each kind of piece has to stand before what the house draws at the same place, metres. The house's own streaks of rain lie 3 to 4.5 mm before the wall: they are drawn again here, with real bricks under them.
 export const OFF = { wall: 0.0050, stain: 0.0052, arch: 0.0055, trim: 0.0012 };
 
+const ROWS = { pos: [Float32Array, 3], nor: [Int8Array, 4], tan: [Int8Array, 4], col: [Uint8Array, 4], tint: [Uint8Array, 4], uv: [Float32Array, 4], run: [Float32Array, 4], sd: [Uint8Array, 4] }, more = a => { const b = new a.constructor(a.length * 2); b.set(a); return b; };
 export class Pieces {
-  constructor() { this.pos = []; this.nor = []; this.tan = []; this.col = []; this.tint = []; this.uv = []; this.run = []; this.sd = []; this.idx = []; this.n = 0; }
+  constructor() { this.n = this.m = 0; this.most = 2048; for (const [k, [T, s]] of Object.entries(ROWS)) this[k] = new T(this.most * s); this.idx = new Uint32Array(6144); }
   // n: outwards, t: the way of the first number on the wall, hand: 1 if the second one goes along n x t, else -1. look: { col, worn, even, seed, how, joint, deep }, run: [from, to], off: see OFF.
   // round: a side of something round, whose normals lean apart: how steeply its corners are looked at, at least (touch.js).
   corner(p, n, ao, t, hand, tint, uv, run, off, look, round = 0) {
-    this.pos.push(...p); this.nor.push(...n.map(v => Math.round(v * 127)), Math.round(Math.min(1, ao) * 127)); this.tan.push(...t.map(v => Math.round(v * 127)), hand > 0 ? 127 : -127); this.col.push(...look.col, Math.round(look.worn * 255)); this.tint.push(...tint.map(v => Math.max(0, Math.min(255, Math.round(v * 127.5)))), Math.round(look.even * 255));
-    this.uv.push(...uv); this.run.push(run[0], run[1], off, round); this.sd.push(look.seed & 255, look.how, Math.round(look.joint * 1e4), Math.round(look.deep * 1e4)); return this.n++;
+    if (this.n === this.most) { this.most *= 2; for (const k in ROWS) this[k] = more(this[k]); } const i = this.n * 3, j = this.n * 4;
+    for (let k = 0; k < 3; k++) { this.pos[i + k] = p[k]; this.nor[j + k] = Math.round(n[k] * 127); this.tan[j + k] = Math.round(t[k] * 127); this.col[j + k] = look.col[k]; this.tint[j + k] = Math.max(0, Math.min(255, Math.round(tint[k] * 127.5))); } for (let k = 0; k < 4; k++) this.uv[j + k] = uv[k];
+    this.nor[j + 3] = Math.round(Math.min(1, ao) * 127); this.tan[j + 3] = hand > 0 ? 127 : -127; this.col[j + 3] = Math.round(look.worn * 255); this.tint[j + 3] = Math.round(look.even * 255); this.run[j] = run[0]; this.run[j + 1] = run[1]; this.run[j + 2] = off; this.run[j + 3] = round; this.sd[j] = look.seed & 255; this.sd[j + 1] = look.how; this.sd[j + 2] = Math.round(look.joint * 1e4); this.sd[j + 3] = Math.round(look.deep * 1e4); return this.n++;
   }
-  tri(a, b, c) { this.idx.push(a, b, c); }
+  tri(a, b, c) { if (this.m + 3 > this.idx.length) this.idx = more(this.idx); this.idx[this.m++] = a; this.idx[this.m++] = b; this.idx[this.m++] = c; }
   finish() {
-    if (!this.n) return null; const box = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (let i = 0; i < this.pos.length; i++) { const k = i % 3, v = this.pos[i]; if (v < box[k]) box[k] = v; if (v > box[k + 3]) box[k + 3] = v; }
-    return { pos: new Float32Array(this.pos), nor: new Int8Array(this.nor), tan: new Int8Array(this.tan), col: new Uint8Array(this.col), tint: new Uint8Array(this.tint), uv: new Float32Array(this.uv), run: new Float32Array(this.run), sd: new Uint8Array(this.sd), idx: new Uint32Array(this.idx), box };
+    if (!this.n) return null; const box = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (let i = 0; i < this.n * 3; i++) { const k = i % 3, v = this.pos[i]; if (v < box[k]) box[k] = v; if (v > box[k + 3]) box[k + 3] = v; }
+    return { ...Object.fromEntries(Object.entries(ROWS).map(([k, [, s]]) => [k, this[k].slice(0, this.n * s)])), idx: this.idx.slice(0, this.m), box };
   }
 }
 // The part of a polygon between two values of its number k; all other numbers are mixed on the way.
@@ -52,7 +54,9 @@ export function sheets(g, want, o) {
 }
 // Rectangles of a wall in its own measure, and at any height the stretch of masonry that holds a place.
 export function stretches(s) { s.rects = s.tris.map(v => { const p = v.map(s.xy); return [Math.min(...p.map(q => q[0])), Math.max(...p.map(q => q[0])), Math.min(...p.map(q => q[1])), Math.max(...p.map(q => q[1]))]; }); s.rows = [...new Set(s.rects.flatMap(r => [Math.round(r[2] * 500) / 500, Math.round(r[3] * 500) / 500]))].sort((a, b) => a - b).filter((y, k, l) => !k || y - l[k - 1] > 0.003); return s; }
-export function runAt(s, x, y) { let a = x, b = x; const cut = s.rects.filter(r => r[2] < y && r[3] > y).sort((p, q) => p[0] - q[0]); let lo = null, hi = 0; for (const r of cut) { if (lo === null || r[0] > hi + 0.003) { if (lo !== null && x >= lo && x <= hi) break; lo = r[0]; hi = r[1]; } else hi = Math.max(hi, r[1]); } if (lo !== null) { a = lo; b = hi; } return [a, b]; }
+// Between two rows the stretches are the same at every height, so they are worked out once.
+export function runAt(s, x, y) { const R = s.rows; let k = 0, top = R.length - 1; while (top - k > 1) { const m = k + top >> 1; if (R[m] <= y) k = m; else top = m; } if (y < R[0] || y > R.at(-1)) return [x, x]; const list = (s.runs ??= [])[k] ??= joined(s.rects, (R[k] + R[k + 1]) / 2); for (const q of list) if (x >= q[0] && x <= q[1]) return q; return list.at(-1) ?? [x, x]; }
+const joined = (rects, y) => { const out = []; for (const r of rects.filter(r => r[2] < y && r[3] > y).sort((p, q) => p[0] - q[0])) { const e = out.at(-1); if (!e || r[0] > e[1] + 0.003) out.push([r[0], r[1]]); else e[1] = Math.max(e[1], r[1]); } return out; };
 
 // The bricks of a house. What carries a 64 beside its material is left out here and below: it only stands in for a chimney until the real one comes (../house.js), and sinks away then. r: its record, st: its style, g: as build(r, 0) gives it.
 export function bricks(g, r, st) {
@@ -91,7 +95,7 @@ function walled(g, r, want, lookOf, brick) {
 export function painted(g, r) {
   const unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], out = new Pieces(), old = oldOf(r), at = i => [g.pos[i * 3], g.pos[i * 3 + 1], g.pos[i * 3 + 2]]; let no = 0;
   for (let k = 0; k + 5 < g.idx.length; k += 6) { // a rectangle is two triangles side by side with the first corner in common, as Geo.quad() leaves them
-    const a = g.idx[k], m = g.col[a * 4 + 3]; if (m !== MAT.TRIM && m !== MAT.METAL) { k -= 3; continue; } if (g.idx[k + 3] !== a || Math.max(g.idx[k + 1], g.idx[k + 2], g.idx[k + 4], g.idx[k + 5]) !== a + 3 || g.nor[a * 4 + 3] < 0 || m === MAT.METAL && g.sd[a * 4 + 2] > 199 || !faces(g, a, g.idx[k + 1], g.idx[k + 2]) || !faces(g, a, g.idx[k + 4], g.idx[k + 5])) { k -= 3; continue; }
+    const a = g.idx[k], m = g.col[a * 4 + 3]; if (m !== MAT.TRIM && m !== MAT.METAL) { k -= 3; continue; } if (g.idx[k + 3] !== a || Math.max(g.idx[k + 1], g.idx[k + 2], g.idx[k + 4], g.idx[k + 5]) !== a + 3 || g.nor[a * 4 + 3] < 0 || m === MAT.METAL && g.sd[a * 4 + 2] > 198 || !faces(g, a, g.idx[k + 1], g.idx[k + 2]) || !faces(g, a, g.idx[k + 4], g.idx[k + 5])) { k -= 3; continue; }
     const P = [0, 1, 2, 3].map(q => at(a + q)), D = P.map(p => p.map((v, q) => v - P[0][q])), U = Math.hypot(...D[1]), V = Math.hypot(...D[3]), face = cross(D[1], D[3]), F = Math.hypot(...face); no++; if (U < 0.004 || V < 0.004 || F < 0.0012 || F < 0.3 * U * V || Math.abs(dot(D[2], face)) > 0.002 * F) continue;
     const all = [0, 1, 2, 3].map(q => [0, 1, 2].map(e => g.nor[(a + q) * 4 + e] / 127)), round = [0, 1, 2].some(e => Math.abs(all[0][e] - all[1][e]) + Math.abs(all[0][e] - all[3][e]) > 0.02), n = unit([0, 1, 2].map(e => all[0][e] + all[1][e] + all[2][e] + all[3][e])), long = U >= V, t = unit(D[long ? 1 : 3]), rest = D[long ? 3 : 1], side = unit(rest.map((v, e) => v - dot(rest, t) * t[e])), x = D.map(d => dot(d, t)), y = D.map(d => dot(d, side)), x0 = Math.min(...x), y0 = Math.min(...y), size = [Math.max(...x) - x0, Math.max(...y) - y0];
     const look = { col: [...g.col.subarray(a * 4, a * 4 + 3)], worn: old, even: 0, seed: g.sd[a * 4], how: m === MAT.METAL ? 1 : 0, joint: 0, deep: 0 }, shift = [(no * 7.31) % 61, (no * 3.17) % 47], i = P.map((p, q) => out.corner(p, all[q], Math.abs(g.nor[(a + q) * 4 + 3]) / 127, t, dot(cross(n, t), side), [1, 1, 1], [x[q] - x0, y[q] - y0, ...shift], size, OFF.trim, look, round ? 0.35 : 0)); for (const [q, w, e] of [[0, 1, 2], [3, 4, 5]]) out.tri(i[g.idx[k + q] - a], i[g.idx[k + w] - a], i[g.idx[k + e] - a]);

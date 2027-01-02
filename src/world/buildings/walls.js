@@ -31,6 +31,8 @@ export class Walls {
   eye() { return this.sf.eye ?? this.engine.camera.position; }
   // How far a wall is drawn anew: as far as its bricks are larger than a few pixels, so a long lens reaches farther.
   far(cam = this.engine.camera) { return Math.max(LEAST, Math.min(MOST, PIXEL * this.engine.h / (2 * Math.tan(cam.fov * Math.PI / 360)))); }
+  // A finished recording has time for more: engine.finer, so many times as far (../../app/film/plan.js). Its eye counts all distances as so many times shorter (near.js), so look() below asks for these houses by itself.
+  reach(cam) { return this.far(cam) * (this.engine.finer ?? 1); }
   // Every house whose ball comes within R metres of the eye: its name, how far it is, what the helper needs.
   near(eye, R) {
     const out = [], { homes: H, town: T } = this.sf, gap = (b, q) => wise(eye) ? away(eye, b[q], b[q + 1], b[q + 2], b[q + 3]) : Math.hypot(b[q] - eye.x, b[q + 1] - eye.y, b[q + 2] - eye.z) - b[q + 3];
@@ -56,7 +58,7 @@ export class Walls {
       const g = new THREE.BufferGeometry(); for (const [n, [name, size, norm]] of Object.entries(LAYOUT)) g.setAttribute(name, new THREE.BufferAttribute(p[n], size, norm)); g.setIndex(new THREE.BufferAttribute(p.idx.length && p.pos.length / 3 < 65536 ? new Uint16Array(p.idx) : p.idx, 1));
       const o = new THREE.Mesh(g, this.mat(k)); o.name = 'house-' + k; o.frustumCulled = false; o.matrixAutoUpdate = o.matrixWorldAutoUpdate = false; o.visible = false; o.userData = { box: p.box, mid: [0, 1, 2].map(q => (p.box[q] + p.box[q + 3]) / 2), r: Math.hypot(...[0, 1, 2].map(q => p.box[q + 3] - p.box[q])) / 2 };
       o.onBeforeRender = () => { if (own.uBorn.value !== h.born) own.uBorn.value = h.born; o.material.uniformsNeedUpdate = true; }; this.view.add(o); h.meshes.push(o); }
-    const eye = this.engine.camera.position, R = this.far(); if (this.engine.first || h.meshes.every(o => gap(o.userData.box, eye) > R)) h.born = 1; /* nobody sees it come */ this.homes.set(key, h); return h;
+    const eye = this.engine.camera.position, R = this.reach(); if (this.engine.first || h.meshes.every(o => gap(o.userData.box, eye) > R)) h.born = 1; /* nobody sees it come */ this.homes.set(key, h); return h;
   }
   drop(key, h) { for (const o of h.meshes ?? []) { this.view.remove(o); o.geometry.dispose(); } this.homes.delete(key); }
   mats = {}; mat(k) { return (this.mats[k] ??= KINDS[k](this.engine)).main; }
@@ -89,7 +91,7 @@ export class Walls {
     const e = this.engine; this.rush(1); if (e.frameNo % LOOK === 0) this.look(this.eye(), 1); for (const h of this.homes.values()) if (h.born < 1) h.born = e.first ? 1 : Math.min(1, h.born + (e.dt || 0) / 0.5);
   }
   main(cam) {
-    const e = this.engine; if (!this.homes.size) return; const near = cam === e.camera, R = own.uReach.value = this.far(cam), eye = cam.position; if (near) aim(cam); let any = false;
+    const e = this.engine; if (!this.homes.size) return; const near = cam === e.camera, R = own.uReach.value = this.reach(cam), eye = cam.position; if (near) aim(cam); let any = false;
     for (const h of this.homes.values()) for (const o of h.meshes ?? []) { const { box, mid: m, r } = o.userData; o.visible = near && h.born > 0 && gap(box, eye) < R && sees(m[0], m[1], m[2], r) >= 0 && !e.opaque.roomMask?.hides(m[0], m[1], m[2], r); any ||= o.visible; }
     if (any) this.light(cam);
   }

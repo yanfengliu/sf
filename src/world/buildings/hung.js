@@ -78,5 +78,5 @@ export function hang(F, w, solid, free) {
   // pots on the sills
   const share = w.china ? 0.24 : w.kind === 'marina' ? 0.06 : 0.09, deep = Math.min(w.depth ?? 0.08, 0.14); for (const h of wins) { if (R() > share) { R(); continue; } let s = h.s0 + 0.10 + 0.25 * R() * (h.s1 - h.s0); for (let i = 0, n = 1 + Math.floor(R() * 3.2); i < n; i++) { const r = Math.min(0.044 + 0.026 * R(), (deep + 0.045) / 2); if (s + r > h.s1 - 0.05) break; pot(F, s, h.y0 + 0.007, 0.046 - r * 0.96 + 0.01 * R(), r, R, sd); s += 2 * r + 0.03 + 0.22 * R(); } }
   // washing: over the shops of Chinatown, here and there elsewhere
-  { const D = rng(seed * 2008 + 5), part = D() < (w.china ? 0.62 : 0.04) ? 0.05 + 0.12 * D() : 0; let most = 4; for (const h of wins) if (D() < part && most && h.s1 - h.s0 > 0.7 && h.y1 - h.y0 > 1.1) { washing(F, h, D, sd); most--; } }
+  { const D = rng(seed * 2008 + 5), part = D() < (w.china ? 0.62 : 0.04) ? 0.05 + 0.12 * D() : 0; let most = 4; for (const h of wins) if (D() < part && most && !h.arch && h.s1 - h.s0 > 0.7 && h.y1 - h.y0 > 1.1) { washing(F, h, D, sd); most--; } }
 }
