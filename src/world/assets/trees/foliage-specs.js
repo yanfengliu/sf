@@ -105,7 +105,7 @@ FOLIAGE.brush = { leaf: { type: 'blade', W: 0.40, a: 0.62, b: 0.60, fold: 0.22, 
   shoots: (r, c) => range(3, k => shootOf(r, { len: [0.27, 0.33, 0.22][k], n: [8, 9, 7][k], w: 0.19, variants: 3, ang: [0.3, 0.75], arch: 0.08, r0: 0.003, start: 0.05, fold: 0.10, droop: 0.04 })), tuft: { n: 8, S: 0.72, up: 1.1 } };
 
 // Coast redwood: the flat sprays of a yew, a fresher and lighter green.
-FOLIAGE.redwood = { ...FOLIAGE.yew, leaf: { ...FOLIAGE.yew.leaf, W: 0.11, trans: 0.28, top: '#4d643c', bot: '#6a7b52', veinC: '#66754b' }, cards: r => range(3, k => frond(r, { S: 0.17, asp: 0.42, sides: [10, 9, 8][k] })) };
+FOLIAGE.redwood = { ...FOLIAGE.yew, leaf: { ...FOLIAGE.yew.leaf, W: 0.11, trans: 0.28, top: '#3c5230', bot: '#5c6e49', veinC: '#56673f' }, cards: r => range(3, k => frond(r, { S: 0.17, asp: 0.42, sides: [10, 9, 8][k] })) };
 
 // California bay: long narrow leaves in upright whorls. And the broadleaf in bronze, for the one that glows at the top of the crooked block.
 FOLIAGE.bay = { leaf: { type: 'blade', W: 0.115, a: 0.60, b: 0.72, fold: 0.26, curl: 0.25, rows: 7, vein: [12, 0.4, 0.24, 0.013], top: '#4a6130', bot: '#63744a', veinC: '#96a368', old: '#a08a3c', twig: '#7f8050', trans: 0.45 },
