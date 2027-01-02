@@ -23,19 +23,21 @@ One shot of exactly 70.0 seconds at the city's own speed through one lens of 23 
 | 28 | down over the crooked street |
 | 32 | one wide curve over North Beach, with Coit Tower, the Pyramid and the bay |
 | 37 | the wharf and Alcatraz |
-| 45 | high along the waterfront into the evening sun |
-| 55 | the lagoon of the Palace of Fine Arts, then through the open arches of its rotunda |
-| 64 | Crissy Field |
-| 68 | gliding towards the Golden Gate Bridge |
+| 44 | high along the waterfront into the evening sun |
+| 53 | the lagoon of the Palace of Fine Arts, then through the open arches of its rotunda at 56 |
+| 63 | over Crissy Field and the water beside it |
+| 67 | gliding towards the Golden Gate Bridge; at the end its south tower stands 1,050 metres away, a quarter of the picture high, and the other one behind it |
 
-- The speed follows from what is near: so many times as many metres a second as there are metres to the nearest thing, but never more than 1.9 times the height above the city. It gathers and loses speed evenly. The camera turns by at most 15 degrees a second and only once each way.
+- The speed follows from what is near: so many times as many metres a second as there are metres to the nearest thing, but never more than 1.9 times the height above the city, over open water a quarter more. It gathers and loses speed evenly. The camera turns by at most 15 degrees a second and only once each way.
 - Nothing is touched. `node tools/film/look.mjs room films/one.json` flies the way and measures at every moment what is nearest in all directions. Narrowest are the kitchen window (66 by 54 cm, the lens passes through its middle) and the cable car. No version goes out before that check is clean.
 - `node tools/film/flow.mjs film.mp4` goes through a finished recording and names every jump, flash and every wavering of the brightness.
 - The lens keeps out of the fog. In the first rough version it flew through its wisps, and the whole picture flickered.
 - Rays are worth their time in the flat: half in the living room, whole in the kitchen. In the rotunda they make the picture worse.
 - The music is the owner's own copy of a recording. It lies beside the project and never goes into Git, and a film with it may be shown in public only with a licence. The credit "© OpenStreetMap contributors" stands near the end.
 
-A rough version takes eight minutes: `record({ quick: true })`, 960x540, 30 pictures a second, one moment a picture. Or watch it live with `?film=one&level=prototype` and P.
+A rough version takes six minutes from a closed page: `record({ quick: true })`, 960x540, 30 pictures a second, one moment a picture. Let nobody else use that page meanwhile, and count the pictures of the file: a recording whose film is taken out of the page hands over what it has. Or watch it live with `?film=one&level=prototype&play=1`, which starts by itself as soon as the rooms are there, two to three minutes after the page is opened.
+
+`node tools/film/sound/song.mjs <recording> 2:13 3:23 film.mp4 film-with-music.mp4` puts the piece of the owner's recording under it.
 
 ## Second video, later: places one flight cannot reach
 
