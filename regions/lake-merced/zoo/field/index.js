@@ -34,8 +34,8 @@ export class Field {
   }
   main(cam) {
     if (!this.here) return; const E = this.engine, e = cam.position, finer = E.finer ?? 1, zoom = min(4, max(1, Math.tan(25 * Math.PI / 180) / Math.tan(cam.fov * Math.PI / 360))); this.u.uLive.value = this.live; this.grass.visible = false; const on = !this.off && this.live > 0 && gap(e) < 420; this.ground.visible = on; if (!on || gap(e) > 40) return; aim(cam);
-    this.fine = 6.5 * zoom * finer ** 0.85; this.u.uPix.value.set(2 * Math.tan(cam.fov * Math.PI / 360) / E.h, 6 * zoom * finer, 0, 0); this.u.uBase.value.set(floor(e.x / TILE) - WIN / 2, floor(e.z / TILE) - WIN / 2); if (!this.bald) this.tufts(this.grass, e, 39, MOST);
+    const film = finer > 1; this.fine = (film ? 6.5 : 4.5) * zoom * finer ** 0.85; this.u.uPix.value.set(2 * Math.tan(cam.fov * Math.PI / 360) / E.h, 6 * zoom * finer, 0, 0); this.u.uBase.value.set(floor(e.x / TILE) - WIN / 2, floor(e.z / TILE) - WIN / 2); if (!this.bald) this.tufts(this.grass, e, film ? 39 : 28, film ? MOST : MOST * 0.55);
   }
   // Only what stands high casts a shade of its own, and only near by.
-  shadow(cam, eye) { const G = this.casts; if (!G) return; G.visible = false; if (this.off || this.bald || this.live < 1 || gap(eye) > 20 || cam !== this.engine.shadows?.cams?.[0]) return; aim(cam); this.tufts(G, eye, 16 * (this.engine.finer > 1 ? 1.6 : 1), MOST); }
+  shadow(cam, eye) { const G = this.casts; if (!G) return; G.visible = false; if (this.off || this.bald || this.live < 1 || gap(eye) > 20 || cam !== this.engine.shadows?.cams?.[0]) return; aim(cam); this.tufts(G, eye, this.engine.finer > 1 ? 25.6 : 7, this.engine.finer > 1 ? MOST : MOST * 0.4); }
 }
