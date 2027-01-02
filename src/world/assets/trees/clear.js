@@ -5,6 +5,7 @@
 // Palms cannot be drawn in: of a date palm every frond goes whose tip (FROND: how far it lies from the heart, in shoots) is beyond a plane, of the round heads each leaf that is.
 // The same numbers here and in the shaders, shaders.js: knife, squeezed, beyond. Which tree gets which planes is worked out by tools/bake/trees/clear.mjs. In trees.bin and on the graphics card a plane takes three times seven bits.
 export const CUTS = 3, ANGLES = 128, NEAR = 0.1, STEP = 0.1, RISE = 0.25, SOFT = 1.2, OPEN = 127; // NEAR + STEP * 0…127: distances; RISE * 0…126: heights, OPEN: as high as the tree, height 0: no plane; SOFT: metres over which a plane ends upwards
+export const GAPS = 12; // places of a way that a film may have cut through the crowns (TreeLib.gap)
 export const FROND = { phoenix: 3.9, fanpalm: 0, cordyline: 0 };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 export const plane = (a, d, h) => { const w = a / ANGLES * 2 * Math.PI; return { nx: Math.cos(w), nz: Math.sin(w), d: NEAR + d * STEP, h: h === OPEN ? 1e6 : h * RISE, code: [a, d, h] }; };

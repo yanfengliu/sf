@@ -2,7 +2,7 @@
 import { BARK, BARKS } from './bark.js';
 import { BOX, LOFT } from './grow.js';
 import { DRAW_ID } from '../../../engine/batch.js';
-import { ANGLES, NEAR, RISE, SOFT, STEP } from './clear.js';
+import { ANGLES, GAPS, NEAR, RISE, SOFT, STEP } from './clear.js';
 import { ROWS } from './table.js';
 
 export const VIEWS = 6, TILE = 96; // impostor: VIEWS x VIEWS directions over the upper hemisphere, TILE pixels each
@@ -27,6 +27,27 @@ bool pruned() { return (cutB.x | cutB.y) != 0u; }
 // Moves p, a spot beside the foot of a tree with a crown of radius R, and gives the share of leaves that stay there.
 float squeezed(inout vec3 p, float R) { float keep = 1.0; for (int i = 0; i < 3; i++) { vec4 K = knife(cutB, i); if (K.w == 0.0 || K.z >= R) continue; float u = dot(p.xz, K.xy) - K.z * K.z / R, k = 1.0 - smoothstep(0.0, ${SOFT.toFixed(2)}, p.y - K.w); if (u <= 0.0 || k <= 0.0) continue; float f = 1.0 / (1.0 + u * R * R / (K.z * (R * R - K.z * K.z))); p.xz += K.xy * (u * (f - 1.0) * k); keep *= 1.0 + (f * f - 1.0) * k; } return keep; }
 bool beyond(vec3 p) { for (int i = 0; i < 3; i++) { vec4 K = knife(cutB, i); if (K.w > 0.0 && p.y < K.w + ${(SOFT / 2).toFixed(2)} && dot(p.xz, K.xy) > K.z) return true; } return false; }
+// A way that a film has had cut through the crowns for its camera (TreeLib.gap): up to GAPS places with the radius kept free round them, in metres of the city. p goes if the bough that carries it comes nearer than that (more: how far what hangs at p reaches): drawn straight from the trunk,
+// or out from the trunk and then up, as strong limbs grow. So nothing is left hanging in the air beyond the way; the edge runs in and out as if it had grown, but never inwards.
+uniform vec4 uGap[${GAPS}]; uniform int uGaps;
+bool crosses(vec3 a, vec3 p, float free) {
+  vec3 u = p - a; float uu = max(dot(u, u), 1e-4);
+  for (int i = 0; i < max(uGaps - 1, 1); i++) {
+    vec4 q = uGap[i]; vec3 v = uGap[min(i + 1, uGaps - 1)].xyz - q.xyz, w = a - q.xyz; float vv = max(dot(v, v), 1e-4), uv = dot(u, v), wu = dot(w, u), wv = dot(w, v), s = sat((uv * wv - vv * wu) / max(uu * vv - uv * uv, 1e-4)), t = (uv * s + wv) / vv;
+    if (t < 0.0) { t = 0.0; s = sat(-wu / uu); } else if (t > 1.0) { t = 1.0; s = sat((uv - wu) / uu); }
+    if (distance(a + u * s, q.xyz + v * t) < q.w + free) return true;
+  }
+  return false;
+}
+bool gapped(vec3 p, float more) {
+#ifndef CAPTURE
+  if (uGaps > 0) {
+    float out_ = length(p.xz - aI0.xz), free = more + 0.3 + 0.3 * sin(dot(p, vec3(1.7, 0.6, 1.1)) + 1.4 * sin(dot(p, vec3(-0.9, 1.9, 0.7)))); vec3 foot = vec3(aI0.x, max(aI0.y + 1.0, p.y - 0.8 * out_), aI0.z);
+    return crosses(mix(foot, p, 0.3), p, free) || crosses(vec3(p.x, foot.y, p.z), p, free);
+  }
+#endif
+  return false;
+}
 vec4 M(int k) { return texelFetch(tModel, ivec2(k, int(aI1.x + 0.5)), 0); }
 #ifdef CAPTURE
 uniform vec4 uCapH; uniform float uCapN; out vec3 vTile; flat out mat3 vTF; flat out float vTD;
@@ -66,7 +87,7 @@ export const SHOOT = /* glsl */`uvec4 a = texelFetch(tShoot, ivec2((s & 511) * 2
   vec3 link = vec3(unpackSnorm2x16(b.x), unpackSnorm2x16(b.y).x) * 4.0; float lr = unpackUnorm2x16(b.y).y * 0.08; vec4 d = vec4(b.z & 255u, b.z >> 8 & 255u, b.z >> 16 & 255u, b.z >> 24) / 255.0; int var = int(b.w >> 16 & 255u); float rnd = float(b.w >> 24) / 255.0;
   vec2 cs = vec2(cos(aI0.w), sin(aI0.w)); vec3 sc = vec3(aI1.y, aI1.z, aI1.y); float ls = sqrt(0.5 * (aI1.y + aI1.z)); ss *= ls; vec3 off = yawed(sp * sc, cs), tie = off + yawed(link * sc, cs); float h = max(0.0, sp.y * sc.y), keep = 1.0; bool lost = false; /* M5.w: radius of the free crown; palms: 0 a head of leaves, below 0 the length of a frond */
   if (pruned()) { if (M5.w > 0.0) { keep = squeezed(off, M5.w * sc.x); squeezed(tie, M5.w * sc.x); lost = fract(float(s) * 0.618034 + aI2.z) > keep; } else if (M5.w < 0.0) { vec3 tip = off + yawed(qr(sq, vec3(0.0, -M5.w * ss, 0.0)), cs); lost = beyond(vec3(tip.x, off.y, tip.z)); } }
-  vec3 root = aI0.xyz + off, way = yawed(qr(sq, vec3(0.0, 1.0, 0.0)), cs), hold = tie - off; // way: where the shoot points, hold: where its twig sits on the branch
+  vec3 root = aI0.xyz + off, way = yawed(qr(sq, vec3(0.0, 1.0, 0.0)), cs), hold = tie - off; lost = lost || gapped(root, min(ss, 1.2) * 0.8 + 0.3 * rnd * rnd); // way: where the shoot points, hold: where its twig sits on the branch
 `, QR = /* glsl */`vec3 qr(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 `;
 export const LEAF_V = COMMON_V + /* glsl */`
@@ -237,7 +258,7 @@ export const LEAF_S = SAMPLE + DITHER + /* glsl */`void main() { vec4 m;
 export const BARK_V = COMMON_V + /* glsl */`
 in vec3 position; in vec4 normal; in vec2 aUv; in vec4 aData; out vec4 vD; out vec2 vB; flat out float vLayer; flat out float vFade; out vec3 vAt; flat out float vSeed; out float vCov; // vAt: the place beside the foot of the tree, in the tree's own frame and before the wind
 void main() { treeIn(); vec2 cs = vec2(cos(aI0.w), sin(aI0.w)); vec3 sc = vec3(aI1.y, aI1.z, aI1.y), w = yawed(position * sc, cs), n = normalize(yawed(normal.xyz / sc, cs)); float thin = 1.0; bool off = lopped > 0.0 && normal.w < 0.999 && normal.w * ${LOFT.toFixed(2)} * sc.y < lopped + 0.1; /* wood whose leaves all hang below the height a street tree is pruned to goes with them */
-  if (off || pruned()) { vec3 in_ = n * (aData.w * 0.09 * sc.x); w -= in_; float R = M(5).w * sc.x; if (R > 0.0 && pruned()) thin = sqrt(squeezed(w, R)); if (off) { thin = 0.0; if (aData.w > 0.998) w.xz = vec2(0.0); } w += in_ * thin; } w += aI0.xyz; /* the middle of a branch moves, it stays round, and gets thinner where most of its leaves are gone */ vec4 M6 = M(6); float h = max(0.0, position.y * sc.y); vFade = aI1.w; vD = aData; vB = aUv; vLayer = M(7).w + (aUv.x < -0.5 ? 1.0 : 0.0); vAt = position * sc; vSeed = aI2.z; vCov = off ? 0.0 : 1.0;
+  if (off || pruned() || uGaps > 0) { vec3 in_ = n * (aData.w * 0.09 * sc.x); w -= in_; float R = M(5).w * sc.x; if (R > 0.0 && pruned()) thin = sqrt(squeezed(w, R)); if (off) { thin = 0.0; if (aData.w > 0.998) w.xz = vec2(0.0); } else if (gapped(aI0.xyz + w, mix(0.35, -0.3 - 0.7 * uGap[0].w, smoothstep(0.25, 0.7, aData.w)))) { off = true; thin = 0.0; } /* a strong limb may stay nearer to the way than leaves and twigs: cut in the middle it would hang in the air */ w += in_ * thin; } w += aI0.xyz; /* the middle of a branch moves, it stays round, and gets thinner where most of its leaves are gone */ vec4 M6 = M(6); float h = max(0.0, position.y * sc.y); vFade = aI1.w; vD = aData; vB = aUv; vLayer = M(7).w + (aUv.x < -0.5 ? 1.0 : 0.0); vAt = position * sc; vSeed = aI2.z; vCov = off ? 0.0 : 1.0;
 #if !defined(SHADOW) && !defined(CAPTURE)
   { float r = aData.w * 0.09 * sc.x * thin, pw = uPix * length(uCam - w) * 0.55; if (r < pw && aData.w < 0.99 && !off) { w += n * (pw - r); vCov = r / pw; } }
 #endif

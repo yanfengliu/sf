@@ -40,7 +40,7 @@ export class CloseUp {
       look.push([...hex(L.top), W, ...hex(L.bot), a, ...hex(L.veinC ?? L.bot), b, ...hex(L.old ?? '#7a6236'), s0, ...hex(L.twig ?? '#5a4c3a'), s1, ...(L.vein ?? [7, 0.9, 0.35, 0.012]), out.lo, out.hi, L.fold ?? 0.2, L.curl ?? 0.3, L.twist ?? 0.25, out.k * 1.01, 0, 1 / (vm ** a * (1 - vm) ** b)]);
     }
     const h = Math.ceil(n * 3 / WIDE), T = new Float32Array(WIDE * h * 4); let o = 0; for (const a of all) { T.set(a, o); o += a.length; }
-    const { tModel, tShoot, uPix, uLod } = lib.U, mat = this.mat = gMaterial({ name: 'tree-near', vert: ONE_V, frag: ONE_F, shadowFrag: ONE_S, side: THREE.DoubleSide, uniforms: { tModel, tShoot, uPix, uLod, tLeaf: { value: table(T, WIDE, h) }, tKind: { value: table(new Float32Array(look.flat()), 8, look.length) }, tTree: { value: null }, uNear: { value: new THREE.Vector2() } } });
+    const { tModel, tShoot, uPix, uLod, uGap, uGaps } = lib.U, mat = this.mat = gMaterial({ name: 'tree-near', vert: ONE_V, frag: ONE_F, shadowFrag: ONE_S, side: THREE.DoubleSide, uniforms: { tModel, tShoot, uPix, uLod, uGap, uGaps, tLeaf: { value: table(T, WIDE, h) }, tKind: { value: table(new Float32Array(look.flat()), 8, look.length) }, tTree: { value: null }, uNear: { value: new THREE.Vector2() } } });
     this.index = corners(); await compiled(lib.engine.r, mat.main); this.leaves = n; if (soft) this.grown = 0; return this; // they grow out from the lens over a second instead of being there all at once
   }
   crowns(forest) { return new Crowns(this, forest); }

@@ -170,6 +170,10 @@ There is room for 6,000 pieces of 16 leaves. When more shoots are near, the reac
 
 With the lens one metre from a crown they cost 0.5 to 0.7 ms a picture in most kinds and 1.1 ms in the densest (fig, brush box), measured at 2560 by 1440 on the card this is built on; from some metres on nothing.
 
+### A way for the camera of a film
+
+Where the camera of a film goes through a crown, `TreeLib.gap([[x, y, z], …], r)` cuts a way, as a gardener does for a crane: in a film it is the cast entry `gap` ([film.md](film.md)). `gapped()` in `shaders.js` asks for every shoot and every ring of wood whether the bough that carries it, drawn straight from the trunk, comes nearer to the way than `r`; so what hangs beyond the way goes too, and the edge runs in and out by half a metre. Strong limbs may stay up to a metre nearer, because one that is cut in its middle hangs in the air. Pictures of whole trees far off know nothing of it.
+
 ### Bark
 
 `bark.js` paints a tile of about 60 cm for each kind, `skin()` in `shaders.js` lays it on the stem: two shifted tiles share the skin with a torn border between them, so that no piece comes twice, and from some metres on the eye looks into the furrows, which also lie in their own shade. Stains, algae on the north side and lichen come on top, by the number of the tree. Bark that peels carries no lichen (`crust`).

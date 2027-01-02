@@ -9,7 +9,7 @@ import { load } from '../../load.js';
 import { EXT as HOME } from '../../places.js';
 import { quatOf, hex, clamp } from './util.js';
 import * as SH from './shaders.js';
-import { FROND } from './clear.js';
+import { FROND, GAPS } from './clear.js';
 import { PER, WIDE as ROW } from './table.js';
 import { CELL, WIDE, keyIn, layout } from './layout.js';
 import { Group, EXT, aim, sees, release, spend } from '../../../engine/batch.js';
@@ -79,7 +79,7 @@ export class TreeLib {
       const cfg = S.lods ?? [{ kind: S.bent ? 0 : 1 }, { kind: 2 }, { kind: 3 }]; cfg.forEach((c, l) => { const row = mi * 3 + l, o = row * 32; let quads = 0; mt.set([c.kind, g.counts.length, c.scale ?? 1, 0], o); if (c.kind < 2) { let b = m.rec; g.counts.forEach((n, v) => { const per = M.count[v] + 1, use = Math.ceil(n * (c.frac ?? 1)); mt.set([quads, b, per, M.base[v]], o + 4 + v * 4); quads += use * per; b += n; }); for (let v = g.counts.length; v < 4; v++) mt.set([1e9, 0, 1, 0], o + 4 + v * 4); } else { mt.set([0, c.kind === 2 ? m.rec : m.rec + N, 1, 0], o + 4); quads = c.kind === 2 ? N : g.tufts; }
         mt.set([S.soft ?? 0.15, M.photo, F.tuft, m.id in FROND ? -FROND[m.id] : m.R, dense(S, lf), (lf.thru ?? 0.08) * (S.trans ?? 1), S.wind[0], S.wind[1], ...hex(lf.twig), BARKS.indexOf(S.bark)], o + 20); quads = Math.min(quads, MAXC); m.lods.push({ row, kind: c.kind, quads, count: quads * (c.kind === 0 ? 12 : 6), tris: quads * (c.kind === 0 ? 4 : 2) + W.count[m.at * 3 + Math.min(l, 2)] / 3 }); }); });
     this.tModel = dataTex(mt, 8, this.models.length * 3, THREE.FloatType, THREE.RGBAFormat);
-    const U = { tModel: { value: this.tModel }, tShoot: { value: this.tShoot }, tCard: { value: this.tCard }, tNearA: { value: L.near.textures[0] }, tNearB: { value: L.near.textures[1] }, tFarA: { value: L.far.textures[0] }, tFarB: { value: L.far.textures[1] }, tBarkA: { value: this.bark.textures[0] }, tBarkB: { value: this.bark.textures[1] }, uPix: this.uPix, uLod: this.uLod, uNear: { value: new THREE.Vector2() } }; this.U = U;
+    const U = { tModel: { value: this.tModel }, tShoot: { value: this.tShoot }, tCard: { value: this.tCard }, tNearA: { value: L.near.textures[0] }, tNearB: { value: L.near.textures[1] }, tFarA: { value: L.far.textures[0] }, tFarB: { value: L.far.textures[1] }, tBarkA: { value: this.bark.textures[0] }, tBarkB: { value: this.bark.textures[1] }, uPix: this.uPix, uLod: this.uLod, uNear: { value: new THREE.Vector2() }, uGap: { value: Array.from({ length: GAPS }, () => new THREE.Vector4()) }, uGaps: { value: 0 } }; this.U = U;
     const lists = { tTree: { value: null }, tList: { value: null } }, many = o => { const m = gMaterial({ ...o, uniforms: { ...o.uniforms, ...lists } }); m.shadow.colorWrite = false; for (const x of [m.main, m.shadow]) x.vertexShader = EXT + x.vertexShader; return m; }; this.many = many;
     const leaf = d => many({ name: 'tree-leaf', vert: SH.LEAF_V, frag: SH.LEAF_F, shadowFrag: SH.LEAF_S, uniforms: U, defines: d, side: THREE.DoubleSide }); this.leafMat = leaf({}); this.farMat = leaf({ FAR: 1 }); this.barkMat = many({ name: 'tree-bark', vert: SH.BARK_V, frag: SH.BARK_F, shadowFrag: SH.BARK_S, uniforms: U });
     this.cover = cover(e); Object.assign(this.farMat.main.uniforms, { tBlock: { value: null }, uBlock: { value: false } });
@@ -117,8 +117,12 @@ export class TreeLib {
   forest(list, o) { return new Forest(this, list, o); }
   // Single leaves for the crowns next to the lens (near.js). Asked for once the first picture stands; soft: somebody is looking around already. From then on every wood has them.
   closeUp(soft = true) { return this.opening ??= import('./near.js').then(async m => { const N = new m.CloseUp(this); await N.open(soft); const t = this.tModel, a = t.image.data; for (const q of this.models) if (N.at[q.S.fol]) a[q.i * 3 * 32 + 3] = 1; t.needsUpdate = true; return this.near = N; }); }
+  // The wood of old pollards seen from close by (old/wood.js), asked for when a lens comes near the first of them, and again in finer grain when a film is taken.
+  ancient(forest) { const e = this.engine, go = this.aged ??= import('./old/wood.js').then(m => this.oldWood = new m.OldWood(this)); (e.baking ??= []).push(go.then(w => { w.join(forest); return w.build(); }).catch(x => console.warn('[sf] old trees', x))); }
   // Fallen leaves round the trees of one wood (litter.js), asked for in the same way. ground: { height, what, known }
   shed(forest, ground, soft = true) { return this.shedding ??= import('./litter.js').then(async m => { const L = await new m.Litter(this, ground).open(soft); forest.litter = L; return L; }); }
+  // A way through the crowns for the camera of a film: way [[x, y, z], …], up to GAPS places in metres of the city; nothing of a tree is drawn nearer to the line through them than r metres, and what would hang in the air beyond it goes as well. The same in every picture, its shade too. null: everything as it has grown.
+  gap(way, r = 2) { const { uGap, uGaps } = this.U, n = Math.min(way?.length ?? 0, GAPS); for (let i = 0; i < n; i++) uGap.value[i].set(...way[i], r); uGaps.value = n; }
   // Everything a helper needs to lay out a forest; the answer goes to forest() as `laid`. -> arguments of layout()
   // The first picture waits for these heights. Give the browser a turn about
   // every 8 ms, then resume ahead of other loading jobs if possible. Later
@@ -159,7 +163,7 @@ export class Forest {
     const table = { tTree: { value: spend(dataTex(G, ROW * PER, rows, THREE.UnsignedIntType, THREE.RGBAIntegerFormat, 'RGBA32UI')) } };
     const uNear = this.uNear = { value: new THREE.Vector2() }; this.table = table; this.close = null; // the crowns next to the lens, once near.js has come
     this.stats = {}; this.impostors = impostors; this.reach = reach; const S = lib.shared(), set = (scene, pass) => { const g = (q, mat, room, more) => new Group(e, scene, q.geo, mat[pass], q, { uniforms: { ...table, ...more }, name: mat[pass].name, room }); return { bark: g(S.bark, lib.barkMat), near: g(S.leaf, lib.leafMat, undefined, { uNear }), far: g(S.leaf, lib.farMat), imp: impostors ? g(S.quad, lib.impMat, 2048, { uFarS: { value: 1e5 }, uMinR: { value: 0 }, uReach: { value: 1e9 } }) : null }; };
-    this.positions = { texture: table.tTree.value, across: ROW, stride: PER };
+    this.positions = { texture: table.tTree.value, across: ROW, stride: PER }; this.aged = lib.models.some(m => m.S.old) ? Array.from({ length: this.n }, (_, i) => i).filter(i => lib.models[this.M[i]].S.old) : [];
     this.view = set(e.opaque, 'main'); this.casts = e.shadows.cams.map(() => set(e.casters, 'shadow'));
     const far = this.view.far, before = far.onBeforeRender;
     far.onBeforeRender = (r, scene, cam, geo, mat) => {
@@ -171,19 +175,22 @@ export class Forest {
     this.ms = performance.now() - T0; (e.sets ??= []).push(this);
   }
   key(cx, cz) { return keyIn(this.bw, cx, cz); }
-  put(i, l, fade, G) { const p = this.M[i] * 3 + l; G.bark.put(p, i, fade); (this.lib.kind[p] < 2 ? G.near : G.far).put(p, i, fade); }
+  put(i, l, fade, G) { const p = this.M[i] * 3 + l, near = l === 0 && G.old ? this.old.share(this, i) : 0; if (near > 0) G.old.put(p, i, near); if (near < 1) G.bark.put(p, i, near > 0 ? -near : fade); /* next to the lens an old pollard has wood of its own */ (this.lib.kind[p] < 2 ? G.near : G.far).put(p, i, fade); }
   fill(cam, pass, eye, reach, level, G, far = this.lib.uLod.value.z) {
     const mask = pass === 'main' && this.engine.opaque.roomMask;
-    aim(cam); G.bark.begin(); G.near.begin(); G.far.begin(); if (this.visible === false) reach = -1e9;
+    aim(cam); G.bark.begin(); G.near.begin(); G.far.begin(); G.old?.begin(); if (this.visible === false) reach = -1e9;
     const { step, sooner, near: inset } = this.columns;
     const { C, D, S, start } = this, x0 = Math.max(0, Math.floor((eye.x - reach) / CELL) - this.cx0), x1 = Math.min(this.bw * WIDE - 1, Math.floor((eye.x + reach) / CELL) - this.cx0), z0 = Math.max(0, Math.floor((eye.z - reach) / CELL) - this.cz0), z1 = Math.min(this.bh * WIDE - 1, Math.floor((eye.z + reach) / CELL) - this.cz0); let trees = 0;
     if (this.n) for (let a = x0; a <= x1; a++) for (let b = z0; b <= z1; b++) { const k = this.key(a, b), e = start[k + 1]; let i = start[k]; if (i === e) continue; const q = k * 4, sx = S[q], sy = S[q + 1], sz = S[q + 2], sr = S[q + 3], all = sees(sx, sy, sz, sr); if (all < 0 || mask && mask.hides(sx, sy, sz, sr + 1)) continue; const X = eye.x - sx, Y = eye.y - sy, Z = eye.z - sz, near = Math.sqrt(X * X + Y * Y + Z * Z) - sr - 9; for (; i < e; i++) { const d0 = i * step, scale = D[d0 + sooner]; if (near * scale > far) { if (e - start[k] > 24) break; continue; } const x = C[i * 4], y = C[i * 4 + 1], z = C[i * 4 + 2], u = x - eye.x, v = y - eye.y, w = z - eye.z, d = Math.max(0, Math.sqrt(u * u + v * v + w * w) - D[d0 + inset]) * scale; if (d > far || (!all && sees(x, y, z, C[i * 4 + 3]) < 0)) continue; if (mask && mask.hides(x, y, z, C[i * 4 + 3] + 1)) continue; level(i, d); trees++; } }
-    G.bark.end(); G.near.end(); G.far.end();
+    G.bark.end(); G.near.end(); G.far.end(); G.old?.end();
     // Far trees: whole blocks where they are fully in view or thinly planted, single chunks otherwise. The small shadow cascades never reach that far.
     const I = G.imp; if (I) { I.spans(true); if (this.visible !== false && !(pass === 'shadow' && cam.right < 100)) for (const o of this.blocks) { const s = o.s; if (this.reach && Math.hypot(s.center.x - eye.x, s.center.y - eye.y, s.center.z - eye.z) - s.radius > this.reach * (this.zoom ?? 1)) continue; const v = sees(s.center.x, s.center.y, s.center.z, s.radius); if (v < 0 || mask && mask.hides(s.center.x, s.center.y, s.center.z, s.radius + 1)) continue; if (v || o.kids.length < 2 || o.b - o.a < 2500) I.span(0, o.a, o.b - o.a); else for (const c of o.kids) if (sees(c.s.center.x, c.s.center.y, c.s.center.z, c.s.radius) >= 0) I.span(0, c.a, c.b - c.a); } I.spans(false); }
     this.stats[pass] = { trees, runs: I?._multiDrawCount };
   }
+  // Old pollards round the lens: how near they are decides who draws their wood.
+  age(eye) { const { lib, C, aged } = this; lib.oldWood?.eye.copy(eye); const film = !!this.engine.shutter; if (this.asked >= 1 + film) return; for (const i of aged) if (Math.hypot(C[i * 4] - eye.x, C[i * 4 + 2] - eye.z) < 120) { this.asked = 1 + film; lib.ancient(this); return; } }
   main(cam) {
+    if (this.aged.length) this.age(cam.position);
     const h = this.engine.h || 1080, k = this.lib.lodScale * clamp((h / 1080 * Math.tan(Math.PI * 25 / 180) / Math.tan(cam.fov * Math.PI / 360)) ** (this.engine.fine ? 1 : 0.75), 0.6, 4), L = this.lib.uLod.value; this.lib.uPix.value = 2 * Math.tan(cam.fov * Math.PI / 360) / h; L.set(25 * k, 80 * k, this.impostors ? 250 * k : 1e5, L.w); if (this.reach && this.view.imp) this.view.imp.own.uReach.value = this.reach * (this.zoom = k);
     const F = [L.x, L.y, L.z], G = this.view, near = this.nearest(cam, k), fallen = this.force ? null : this.litter; fallen?.begin(cam.position); this.fill(cam, 'main', cam.position, Math.min(L.z, 2000) + 20, (i, d) => { let l = 0; while (l < 2 && d > F[l]) l++; if (l === 0) near?.take(i); if (d < 60) fallen?.take(this, i); if (this.force != null) return this.put(i, this.force, 1, G); const t = (F[l] - d) / (F[l] * BAND); if (t < 1) { this.put(i, l, Math.max(0.001, t), G); if (l < 2) this.put(i, l + 1, -Math.max(0.001, t), G); } else this.put(i, l, 1, G); }, G); near?.end(); fallen?.end();
   }
