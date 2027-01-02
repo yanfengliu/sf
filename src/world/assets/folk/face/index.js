@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { gMaterial } from '../../../../engine/materials.js';
 import { Pass, compiled, rt } from '../../../../engine/common.js';
 import { ROW } from '../pose.js';
-import { CLOSE, FILMED } from '../cast.js';
+import { CLOSE, FILMED, lines } from '../cast.js';
 import { SIZE } from '../leather.js';
 import { SKIN_VERT, SKIN_FRAG, HEADBONE, SEATS } from './look.js';
 import { LIGHT, ROWS, HALF } from './light.js';
@@ -52,9 +52,9 @@ export class Faces {
       this.heads.delete(h.k); for (const s of this.seats) { if (s.skin.geometry === h.geo || s.skin.geometry === h.fine) s.skin.geometry = NOTHING; if (s.hair.geometry === h.hair) s.hair.geometry = NOTHING; } /* a hidden place would keep it */ h.hair.deleteAttribute('position'); h.hair.setIndex(null); /* the ribbon belongs to all hairs */ h.geo.dispose(); h.fine.dispose(); h.hair.dispose(); } }
   // Where the middle of somebody's head is in the city: from the pose their body is drawn with. p.head will not do, for whoever rides face.js says it in the axes of the vehicle.
   place(p) { const M = this.draw.out, r = p.row * ROW + HEADBONE * 12, [{ c: a }, { c: b }] = p.v.it.eyes, x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, z = (a[2] + b[2]) / 2 - .05; if (!M[r] && !M[r + 1] && !M[r + 2]) return [p.x, p.y + p.H * .92, p.z]; /* not posed yet */ return [0, 4, 8].map(k => M[r + k] * x + M[r + k + 1] * y + M[r + k + 2] * z + M[r + k + 3]); }
-  // How far a head is from the lens, in metres of a lens of ordinary length
-  far(p, cam) { const [x, y, z] = this.place(p), c = cam.position; return 2.1445 / cam.projectionMatrix.elements[5] * hypot(x - c.x, y - c.y, z - c.z); }
-  who(cam) { const L = []; for (const p of this.draw.list) if (p.slot >= 0 && p.far < SOON + 2) { const d = this.far(p, cam); if (d < SOON) L.push([d, p]); } return L.sort((a, b) => a[0] - b[0]); }
+  // How far a head is from the lens, in metres of a lens of ordinary length, and of a picture with the lines of an ordinary screen (lines, cast.js)
+  far(p, cam) { const [x, y, z] = this.place(p), c = cam.position; return 2.1445 / cam.projectionMatrix.elements[5] * hypot(x - c.x, y - c.y, z - c.z) / lines(this.draw, p); }
+  who(cam) { const L = []; for (const p of this.draw.list) if (p.slot >= 0 && p.far < (SOON + 2) * lines(this.draw, p)) { const d = this.far(p, cam); if (d < SOON) L.push([d, p]); } return L.sort((a, b) => a[0] - b[0]); }
   async settle(cam = this.engine.camera) { const L = this.who(cam).filter(q => q[0] < FAR).slice(0, SEATS); if (!L.length) return; if (!this.state) this.start(); const end = performance.now() + LIMIT, wait = q => soon(q, end - performance.now()); /* half a minute at most for a still or a film, all together */ await wait(this.begun); await wait(Promise.all(L.map(([, p]) => { this.line(p); return this.head(p.v).made; }))); await wait(this.lamps); for (const h of this.heads.values()) h.t0 = -1e6; }
   // Before every picture: who has a seat
   main(cam) {

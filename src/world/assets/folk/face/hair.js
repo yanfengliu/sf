@@ -4,6 +4,7 @@ import { chance } from './who.js';
 import { downy } from './zones.js';
 import { natural } from './tone.js';
 import { curls } from './curls.js';
+import { locks, LOCKS } from './locks.js';
 const { hypot, min, max, abs, floor, sqrt, sign, exp } = Math, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = a => { const l = hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, sum = (...L) => [0, 1, 2].map(k => L.reduce((s, [v, w]) => s + v[k] * w, 0)), ease = (a, b, x) => { x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, lum = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
 export const LOOSE = 1, EDGE = 2, BROW = 3, DOWN = 4;
@@ -43,11 +44,12 @@ export function hairs(b, who, pic, tuft = null) {
   const lie = p => { const x = unit(sum([p, 1], [mid, -1])), guess = unit([0, x[2] - .35, -x[1] - .25]); if (!it.hair) return [guess, 1]; const m = [0, 0, 0]; let n = 0; for (const [a, b, c, d] of roots) if (abs(a - p[0]) < .025 && abs(b - p[1]) < .025 && abs(c - p[2]) < .025) { for (let k = 0; k < 3; k++) m[k] += d[k]; n++; } return n && hypot(...m) / n > .55 ? [unit(m), 0] : [guess, .25]; };
   const wanted = (u, z, c) => { const kind = ours(u, z); if (!kind || max(...c.map(i => kind === 2 ? chin(U[i * 2], U[i * 2 + 1]) : 1 - soft(U[i * 2], U[i * 2 + 1]) * (1 - (tuft ? tuft[i] / 15 : 0)))) < .08) return null; const p = c.map(i => [P[W[i] * 3], P[W[i] * 3 + 1], P[W[i] * 3 + 2]]), m = sum([p[0], 1 / 3], [p[1], 1 / 3], [p[2], 1 / 3]); return { kind, lie: kind === 2 || man && low(u, z) ? [unit([sign(m[0]) * min(1, abs(m[0]) / .03) * .35, -1, .15]), 1] : lie(m) }; };
   if (many > 8) each(b, r, 34, wanted, (q, { kind, lie: [ref, sure] }) => {
-    if (q.z > .235 && q.z < .33 && abs(q.u - .5) < .125) return; /* brows and lashes are hair too, but not of the head */ const face = kind === 2, m = face ? 1 - chin(q.u, q.z) : soft(q.u, q.z) * (1 - (tuft ? q.c.reduce((x, i, k) => x + tuft[i] * q.g[k], 0) / 15 : 0)), edge = ease(.10, .35, m) * ease(.92, .60, m), pick = r(), loose = m < .25 && pick < (face ? .34 : it.perm ? 0 : share * thin), fine = !loose && pick < edge * .36 * thin; if (!loose && !fine) return;
+    if (q.z > .235 && q.z < .33 && abs(q.u - .5) < .125) return; /* brows and lashes are hair too, but not of the head */ const face = kind === 2, m = face ? 1 - chin(q.u, q.z) : soft(q.u, q.z) * (1 - (tuft ? q.c.reduce((x, i, k) => x + tuft[i] * q.g[k], 0) / 15 : 0)), edge = ease(.10, .35, m) * ease(.92, .60, m), pick = r(), loose = m < .25 && pick < (face ? .34 : it.perm || LOCKS[it.id] ? 0 : share * thin), fine = !loose && pick < edge * .36 * thin; if (!loose && !fine) return;
     const aim = sum([ref, sure + .02], ...q.v.map((j, k) => { const d = way(D[j]); return [d, q.g[k] * (1 - sure) * (dot(d, ref) < 0 ? -1 : 1)]; })), up = (loose ? .05 + .38 * r() ** 2.6 + (r() < .05 ? .5 : 0) : .08 + .20 * r()) + (face ? .20 + .35 * r() : crop ? .30 + .25 * r() : 0), off = (r() - .5) * (loose ? .8 : .6), turn = (r() - .5) * (loose ? 1.3 : .9), own = r();
     const len = face ? (loose ? .005 + .007 * r() : .003 + .003 * r()) : !loose ? (.004 + .010 * r()) * (.45 + .75 * long) : crop ? .006 + .008 * r() : (.008 + .032 * r() ** 1.5) * (.25 + .95 * long), c0 = m < .3 ? colour(q.u, q.z) : mean, near = face ? .65 : .35, k = (.80 + .55 * own) * (loose ? 1.12 : 1);
     H.push(grow(q, aim, { up, off, up1: up * (loose ? .6 : .2), off1: off + turn, hang: [0, loose ? -.35 * long : -.1, 0] }, { len, wide: (loose ? .000074 : .000058) * (.8 + .4 * r()), kind: loose ? LOOSE : EDGE, colour: natural([0, 1, 2].map(j => (c0[j] * near + mean[j] * (1 - near)) * k), who.tone).map(v => min(1, v)), gloss: .55, gather: loose ? 1 : .7, own })); });
   if (it.perm) for (const h of curls(b, { each, r, wanted, soft })) H.push(h); // somebody with a permanent wave has curls there instead of loose hairs
+  else if (LOCKS[it.id]) for (const h of locks(b, LOCKS[it.id], { each, r, wanted, soft })) H.push(h); // and a guest whose hair is only painted has locks
   return brows(b, who, pic, H, hat ? [.05, .035, .025] : mean); }
 
 // Brows: painted ones stay as their ground, hairs stand on it wherever the picture is darker there than the skin around

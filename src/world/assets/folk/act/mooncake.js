@@ -9,7 +9,7 @@ import { Track, dice, smooth } from './track.js'; import { Hand, Prop, Gaze, spo
 const { sin, cos, min, max, PI } = Math, lerp = (a, b, t) => a + (b - a) * t, plus = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], UP = [0, 1, 0], WAY = .70 /* where the blade points: so far to the left of straight ahead */, STEP = PI / 4;
 const mooncake = {
   body: 'sit', live: ['keeps'], *make(me) {
-    const R = dice(me.p.seed * 67 + 9), k = me.b.k, y = me.on.table, z = place(me, .085), C = [-.015, y, z], st = { legs: legs(me, R, 90), lean: new Track([.25, .05]), head: new Track([0, 0]), H: [], C }, H = st.H, nudges = [];
+    const R = dice(me.p.seed * 67 + 9), k = me.b.k, y = me.on.table, z = place(me, .085) + .06 /* a little further on the table than one would eat: she leans over the knife, and from the door it is seen past what stands on the stove */, C = [-.015, y, z], st = { legs: legs(me, R, 90), lean: new Track([.25, .05]), head: new Track([0, 0]), H: [], C }, H = st.H, nudges = [];
     // The knife: how deep (0: on the top of the cake, 1: through), drawn back by so much, lifted by so much. Its tip sinks first, the handle follows.
     const g = grip(me.b, 1, 'knife'), knife = (deep, back = 0, up = 0) => { const a = lerp(.20, .07, deep), e = lerp(CAKE.top + .035 * .20 + .001, CAKE.plate + CAKE.past * .07, deep), Y = [sin(WAY) * cos(a), -sin(a), cos(WAY) * cos(a)]; return spot(me, 1, { g, roll: PI, at: plus(plus(C, UP, e + CAKE.edge * cos(a) + up), Y, -CAKE.mid - back), Y, Z: UP, own: .5, loose: [[Y, .25]] }); };
     // The left hand has the plate by its rim, thumb on top; f: the angle there, a quarter turn is straight to her left

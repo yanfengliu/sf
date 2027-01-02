@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { gMaterial } from '../../../engine/materials.js';
 import { compiled } from '../../../engine/common.js';
-import { FILMED } from './cast.js';
+import { FILMED, lines } from './cast.js';
 import { ROW } from './pose.js';
 import { SIZE } from './leather.js';
 import * as glove from './fine.glove.js';
@@ -57,16 +57,16 @@ export class Fine {
   constructor(draw) { this.draw = draw; this.glove = new Hands(draw, GLOVE); this.skin = new Hands(draw, SKIN(draw)); this.kinds = [this.glove, this.skin]; }
   // Whoever wears gloves and comes near gets them made in good time, and whoever comes nearer still gets hands: one body after the other, the nearest first.
   ahead(list) {
-    const { glove, skin } = this; let next = null; for (const p of list) { if (!p.v.hands) continue; if (p.gloves) { if (p.far < 40) { glove.near(p); if (glove.wants(p.v.k)) glove.set(p.v); } } else if (p.slot >= 0 && p.far < SOON) { skin.near(p); if ((!next || p.far < next.far) && skin.wants(p.v.k)) next = p; } }
+    const { glove, skin } = this; let next = null; for (const p of list) { if (!p.v.hands) continue; if (p.gloves) { if (p.far < 40) { glove.near(p); if (glove.wants(p.v.k)) glove.set(p.v); } } else if (p.slot >= 0 && p.far < SOON * lines(this.draw, p)) { skin.near(p); if ((!next || p.far < next.far) && skin.wants(p.v.k)) next = p; } }
     if (next && !skin.busy) skin.set(next.v);
   }
   tidy(now = performance.now()) { for (const k of this.kinds) k.tidy(now); }
   // For stills: waits until they are there, all of them at once and nothing half faded in.
-  async settle(list) { for (const k of this.kinds) k.forget(); this.ahead(list); for (const p of list.filter(p => p.v.hands && !p.gloves && p.slot >= 0 && p.far < SOON).sort((a, b) => a.far - b.far).slice(0, 8)) this.skin.set(p.v); const end = performance.now() + LIMIT; await soon(Promise.all(this.kinds.flatMap(k => [k.begun, ...[...k.sets.values()].map(s => s.made)])), end - performance.now()); for (const k of this.kinds) for (const s of k.sets.values()) s.t0 = -1e6; }
+  async settle(list) { for (const k of this.kinds) k.forget(); this.ahead(list); for (const p of list.filter(p => p.v.hands && !p.gloves && p.slot >= 0 && p.far < SOON * lines(this.draw, p)).sort((a, b) => a.far - b.far).slice(0, 8)) this.skin.set(p.v); const end = performance.now() + LIMIT; await soon(Promise.all(this.kinds.flatMap(k => [k.begun, ...[...k.sets.values()].map(s => s.made)])), end - performance.now()); for (const k of this.kinds) for (const s of k.sets.values()) s.t0 = -1e6; }
   // The finer hands of somebody, or null as long as there are none and wherever they would not show: then the body draws its own.
-  of(p) { if (!(p.slot >= 0) || !p.v.hands || !p.gloves && !(p.far < NEAR[1])) return null; const k = p.gloves ? this.glove : this.skin, s = p.gloves ? k.set(p.v) : k.sets.get(p.v.k); if (!s?.geo || k.state !== 2) return null; s.used = performance.now(); return s; }
+  of(p) { if (!(p.slot >= 0) || !p.v.hands || !p.gloves && !(p.far < NEAR[1] * lines(this.draw, p))) return null; const k = p.gloves ? this.glove : this.skin, s = p.gloves ? k.set(p.v) : k.sets.get(p.v.k); if (!s?.geo || k.state !== 2) return null; s.used = performance.now(); return s; }
   // How much of the pixels they have; the body's own hands have the rest.
-  share(p, s) { return p.gloves ? 1 : Math.max(.001, Math.min(1, (NEAR[1] - p.far) / (NEAR[1] - NEAR[0]), (performance.now() - s.t0) / 400)); }
+  share(p, s) { return p.gloves ? 1 : Math.max(.001, Math.min(1, (NEAR[1] - p.far / lines(this.draw, p)) / (NEAR[1] - NEAR[0]), (performance.now() - s.t0) / 400)); }
   begin(kind) { for (const k of this.kinds) k.begin(kind); }
   put(kind, p, s, f, light = null) { (p.gloves ? this.glove : this.skin).put(kind, p, s, f, light); }
 }

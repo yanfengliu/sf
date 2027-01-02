@@ -26,6 +26,8 @@ async function open(engine) {
 }
 // Each close slot still holds two large pictures of each kind. Make
 // smaller groups so one arrival needn't clear all 28 layers at once.
+// What counts for who is near are the dots somebody is drawn with: in the pictures of a film with 2160 lines people are as large at eight metres as on a screen at four, and heads and hands have to stand up to as much. How many times nearer somebody is in this sense. p.keen: made for a film, with painted hair that would not do at any size: so many times nearer still
+export const lines = (draw, p) => draw.engine?.shutter || performance.now() - (draw.filmed ?? -1e9) < 60000 ? Math.min(2, Math.max(1, (draw.engine?.h ?? 0) / 1080)) * (p.keen ?? 1) : 1;
 export const CLOSE = [2, 4, 4, 4], PLACES = CLOSE.reduce((s, n) => s + n, 0), WITHIN = 9, FILMED = 40; // PLACES: for how many bodies there are large pictures at a time; WITHIN: metres of an ordinary lens from which on they are asked for; FILMED: of how many bodies heads and hands of their own are kept during a film
 // From where on large pictures come in. Where more bodies are near than there are places, that is at the first who has none: whoever has the last place has given up all of it by the time somebody else takes it, and nobody's clothes change from one picture to the next.
 export function reaches(list) { const D = new Map(); for (const p of list) if (p.far < WITHIN && !(D.get(p.v.k) <= p.far)) D.set(p.v.k, p.far); return D.size > PLACES ? [...D.values()].sort((a, b) => a - b)[PLACES] : WITHIN; }
