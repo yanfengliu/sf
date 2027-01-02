@@ -13,3 +13,15 @@ Measured: outlines from the open map and the city's list; roads, walks, houses, 
 Weak: residents use only the pieces of `play.json`, so no child plays here yet; the pieces stand on the drawn ground but their floor is not flattened on a slope (towers reach 35 cm into the ground).
 
 Check: `node regions/grounds/play/test.mjs` (no piece or fence panel in a road, house, trunk or shrub, on another or outside its ground).
+
+## Golf courses (row 56 of docs/work/not-built.md, 1 January 2027)
+
+The courses of the open map inside the city: 161 fairways and 22 roughs repainted with grass of their own, 199 greens with a collar and crossed mowing stripes, 433 tee boxes raised 10 cm, 522 bunkers cut 28 cm into the ground with raked sand, 199 flags that wave over their cups, 733 tee markers, 511 rakes, 125 hole boards, 106 posts at 150 yards. Cart paths are the ground's own paths (all 221 of the map are highways too).
+
+Code: `golf/lay.mjs` (bake → `golf/plan.js`, outlines in a few letters each, `golf/pack.js`), `golf/expand.js` (ground and things), `golf/kit.js`, `golf/open.js`.
+
+Measured: every outline, pin and line of play from the open map. By rule: collar 1.1 m round each green; mowing along the line of play; tee markers across it, colour by the length of the hole; one rake in each bunker large enough; a board at the back tee; a post at 137 m from the middle of the green. Guessed: depth of bunkers, height of tees, colours of grass, flags, markers, boards. No photograph was looked at.
+
+Weak: greens are flat on the terrain, without contour of their own; a bunker's face is straight down, without an overhanging lip of turf; 50 bunkers have a trunk of the laser scan or a way somewhere in them and are left as they are; nobody plays golf yet.
+
+Check: `node regions/grounds/golf/test.mjs` (no flag, marker, rake, board or post in a road, house, trunk or shrub, or outside its green, tee or bunker).
