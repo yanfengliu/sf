@@ -25,6 +25,7 @@ const SP = {
   bay: { h: [4.4, 7.6, 10.4, 12.6], r: 0.46, lim: [4.4, 15] }, bronze: { h: [4.0, 7.0, 9.4, 11], r: 0.42, lim: [3, 12] }, yew: { h: [2.9, 4.6, 6.0, 6.8], r: 0.20, lim: [2, 9] }, cypress: { h: [4.4, 9.5, 14, 19], r: 0.40, lim: [5, 33] }, pine: { h: [4.4, 9.5, 15, 20], r: 0.30, lim: [6, 36] }, redwood: { h: [5.5, 12, 20, 28], r: 0.18, lim: [6, 42] },
   eucalyptus: { h: [6.0, 13, 21, 30], r: 0.25, lim: [9, 52] }, cordyline: { h: [3.0, 5.0, 6.4, 7.0], r: 0.22, lim: [2.2, 8.5] }, fanpalm: { h: [5, 10, 15, 18], r: 0.12, lim: [3.5, 21] }, phoenix: { h: [5, 7, 9, 12], r: 0.5, lim: [4, 16] },
   poplar: { h: [6, 12, 20, 28], r: 0.135, lim: [5, 32] }, stonepine: { h: [4, 8, 12.5, 16], r: 0.44, lim: [3, 20] }, willow: { h: [4.5, 8, 11, 13], r: 0.52, lim: [3.6, 15] }, mayten: { h: [3.4, 5.8, 7.8, 9.2], r: 0.42, lim: [2.6, 11] }, // new kinds at the end: the others keep their numbers
+  oldpollard: { h: [4.2, 4.8, 5.2, 5.4], r: 1.0, lim: [4, 6.6] }, // only planted by hand (regions/golden-gate-park/concourse.trees.js); its name has to be in the list of the file
 };
 const IDS = Object.keys(SP);
 // First match wins. Everything the inventory lists goes to the nearest model by leaf, density and habit; the number scales height.
