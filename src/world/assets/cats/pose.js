@@ -96,12 +96,12 @@ export const curl = {
   tail: [[24, 26, -146], [72, 12, -152], [120, 10, -124], [146, 10, -70], [150, 10, -8], [132, 10, 46]] };
 // Asleep in a ring on a blanket that gives way (nest.js): on its right side, the back a round arc away from whoever looks from its left, the head on the blanket between the fore paws with the face outwards, the hind feet before the belly, the tail round them with its tip on a foot. y = 0 is the blanket where nobody lies
 export const ring = {
-  asleep: true,
+  asleep: true, flesh: { paws: [0.7, 0.86], soles: false, muzzle: 0.9, ruff: 1.16 },
   bed: { at: (x, y, z) => y + nest(x, z), gap: 2, sag: 7, apart: true },
   hips: { at: [-20, 38, -66], turn: [-74, 0, 60] }, chest: { turn: [40, 4, 46] }, arch: [10, 0],
   head: { at: [116, 38, 78], turn: [102, 15, 15] }, neck: [0.4, 0.15, 0.6],
-  foreR: { paw: [104, 11, 124], way: [1, -0.1, 0.25], up: [0, 1, 0], bend: [-0.5, 0.1, -0.8], toes: 12 },
-  foreL: { paw: [108, 15, 28], way: [1, -0.22, -0.1], up: [0, 1, 0.12], bend: [-1, 0.05, 0.1], toes: 20, slide: [1, -1, 0] },
+  foreR: { paw: [92, 9, 119], way: [1, -0.06, 0.02], up: [0, 1, 0], bend: [-0.5, 0.1, -0.8], toes: 7 },
+  foreL: { paw: [99, 12, 33], way: [1, -0.13, 0.03], up: [0, 1, 0.1], bend: [-1, 0.05, 0.1], toes: 9, slide: [1, -1, 0] },
   hindR: { paw: [92, 9, -72], way: [0.28, -0.03, 0.95], up: [0, 1, 0.1], bend: [0.5, -0.2, 1], toes: 8 },
   hindL: { paw: [70, 23, -96], way: [0.66, -0.16, 0.73], up: [0.1, 1, 0.1], bend: [0.4, -0.1, 1], toes: 10 },
   tail: [[46, 30, -112], [74, 22, -128], [104, 14, -118], [126, 10, -86], [134, 10, -46], [130, 14, -12], [115, 27, 5]] };

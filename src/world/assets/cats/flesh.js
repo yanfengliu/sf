@@ -3,9 +3,9 @@
 import { B, NAMES, REST, TILT, about, blend, deep, dirOfHead, inv, mul, ofHead, turn } from './bones.js';
 
 const { hypot, min, max, abs, sqrt, exp } = Math, HEAD = about(1, 0, 0, TILT), BACK = [0, -0.25, -1], DOWN = [0, -1, -0.25];
-// K: { fat, jowl, limb }: how round it is, how broad its cheeks are, how stout its legs are
+// K: { fat, jowl, limb }: how round it is, how broad its cheeks are, how stout its legs are. From a pose (pose.js, flesh): paws: [fore, hind] how big its paws are against those it stands on: folded in sleep they are small and flat; soles: false: no bare pads, where nobody sees a paw from below; muzzle: how broad the cushions of its whiskers are; ruff: how long the hair of cheek and thigh is
 export function flesh(K = {}) {
-  const { fat = 1, jowl = 1, limb = 1 } = K, l1 = limb, l2 = 0.5 + 0.5 * limb, L = [], two = f => { for (const m of [1, -1]) f(m, m > 0 ? 'L' : 'R'); }; let g = 0, G = 0, leg = 0, limb_ = 0;
+  const { fat = 1, jowl = 1, limb = 1, paws = null, soles = true, muzzle = 1, ruff = 1 } = K, l1 = limb, l2 = 0.5 + 0.5 * limb, L = [], two = f => { for (const m of [1, -1]) f(m, m > 0 ? 'L' : 'R'); }; let g = 0, G = 0, leg = 0, limb_ = 0;
   const group = k => { g++; G = k; }; // what follows is joined among itself with its own k, and then as a whole to all before it with this one
   const egg = (bone, k, c, r, o = {}) => { const [a, b, t] = Array.isArray(bone) ? bone : [bone, bone, 0]; L.push({ egg: true, leg, limb: limb_, g, G, a: B[a], b: B[b], t, k, c, r, q: o.q ?? [0, 0, 0, 1], hair: o.hair ?? 18, comb: o.comb ?? BACK, ...o }); };
   const rod = (bone, k, p, q, r0, r1, o = {}) => { const [a, b] = Array.isArray(bone) ? bone : [bone, bone]; L.push({ egg: false, leg, limb: limb_, g, G, a: B[a], b: B[b], t: 0, k, p, q: q, r0, r1, hair: o.hair ?? 18, comb: o.comb ?? BACK, ...o }); };
@@ -42,7 +42,7 @@ export function flesh(K = {}) {
     // ---- hind leg
     limb_ = m > 0 ? 2 : 4;
     group(26); egg('pelvis', 0, F(21, 214, -108), [16, 21, 34], { q: rx(8), hair: 22 }); // rump
-    rod(['pelvis', 'fem' + s], 14, F(24, 197, -110), F(35.5, 130, -80), 27, 15.5, { hair: 20, comb: DOWN }); rod(['pelvis', 'tib' + s], 15, F(21, 194, -145), F(33, 118, -102), 21, 13.5, { hair: 20, comb: DOWN }); egg('fem' + s, 14, F(31, 158, -110), [18, 36, 32], { q: rx(-22), hair: 20, comb: DOWN }); // thigh: before, behind, outside
+    rod(['pelvis', 'fem' + s], 14, F(24, 197, -110), F(35.5, 130, -80), 27, 15.5, { hair: 20, comb: DOWN }); rod(['pelvis', 'tib' + s], 15, F(21, 194, -145), F(33, 118, -102), 21, 13.5, { hair: 20 * ruff, comb: DOWN }); egg('fem' + s, 14, F(31, 158, -110), [18, 36, 32], { q: rx(-22), hair: 20 * ruff, comb: DOWN }); // thigh: before, behind, outside
     egg('tib' + s, 11, F(35.5, 119, -75), [11, 13, 11], { hair: 13, comb: [0, -0.5, -0.87] }); // knee: the hair of the thigh runs on over it and down the shin
     rod(['tib' + s, 'loinF'], 18, F(31, 134, -70), F(22, 156, -34), 9, 13, { hair: 22, comb: [m * 1.1, -0.7, -0.1], soft: 1 }); rod(['fem' + s, 'loinB'], 18, F(26, 150, -78), F(16, 170, -52), 14, 16, { hair: 22, comb: [m * 0.7, -0.8, -0.3], soft: 1 }); // the fold of skin from the knee to the belly
     group(9); rod(['tib' + s, 'tib' + s], 0, F(35, 115, -78), F(32, 82, -128), 12.6 * l2, 8.4 * l1, { hair: 13, comb: [0, -0.7, -0.7] }); rod(['tib' + s, 'met' + s], 0.8, F(32, 82, -128), F(30, 60, -161), 8.4 * l1, 7.4 * l1, { hair: 11, comb: [0, -0.7, -0.6] }); rod('tib' + s, 9, F(33, 110, -97), F(31, 82, -140), 11, 5, { hair: 13, comb: [0, -0.7, -0.6] }); // shank with its calf
@@ -51,15 +51,19 @@ export function flesh(K = {}) {
   });
   // toes: four, the middle two ahead of the others; under them the pads
   function paw(up, toes, m, x, z, g) { const foot = (z ? 4 : 2) + (m > 0 ? 0 : 1);
-    [[-12.7, 114, 4.7], [-4.5, 121.5, 5.1], [4.5, 121.5, 5.1], [12.7, 114, 4.7]].forEach(([dx, dz, r]) => { const X = m * x + dx * g, Z = dz + z, o = { hair: 4.2, comb: [0, -0.6, 1], toe: 1, foot }; rod([up, toes], 2.6, [m * x + dx * 0.72, 12, Z - 15], [X, 11, Z - 4], r * 1.05, r * 1.12, o); rod(toes, 0.8, [X, 10.6, Z - 4], [X + dx * 0.04, 6.4, Z + 3.4], r * 1.1, r * 1.06, o); egg(toes, 0.8, [X, 9.6, Z - 0.6], [r * 1.1, r * 1.14, r * 1.5], o); egg(toes, 0.9, [X, 2.75, Z + 1.2], [r * 0.5, 2.65, r * 0.7], { hair: 0, comb: DOWN, pad: 1, foot }); });
-    egg([up, toes, 0.5], 3, [m * x, 10.8, 99 + z], [12 * g, 7.8, 7.6 * g], { hair: 5, comb: [0, -1, -0.15], foot }); egg(toes, 1.4, [m * x, 3.1, 102.2 + z], [6 * g, 3.1, 4.1 * g], { hair: 0, comb: DOWN, pad: 1, foot }); for (const e of [-1, 1]) egg(toes, 1.4, [m * x + e * 5.1 * g, 3, 100.2 + z], [2.8, 3, 3.3], { hair: 0, comb: DOWN, pad: 1, foot }); // the ball of the paw in fur, and under it the big pad
+    [[-12.7, 114, 4.7], [-4.5, 121.5, 5.1], [4.5, 121.5, 5.1], [12.7, 114, 4.7]].forEach(([dx, dz, r]) => { const X = m * x + dx * g, Z = dz + z, o = { hair: 4.2, comb: [0, -0.6, 1], toe: 1, foot, tip: 1 }; rod([up, toes], 2.6, [m * x + dx * 0.72, 12, Z - 15], [X, 11, Z - 4], r * 1.05, r * 1.12, o); rod(toes, 0.8, [X, 10.6, Z - 4], [X + dx * 0.04, 6.4, Z + 3.4], r * 1.1, r * 1.06, o); egg(toes, 0.8, [X, 9.6, Z - 0.6], [r * 1.1, r * 1.14, r * 1.5], o); egg(toes, 0.9, [X, 2.75, Z + 1.2], [r * 0.5, 2.65, r * 0.7], { hair: 0, comb: DOWN, pad: 1, foot, tip: 1 }); });
+    egg([up, toes, 0.5], 3, [m * x, 10.8, 99 + z], [12 * g, 7.8, 7.6 * g], { hair: 5, comb: [0, -1, -0.15], foot, tip: 1 }); egg(toes, 1.4, [m * x, 3.1, 102.2 + z], [6 * g, 3.1, 4.1 * g], { hair: 0, comb: DOWN, pad: 1, foot, tip: 1 }); for (const e of [-1, 1]) egg(toes, 1.4, [m * x + e * 5.1 * g, 3, 100.2 + z], [2.8, 3, 3.3], { hair: 0, comb: DOWN, pad: 1, foot, tip: 1 }); // the ball of the paw in fur, and under it the big pad
   }
-  leg = 0; limb_ = 0; skull(egg, rod, two, jowl, group);
+  if (paws) for (const p of L) { // the paws drawn together towards wrist and ball, and pressed flat from the back of the paw
+    if (!p.foot || p.foot > 3 && !p.tip) continue; const m = p.foot % 2 ? -1 : 1, hind = p.foot > 3, g = paws[hind ? 1 : 0], W = hind ? [m * 30, 14, -137] : [m * 34, 32, 92], n = [0, 0.62, 0.785], to = q => { const d = [q[0] - W[0], q[1] - W[1], q[2] - W[2]], a = (d[1] * n[1] + d[2] * n[2]) * 0.14; return d.map((v, i) => W[i] + g * (v - n[i] * a)); };
+    if (p.egg) { p.c = to(p.c); p.r = [p.r[0] * g, p.r[1] * g * 0.92, p.r[2] * g * 0.94]; } else { p.p = to(p.p); p.q = to(p.q); p.r0 *= g * 0.95; p.r1 *= g * 0.95; } }
+  if (!soles) for (const p of L) if (p.pad) { delete p.pad; p.hair = 3.4; }
+  leg = 0; limb_ = 0; skull(egg, rod, two, jowl, group, muzzle, ruff);
   return L.map(p => ({ ...p, R: p.egg ? max(...p.r) : hypot(p.p[0] - p.q[0], p.p[1] - p.q[1], p.p[2] - p.q[2]) / 2 + max(p.r0, p.r1) }));
 }
 
 // The head, in its own frame (middle between the eyes, z to the nose).
-function skull(egg, rod, two, jowl, group) {
+function skull(egg, rod, two, jowl, group, muzzle = 1, ruff = 1) {
   const e = (k, c, r, o = {}) => { if (!o.nose && !o.cut) { const top = deep(c[1] + r[1]), low = deep(c[1] - r[1]); c = [c[0], (top + low) / 2, c[2]]; r = [r[0], (top - low) / 2, r[2]]; } return egg(o.bone ?? 'head', k, ofHead(...c), r, { hair: 8, ...o, q: mul(HEAD, o.q ?? [0, 0, 0, 1]), comb: dirOfHead(...(o.comb ?? [0, 0.5, -1])), from: NOSE, face: 1 }); }, lower = (q, o) => o.nose || o.cut ? q : [q[0], deep(q[1]), q[2]], d = (k, a, b, r0, r1, o = {}) => rod(o.bone ?? 'head', k, ofHead(...lower(a, o)), ofHead(...lower(b, o)), r0, r1, { hair: 8, ...o, comb: dirOfHead(...(o.comb ?? [0, 0.5, -1])), from: NOSE, face: 1 }), ax = (x, y, z, a) => about(x, y, z, a);
   group(12); e(0, [0, 7.5, -27], [32, 26, 34], { hair: 8.5 }); // brain case
   e(12, [0, 13.5, -8.5], [21, 15.5, 16.5], { hair: 6.3 }); // round forehead, which leans back from the eyes on
@@ -68,15 +72,15 @@ function skull(egg, rod, two, jowl, group) {
   two(m => {
     e(9, [m * 16.5, 12.5, -2], [10.5, 7, 9], { hair: 5.5, comb: [m * 0.35, 0.8, -0.6] }); // brow
     e(13, [m * 30.5, 6, -22], [13, 12, 15], { hair: 9.5, comb: [m * 0.45, 0.35, -0.9] }); // temple, from the brow to the ear
-    e(12, [m * 30, -6.5, -19], [14, 14.5, 19], { hair: 13.5, comb: [m * 0.6, -0.15, -1] }); // cheek bone
-    e(12, [m * 21 * jowl, -20.5, -15], [14 * jowl, 12.5, 17], { hair: 17, comb: [m * 0.5, -0.45, -1] }); // chewing muscle, jowl
+    e(12, [m * 30, -6.5, -19], [14, 14.5, 19], { hair: 13.5 * ruff, comb: [m * 0.6, -0.15, -1] }); // cheek bone
+    e(12, [m * 21 * jowl, -20.5, -15], [14 * jowl, 12.5, 17], { hair: 17 * ruff, comb: [m * 0.5, -0.45, -1] }); // chewing muscle, jowl
     e(8, [m * 9.3, -12, 11], [6.2, 7.6, 10.5], { hair: 4, comb: [m * 0.7, 0.1, -1] }); // from the nose to under the eye
     e(10, [m * 30, 14, -33], [14, 10.5, 11.5], { hair: 6.5, comb: [m * 0.5, 0.45, -0.8] }); // foot of the ear
     e(5, [m * EYE_X, 0, -2.2], [12.1, 12.1, 12.1], { hair: 3, comb: [m * 0.5, 0.2, -1], lid: 1 }); // the eyeball under its lids
   });
   e(8, [0, -31, 0], [13.5, 8, 18], { hair: 7, comb: [0, -0.4, -1] }); // lower jaw
   group(1.6); e(0, [0, -30.6, 17], [8.2, 6.4, 7.6], { bone: 'jaw', hair: 5, comb: [0, -0.7, -0.6], low: 1 }); two(m => d(3, [m * 3, -29.6, 18], [m * 13.5, -27, 4], 5.6, 6, { bone: 'jaw', hair: 5, comb: [m * 0.3, -0.6, -0.8], low: 1 })); // chin and lower lip: a clear line where they meet the upper lip
-  group(2.2); two(m => { e(0.6, [m * 6.7, -19.6, 22.8], [7.6, 7.7, 9.2], { hair: 4, comb: [m * 0.9, -0.35, -0.7], upper: m }); e(4, [m * 11.3, -20.2, 14.6], [7.3, 7.8, 10.6], { hair: 4.5, comb: [m * 0.9, -0.3, -0.8], upper: m }); }); // cushions the whiskers stand in, over the lips
+  group(2.2); two(m => { e(0.6, [m * 6.7 * muzzle, -19.6, 22.8 - 12 * (1 - muzzle)], [7.6 * muzzle, 7.7 * muzzle, 9.2], { hair: 4, comb: [m * 0.9, -0.35, -0.7], upper: m }); e(4, [m * 11.3 * muzzle, -20.2, 14.6], [7.3 * muzzle, 7.8 * muzzle, 10.6], { hair: 4.5, comb: [m * 0.9, -0.3, -0.8], upper: m }); }); // cushions the whiskers stand in, over the lips
   group(1.1); e(0, [0, -11.4, 29.5], [5.2, 3.7, 4.8], { hair: 0, nose: 1, q: ax(1, 0, 0, 0.35) }); two(m => e(1.7, [m * 4, -13, 28.6], [2.7, 2.7, 4], { hair: 0, nose: 1 })); e(1.8, [0, -15.8, 29.3], [2.2, 3.3, 3.6], { hair: 0, nose: 1 }); // leather of the nose with its two wings
   two(m => { e(0.5, [m * 3.2, -13.9, 33.3], [1.35, 1.7, 3], { cut: 1 }); d(0.4, [m * 3.9, -13.4, 32.7], [m * 7, -11.6, 28.4], 0.85, 0.55, { cut: 1 }); }); d(0.6, [0, -14.6, 34.4], [0, -19, 32.6], 0.45, 0.5, { cut: 1 }); // nostrils with their slits, the groove between them
 }
