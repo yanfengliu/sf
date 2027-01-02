@@ -135,9 +135,9 @@ export class Water {
     }
     const dt = this.last === undefined ? 0 : Math.min(0.2, Math.max(0, time - this.last)); this.last = time; const f = this.pFoam.uniforms, a = this.foam[this.flip], b = this.foam[this.flip ^= 1]; f.tOld.value = a.texture; f.uKeep.value.set(Math.exp(-dt / 2.2), Math.min(dt, 0.025)); this.pFoam.render(r, b); this.u.tFoam.value = b.texture; this.u.uGust.value.set(time * 4.5, 0); for (const l of this.beaches) l.update(time);
   }
-  // Boats under way: position, course and speed now, and how much the course has bent.
+  // Boats under way: position, course and speed now, and how much the course has bent. There is room for 16: the nearest, counted in their own lengths, so that a ferry leaves its wake four times as far away as a yacht.
   wakes(boats, clock) {
-    const past = this.past ??= {}; let n = 0; for (const b of boats) { if (n >= MAXW || b.speed < 0.4) continue; b.state ? Object.assign(past, b.state(clock - 9)) : 0; const turn = Math.atan2(past.ux * b.uz - past.uz * b.ux, past.ux * b.ux + past.uz * b.uz), run = Math.max(4, b.speed * 9); this.u.uWkA.value[n].set(b.x, b.z, b.ux, b.uz); this.u.uWkB.value[n].set(b.speed, b.wake.length, b.wake.beam, -turn / run); n++; } this.u.uWkN.value = n;
+    if (boats.length > MAXW) { const c = this.e.camera.position, near = b => Math.hypot(b.x - c.x, b.z - c.z) / b.wake.length; boats = boats.map(b => [near(b), b]).sort((p, q) => p[0] - q[0]).map(p => p[1]); } const past = this.past ??= {}; let n = 0; for (const b of boats) { if (n >= MAXW || b.speed < 0.4) continue; b.state ? Object.assign(past, b.state(clock - 9)) : 0; const turn = Math.atan2(past.ux * b.uz - past.uz * b.ux, past.ux * b.ux + past.uz * b.uz), run = Math.max(4, b.speed * 9); this.u.uWkA.value[n].set(b.x, b.z, b.ux, b.uz); this.u.uWkB.value[n].set(b.speed, b.wake.length, b.wake.beam, -turn / run); n++; } this.u.uWkN.value = n;
   }
   // How far the wind has come over open water, for a grid of places. dry(x, z): land, pier or hull. outer: the same map for a wider area, used where the wind enters.
   shelter([x0, z0, x1, z1], res, dry, outer = null) {
