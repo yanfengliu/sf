@@ -1,4 +1,5 @@
 // Under sills, bands and cornices no rain runs down to wash a wall, so soot and dust stay there, and less of the sky reaches it: a soft dark edge. It is what sets the parts of a pale front off from each other when the sun stands behind the one who looks. Up to 170 m, where a hand's breadth is a pixel.
+import { rng } from './geo.js';
 import { shade } from './parts.js';
 
 // F: a wall, from s0 to s1 along it. y: lower edge of what stands out over it, long: how far down the dark reaches, k: how much darker the wall is right under the edge. w: { gnd, hi: as the wall has them (geo.js, wall), col: its colour, pen(): sets its material, holes: its openings, fine: near the eye }. free: the edge ends in the open, so the dark thins out towards its ends.
@@ -16,6 +17,12 @@ export const under = (list, s, y) => { let k = 1; for (const q of list) if (s > 
 export function dusts(s0, s1, w, trim, seed) {
   const out = []; if (w.holes.length > 80) return out; const d = 0.26 + 0.14 * ((seed * 37 + 11) % 97) / 96, e = trim ? trim + 0.03 : 0.04, all = w.holes.filter(h => !(h.t || h.s0 < s0 || h.s1 > s1 || h.y1 - h.y0 < 0.5)).sort((a, b) => Math.round((a.y0 - b.y0) * 50) || a.s0 - b.s0); for (let i = 0; i < all.length; i++) { const h = all[i]; let end = h.s1; while (i + 1 < all.length && Math.abs(all[i + 1].y0 - h.y0) < 0.012 && all[i + 1].s0 > end - 0.01 && all[i + 1].s0 - end < 2 * e + 0.02) end = all[++i].s1; out.push({ a: Math.max(s0 + 0.01, h.s0 - e), b: Math.min(s1 - 0.01, end + e), y: h.y0 - (trim ? 0.07 + (w.fine ? 0.55 * trim : 0) : 0.06), long: 0.15 + 0.07 * (((h.seed ?? 0) * 29 + 5) % 31) / 30, d }); }
   return out;
+}
+// The front of something solid that stands out from a wall, like a balcony: rain drips from its cap and draws runs, dust stays right below the cap, and along the lower edge hangs what the water has brought down. One grid whose corners carry the tones, 2.5 mm before the front. D: how far it stands out, w: { col, pen(), seed }.
+export function worn(F, s0, s1, y0, y1, D, w) {
+  const R = rng(w.seed * 433 + Math.round((s1 - s0) * 97) + Math.round(y0 * 31)), H = y1 - y0, g = F.g, n = F.out, S = [s0]; if (s1 - s0 < 0.5 || H < 0.5 || Math.max(s1 + F.s0, y1) > 127) return; while (s1 - S.at(-1) > 0.16) S.push(Math.min(s1, S.at(-1) + 0.05 + 0.24 * R() ** 2)); if (S.at(-1) < s1) S.push(s1); w.pen();
+  const rows = [[0, 0.45, 0.09], [0.05, 1, 0.05], [0.17, 0.85, 0.015], [0.45 * H, 0.45, 0], [H - 0.14, 0.24, 0.005], [H - 0.045, 0.30, 0.06], [H, 0.34, 0.15]], run = S.map((s, i) => i && i < S.length - 1 && R() < 0.42 ? 0.05 + 0.17 * R() ** 1.4 : 0.012 * R()), long = S.map(() => 0.35 + 0.65 * R()), v = rows.map(([e, k, dust], j) => S.map((s, i) => { const fall = j < 2 ? 1 : Math.max(0, 1 - e / H / long[i] * 0.8); g.c = shade(w.col, 1 - run[i] * k * fall - dust * (0.75 + 0.25 * Math.sin(s * 7.1 + w.seed))); const p = F.p(s, y1 - e, D + 0.0025); return g.v(p[0], p[1], p[2], n[0], n[1], n[2], s + F.s0, y1 - e, 0, 0); }));
+  for (let j = 0; j + 1 < v.length; j++) for (let i = 0; i + 1 < S.length; i++) { g.tri(v[j][i], v[j][i + 1], v[j + 1][i + 1]); g.tri(v[j][i], v[j + 1][i + 1], v[j + 1][i]); } g.c = w.col;
 }
 // How far below the top of a wall each kind of cornice ends, how far down it keeps the wall dark, and how much.
 export const CROWN = { bracket: [0.79, 0.34, 0.42], dentil: [0.79, 0.34, 0.42], italian: [1.02, 0.34, 0.42], stick: [0.86, 0.30, 0.40], grand: [1.49, 0.40, 0.42], corbel: [0.61, 0.24, 0.36], tile: [0.61, 0.28, 0.38], plain: [0.35, 0.22, 0.36], mold: [0.35, 0.22, 0.36], eaves: [0.16, 0.46, 0.40], eave: [0.18, 0.46, 0.40], step: [0.09, 0.14, 0.28], coping: [0.10, 0.14, 0.28] };
