@@ -4,7 +4,7 @@ import { DINING, KITCHEN, LIVING } from './plan.js';
 
 const LINEN = '#bfae8c', net = (from, to, more = {}) => ({ y: 2.43, z: 0.060, r: 0.006, from, to, metal: '#b9b3a6', ...more }), pole = (from, to, more = {}) => ({ y: 2.47, z: 0.150, r: 0.011, from, to, ...more }), thin = { y: 1.625, z: 0.075, r: 0.005, from: -0.335, to: 0.325, brackets: [-0.32, 0.31] };
 const HANGS = [
-  { room: LIVING, no: 0, at: [980, 220], n: [0, 1], w: 950, rods: [{ y: 2.47, z: 0.10, from: -0.79, to: 0.76, brackets: [-0.62, 0.62] }], cloth: [{ name: 'tiedA', seed: 0.31, bare: 0.15, tie: { x: -0.600, y: 1.22, hook: [-0.668, 1.255] } }, { name: 'tiedB', seed: 0.77, bare: 0.15, tie: { x: 0.600, y: 1.25, hook: [0.668, 1.285] } }], cover: 0 },
+  { room: LIVING, no: 0, at: [980, 220], n: [0, 1], w: 950, rods: [{ y: 2.47, z: 0.10, from: -0.79, to: 0.76, brackets: [-0.62, 0.62] }], cloth: [{ name: 'tiedA', seed: 0.31, bare: 0.15, tie: { x: -0.600, y: 1.22, r: 0.0325, hook: [-0.668, 1.255] } }, { name: 'tiedB', seed: 0.77, bare: 0.15, tie: { x: 0.600, y: 1.25, r: 0.0335, hook: [0.668, 1.285] } }], cover: 0 },
   // ^ tied back with ribbons, so that one sees into the room between and below them
   // the bay: one long pole for the linen before both front windows
   { room: LIVING, no: 9, at: [2725, -540], n: [0, 1], w: 950, rods: [net(-0.515, 0.555), pole(-0.53, 2.06, { brackets: [-0.47, 0.765, 2.0] })], cloth: [{ name: 'bayA', seed: 0.13, bare: 0.6 }, { name: 'drapeC', rod: 1, seed: 0.21, bare: 0.3, tone: LINEN }, { name: 'drapeA', rod: 1, seed: 0.44, bare: 0.3, tone: LINEN }], cover: 1 },
