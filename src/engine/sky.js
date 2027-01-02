@@ -88,7 +88,7 @@ export class Sky {
     // sun: where the sun stands, also below the horizon. light: what casts the shadows, the sun or later the moon; every shader knows it as uSun. moon: direction, share of the sun's strength.
     // gain: pictures are kept in numbers of limited fineness, and a street at night is ten thousand times darker than by day. So all light is multiplied by this before it is written, and the exposure knows about it.
     this.light = new THREE.Vector3(0, 1, 0); this.moon = { dir: new THREE.Vector3(0, -1, 0), share: 0 }; this.gain = 1;
-    this.hazeM = new THREE.Vector4(); this.pale = 1; /* how much of its colour the night sky loses */ this.mie = 6; this.mieH = 0.9; this.hazy = 3.2; /* how bright the disc of the setting sun is */ this.glow = 0.009; this.dirty = true; // glow: candela per square metre overhead that come from the city itself
+    this.hazeM = new THREE.Vector4(); this.pale = 1; /* how much of its colour the night sky loses */ this.mie = 6; this.mieH = 0.9; this.glare = 0; this.hazy = 3.2; /* how bright the disc of the setting sun is */ this.glow = 0.009; this.dirty = true; // glow: candela per square metre overhead that come from the city itself
     const f = { type: THREE.HalfFloatType };
     this.tT = rt(256, 64, f); this.tM = rt(32, 32, f); this.tS = rt(384, 192, f); this.tS.texture.wrapS = THREE.RepeatWrapping;
     this.env = rt(512, 256, { mips: true }); this.env.texture.wrapS = THREE.RepeatWrapping;
@@ -117,12 +117,14 @@ export class Sky {
     for (let i = 1; i <= n; i++) { const now = (i / n) ** 2 * L, w = now - was, a = (now + was) / 2; was = now; const h = Math.max(0, Math.sqrt(r * r + a * a + 2 * r * up * a) - RG), dR = Math.exp(-h / 8), dM = 4.44e-3 * Math.exp(-h / this.mieH) * this.mie, dO = Math.max(0, 1 - Math.abs(h - 25) / 15); t[0] += w * (5.9e-3 * dR + 0.79 * dM + 1.1e-3 * dO); t[1] += w * (8.28e-3 * dR + 0.85 * dM + 4.36e-3 * dO); t[2] += w * (13.76e-3 * dR + dM + 1.69e-3 * dO); t[3] += w * (33.1e-3 * dR + 1.22 * dM); }
     const T = t.map(v => Math.exp(-v)); return [(T[0] + T[1]) / 2, T[2], T[3]];
   }
+  // How much a low sun dazzles: 0 as a long lens shows it, a disc one can look into; 1 as a wide lens does, where it is a dot and has to be the brightest thing in the picture all the same.
+  set blaze(v) { if (v !== this.glare) { this.glare = v; this.dirty = true; } }
   // Colour and shape of its disc. low: 0 high in the sky, 1 where one can look into it.
   face(G) {
-    const { uRim: { value: rim }, uDisc: { value: D }, uHalo: { value: H } } = this.disc, y = this.sun.y, el = Math.asin(y) * 180 / Math.PI, low = 1 - THREE.MathUtils.smoothstep(el, 1.5, 7), lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], mid = lum(this.through(y)), level = this.E * G * Math.exp((1 - low) * Math.log(1100 * mid) + low * Math.log(this.hazy * mid ** 0.6));
+    const { uRim: { value: rim }, uDisc: { value: D }, uHalo: { value: H } } = this.disc, y = this.sun.y, el = Math.asin(y) * 180 / Math.PI, low = 1 - THREE.MathUtils.smoothstep(el, 1.5, 7), lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], mid = lum(this.through(y)), level = this.E * G * Math.exp((1 - low) * Math.log(1100 * mid) + low * Math.log(this.hazy * 8 ** this.glare * mid ** 0.6));
     const L = [-1, 0, 1].map(k => { const c = this.through(y + k * D.x), l = lum(c), bright = l / mid; return c.map((v, i) => { const soft = Math.log(c[0] / l) + Math.log(Math.max(v, 1e-9) / c[0]) * [0, [1.5, 0.78, 0.62][k + 1], [1.0, 0.5, 0.4][k + 1]][i] /* its lower edge is seen through the most air: there it turns orange and red */, white = Math.log(0.7 + 0.3 * v / l); /* so bright that film and eye see it nearly white; its full colour would come out lime green */ return Math.log(level * bright) + low * soft + (1 - low) * white; }); });
     // Light that has been scattered on its way is a little paler than what comes straight.
-    { const own = this.light.dot(this.sun) > 0.999 ? low : 0 /* by night the moon stands here */, S = this.sunCol, l = lum(S.toArray()), c = [S.x * 0.96, S.y, S.z * 1.06], p = c.map((v, i) => S.x * (Math.max(v, 1e-9) / S.x) ** [1, 0.64, 0.42][i]), q = l / Math.max(lum(p), 1e-9); H.set(...c.map((v, i) => (v + (p[i] * q - v) * own || 0) * (1 - 0.45 * own /* or the disc would not stand out from it */))); }
+    { const own = this.light.dot(this.sun) > 0.999 ? low : 0 /* by night the moon stands here */, S = this.sunCol, l = lum(S.toArray()), c = [S.x * 0.96, S.y, S.z * 1.06], p = c.map((v, i) => S.x * (Math.max(v, 1e-9) / S.x) ** [1, 0.64, 0.42][i]), q = l / Math.max(lum(p), 1e-9); H.set(...c.map((v, i) => (v + (p[i] * q - v) * own || 0) * (1 - 0.45 * own /* or the disc would not stand out from it */) * 3.5 ** (this.glare * low))); }
     rim[0].set(...L[1]); rim[1].set(...L[2].map((v, i) => (v - L[0][i]) / 2)); rim[2].set(...L[2].map((v, i) => (v + L[0][i]) / 2 - L[1][i])); const near = Math.exp(-Math.max(el, 0) / 2.2); D.y = 0.115 * near; D.z = 0.03 * near; D.w = low * THREE.MathUtils.smoothstep(el, -8, -3);
   }
   // Seconds of wind that clouds and fog have had beyond what the clock of the city says. A film in which hours go by in a second sets it, and they drift while people and birds keep their pace; it is 0 for everybody else.
@@ -151,10 +153,26 @@ export class Sky {
     const px = yield [this.tT, Math.min(255, Math.max(0, Math.floor(x * 256))), Math.min(63, Math.floor(y * 64)), 1, 1], vis = smooth(mu, -0.012, 0.006) * (byMoon ? M.share * rising : 1);
     this.sunCol.set((px[0] + px[1]) / 2, px[2], px[3]).multiplyScalar(this.E * vis * G); this.face(G);
     u.uOzone.value.lerpVectors(AIR.day, AIR.dusk, smooth(-S.y, 0, 0.035)); this.pT.render(r, this.tT); this.pM.render(r, this.tM); this.pS.render(r, this.tS);
-    this.pE.render(r, this.env); this.integrate(yield [this.tS, 0, 0, 384, 192]);
+    this.pE.render(r, this.env); const dome = yield [this.tS, 0, 0, 384, 192]; this.integrate(dome);
     const amb = this.avgUp, s = 1e-3; // per metre
     this.haze.uHazeR.value.set(7.09e-3 * s, 13.76e-3 * s, 33.1e-3 * s, 8000); const m = 4.44e-3 * s * this.mie; this.haze.uHazeM.value.set(m * 0.82, m, m * 1.22, this.mieH * 1000); this.hazeM.copy(this.haze.uHazeM.value);
-    this.haze.uHazeSun.value.copy(this.sunCol); this.haze.uHazeAmb.value.copy(amb).multiplyScalar(0.19).addScaledVector(u.uGlow.value, 7 * this.E); this.plain.uSunCol.value.copy(this.sunCol).divideScalar(G); this.sh.forEach((v, i) => this.plain.uSH.value[i].copy(v).divideScalar(G)); // haze at night is lit from below
+    this.haze.uHazeSun.value.copy(this.sunCol); this.haze.uHazeAmb.value.copy(amb).multiplyScalar(0.19).addScaledVector(u.uGlow.value, 7 * this.E); this.fade(dome); this.plain.uSunCol.value.copy(this.sunCol).divideScalar(G); this.sh.forEach((v, i) => this.plain.uSH.value[i].copy(v).divideScalar(G)); // haze at night is lit from below
+  }
+  // What lies far away fades into the sky behind it. Two colours make the haze: light straight from the sun and light from all around. Worked out for the ground they turn mustard yellow under a low sun, while the sky over the horizon is peach and rose. So with the sun low both are fitted to that sky, all the way round, every part of it weighing the same.
+  fade(p) {
+    const y = this.sun.y, S = THREE.MathUtils.smoothstep, k = (1 - S(y, 0.105, 0.24)) * S(y, -0.044, -0.009); if (!(k > 0)) return;
+    const W = 384, H = 192, { uHazeR, uHazeM, uHazeSun, uHazeAmb } = this.haze, R = uHazeR.value.toArray(), M = uHazeM.value.toArray(), sun = uHazeSun.value.toArray(), amb = uHazeAmb.value.toArray(), flat = Math.hypot(this.light.x, this.light.z), g = 0.76, row = deg => (1 + Math.sqrt(deg / 90)) * H / 2;
+    for (let c = 0; c < 3; c++) {
+      const wR = R[c] / (R[c] + M[c]), wM = 0.92 * M[c] / (R[c] + M[c]); let aa = 0, ab = 0, bb = 0, a1 = 0, b1 = 0;
+      for (let i = 0; i < W; i += 4) {
+        const q = flat * Math.cos((i + 0.5) / W * 2 * Math.PI), pR = 3 / (16 * Math.PI) * (1 + q * q), pM = 3 / (8 * Math.PI) * (1 - g * g) / (2 + g * g) * (1 + q * q) / (1 + g * g - 2 * g * q) ** 1.5; let s = 0, n = 0;
+        for (let j = Math.floor(row(1.2)); j <= Math.ceil(row(3)); j++) { s += p[(j * W + i) * 4 + c]; n++; }
+        const sky = s / n * this.E; if (!(sky > 0)) continue; const a = (wR * pR + wM * pM) / sky, b = (wR + wM) / sky; aa += a * a; ab += a * b; bb += b * b; a1 += a; b1 += b;
+      }
+      const det = aa * bb - ab * ab; if (!(det > 0)) return; let s = (a1 * bb - b1 * ab) / det, m = (aa * b1 - ab * a1) / det; if (s < 0) { s = 0; m = b1 / bb; } if (m < 0) { m = 0; s = a1 / aa; }
+      sun[c] += (s - sun[c]) * k; amb[c] += (m - amb[c]) * k;
+    }
+    uHazeSun.value.fromArray(sun); uHazeAmb.value.fromArray(amb);
   }
   // Light on shaded surfaces is a little warmer than the sky model alone gives: measured shade in photographs sits near 11,000 K, the model's near 14,500 K.
   // Project the sky onto order-2 spherical harmonics (irradiance form) for ambient light.
