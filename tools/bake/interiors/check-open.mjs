@@ -8,7 +8,7 @@ import { openings } from '../../../src/world/buildings/openings.js';
 import { build } from '../../../src/world/buildings/house.js';
 import { layout } from '../../../src/world/interiors/inside.js';
 import { cell } from '../../../src/world/interiors/cell.js';
-import { M, chanceOf } from '../../../src/world/interiors/looks.js';
+import { M } from '../../../src/world/interiors/looks.js'; import { drapeOf } from '../../../src/world/buildings/within.js';
 import { UV } from '../../../src/world/interiors/pen.js';
 import { TABLE as T } from '../../../src/world/interiors/cell.js';
 import { DOWN, SPELL, UP, blown, lowest, packed, unpacked } from '../../../src/world/interiors/draught.js';
@@ -30,7 +30,7 @@ function trisNear(P, idx, m, at, r) { const out = [], p = i => [P[i * 3], P[i * 
 
 // ---- holes. kind of the frame -> least share of the window that must be free when it stands open
 // Drapes keep what their share of the window is; stairs, and furniture that stands before a window, are left out.
-const LEAST = { 1: 0.35, 2: 0.6, 3: 0.33, 5: 0.14 }, NAMES = { 1: 'sash', 2: 'casement', 3: 'slider', 5: 'three-part' }, seen = {}, STEP = 11, before = (L, id, w, s) => L.F.pieces.some(p => { if (p.room !== id || p.kind === 'curtain' || p.kind === 'lamp' || (p.y ?? 0) + (p.kind === 'bed' ? 1300 : p.h) < w.sill - 150 /* something may stand on it */) return false; const u = (p.at[0] - s.a[0]) * s.t[0] + (p.at[1] - s.a[1]) * s.t[1], e = (p.at[0] - s.a[0]) * s.n[0] + (p.at[1] - s.a[1]) * s.n[1], flat = Math.abs(p.n[0] * s.n[0] + p.n[1] * s.n[1]) > 0.7, a = (flat ? p.w : p.d) / 2, c = (flat ? p.d : p.w) / 2; return e - c < 500 && u > w.s0 - a && u < w.s1 + a; });
+const LEAST = { 1: 0.30 /* a blind that is drawn up still hides the top of a sash that has been let down */, 2: 0.6, 3: 0.33, 5: 0.14 }, NAMES = { 1: 'sash', 2: 'casement', 3: 'slider', 5: 'three-part' }, seen = {}, STEP = 11, before = (L, id, w, s) => L.F.pieces.some(p => { if (p.room !== id || p.kind === 'curtain' || p.kind === 'lamp' || (p.y ?? 0) + (p.kind === 'bed' ? 1300 : p.h) < w.sill - 150 /* something may stand on it */) return false; const u = (p.at[0] - s.a[0]) * s.t[0] + (p.at[1] - s.a[1]) * s.t[1], e = (p.at[0] - s.a[0]) * s.n[0] + (p.at[1] - s.a[1]) * s.n[1], flat = Math.abs(p.n[0] * s.n[0] + p.n[1] * s.n[1]) > 0.7, a = (flat ? p.w : p.d) / 2, c = (flat ? p.d : p.w) / 2; return e - c < 500 && u > w.s0 - a && u < w.s1 + a; });
 for (let i = 3; i < all.length && performance.now() - t0 < 16000; i += 97) {
   const r = all[i]; if (!r || r.gone || r.area * r.h > 9000) continue; const ops = openings(r), L = layout(r, ops, known[i]); if (!L.P.zones?.length) continue; let done = 0;
   for (const [id, room] of L.W) { if (done > 5) break; if (/stair/.test(L.P.zones[id].use)) continue; const wins = room.segs.flatMap(s => s.wins.map(w => ({ w, s }))).filter(({ w, s }) => w.win?.i !== undefined && w.win.shaft === undefined && LEAST[(w.win.frame ?? 1) & 7] && !w.win.ribbed && w.win.cover !== 5 && w.win.cover !== 6 && w.head - w.sill > 700 && w.s1 - w.s0 > 400 && !before(L, id, w, s)); if (!wins.length) continue; done++;
@@ -39,7 +39,7 @@ for (let i = 3; i < all.length && performance.now() - t0 < 16000; i += 97) {
       for (const { w, s } of wins) {
         const kind = (w.win.frame ?? 1) & 7, at = (u, y, e) => { const q = L.P.S.house(s.a[0] + s.t[0] * u + s.n[0] * e, s.a[1] + s.t[1] * u + s.n[1] * e), p = toWorld(r, [q[0], y, q[1]]); return [p[0], y0 + y, p[2]]; }, mid = at((w.s0 + w.s1) / 2, (w.sill + w.head) / 2000, 0), tris = trisNear(P, c.index, c.m, mid, 2).concat(glass); let free = 0, n = 0;
         for (let a = 0; a < STEP; a++) for (let b = 0; b < STEP; b++) { const u = w.s0 + (w.s1 - w.s0) * (a + 0.5) / STEP, y = (w.sill + (w.head - w.sill) * (b + 0.5) / STEP) / 1000; n++; if (!crossed(at(u, y, -(w.win.deep ?? 100) - 120), at(u, y, 200), tris)) free++; }
-        const q = seen[NAMES[kind]] ??= { windows: 0, open: 1, shut: 0 }, share = w.win.cover === 2 ? 1 - (0.28 + 0.42 * chanceOf(w.win.seed, 1)) : 1, got = free / n / share; if (open) { q.windows++; if (got < q.open) { q.open = +got.toFixed(3); q.worst = `${i}/${id}/${w.win.i} level ${lod} cover ${w.win.cover}`; } } else q.shut = Math.max(q.shut, free / n);
+        const q = seen[NAMES[kind]] ??= { windows: 0, open: 1, shut: 0 }, share = w.win.cover === 2 ? 1 - drapeOf(w.win.seed).share : 1, got = free / n / share; if (open) { q.windows++; if (got < q.open) { q.open = +got.toFixed(3); q.worst = `${i}/${id}/${w.win.i} level ${lod} cover ${w.win.cover}`; } } else q.shut = Math.max(q.shut, free / n);
       }
     } L.P.air = undefined; }
 }

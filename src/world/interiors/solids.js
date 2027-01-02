@@ -1,5 +1,7 @@
 // The solid parts of a room: floor, ceiling, walls with their openings, trim, windows as seen from inside, doors and stairs. Plan frame in metres: x along the street, y up from the floor of the storey, z away from the street.
 import earcut from 'earcut';
+import { potOf } from '../buildings/within.js';
+import { rng } from '../buildings/geo.js';
 import { driveSlope } from './drive.js';
 import { under } from './walls.js';
 import { sashKeep, sashLift, sashLock } from './brass.js';
@@ -240,7 +242,14 @@ function windowIn(pen, P, z, s, h, o, H) {
   if (q.w && W < q.w - 0.02) { if (a < 0.02) out.push([a - 0.1, y0, a, y1, D + 0.002]); if (c > s.L / 1000 - 0.02) out.push([c, y0, c + 0.1, y1, D + 0.002]); } // a wall ends at this window: its narrow face seen from the street
   if (!q.shaft) { pen.mat(M.OUTER, sc); for (const [x0, b0, x1, b1, d] of out) pen.quad([x0, b0, d], [x1, b0, d], [x1, b1, d], [x0, b1, d], [0, 0, -1]); }
   if (q.shaft || q.ribbed) { pen.mat(M.VEIL, '#dfe4e2', byte(chanceOf(q.seed ?? 3, 1)), 5, 0, 0); pen.quad([a, y0, D], [c, y0, D], [c, y1, D], [a, y1, D], [0, 0, 1], [[-W / 2, -Y / 2], [W / 2, -Y / 2], [W / 2, Y / 2], [-W / 2, Y / 2]], W / 2, Y / 2); }
+  const pot = lod < 2 && !K && !q.shaft && !q.ribbed && !o.made && q.cover < 5 ? potOf(q.seed ?? 0, q.late === undefined ? q.room ?? 1 : 6, [W / 2, Y / 2]) : null; if (pot) potted(pen, (a + c) / 2 + pot.x * Math.sign(s.t[1] * s.n[0] - s.t[0] * s.n[1]), y0, D + 0.07, pot, q.seed ?? 0);
   glass.mark = pen.n; if (hole) { const free = kind === 2 ? (bits.length > 1 ? 2 * W / Math.max(2, Math.floor(W / 0.62 + 0.5)) : W) * Y * Math.sin(K * 1.22) : (hole[1] - hole[0]) * (hole[3] - hole[2]) * (kind === 5 ? 2 : 1); Object.assign(glass, { bits, hole, air: { k: K, lift: P.air.get(q.i).lift ?? 0, s: Math.min(1, free / (W * Y)) } }); } return glass;
+}
+// A plant on the sill, close to the glass: z is where the sash ends. Flat enough for a net to hang behind it.
+function potted(pen, x, y, z, { r, pot }, seed) {
+  const R = rng(seed * 31 + 5), h = 0.105, e = 0.045, m = z + e + 0.006, n = pen.lod ? 14 : 30; pen.mat(M.CHINA, ['#9c5a3e', '#cfcdc6', '#5c7288'][pot], seed, 90); pen.lathe(x, m, [[e * 0.74, y], [e, y + h], [e * 1.06, y + h + 0.004], [e * 0.94, y + h + 0.002], [e * 0.9, y + h - 0.015]], { n: pen.lod ? 8 : 16 }); pen.mat(M.CARPET, '#3b2d22', 5, 0); pen.disc(x, y + h - 0.015, m, e * 0.9, 1, 8);
+  pen.mat(M.LEAF, ['#4c6b34', '#3d5f38', '#5f7a3e', '#466a4a'][seed & 3], seed, 110); for (let i = 0; i < n; i++) { const t = i * 2.4 + R(), up = (0.15 + 1.75 * (i + 0.5) / n) * r, out = r * (0.30 + 0.62 * Math.sqrt(Math.max(0, 1 - (up / r - 0.9) ** 2)) * (0.6 + 0.4 * R())), cx = x + Math.cos(t) * out, cz = m + Math.sin(t) * Math.min(out, 0.05), cy = y + h + up, l = r * (0.24 + 0.16 * R()), w = l * 0.55, lean = 0.5 + 0.7 * R(), ax = Math.cos(t), az = Math.sin(t) * 0.6, k = Math.hypot(ax, az) || 1;
+    pen.sheet((u, v) => { const q = (v - 0.5) * 2, b = (u - 0.5) * 2 * w * (1 - q * q * 0.85); return [cx + ax / k * q * l * lean - az / k * b, cy + q * l * (1.2 - lean) - q * q * l * 0.25, cz + az / k * q * l * lean + ax / k * b]; }, pen.lod ? 1 : 2, pen.lod ? 2 : 4, { two: true }); }
 }
 // What a raised sash leaves to see: the strips it runs between, on the jambs and at the foot of the opening.
 function tracks(pen, a, c, y0, y1, D, mid) { for (const [x, e] of [[a, 1], [c, -1]]) { pen.box(x, y0, D + 0.0725, x + e * 0.012, y1, D + 0.094, { r: 0.003, skip: e > 0 ? 'LDU' : 'RDU', g: 1 }); pen.box(x, y0, D + 0.0345, x + e * 0.009, mid, D + 0.0395, { skip: e > 0 ? 'LD' : 'RD', g: 1 }); } pen.box(a + 0.012, y0, D + 0.0725, c - 0.012, y0 + 0.007, D + 0.094, { r: 0.002, skip: 'DLR' }); pen.box(a, y0, D + 0.0345, c, y0 + 0.005, D + 0.0395, { skip: 'DLR' }); }
