@@ -127,3 +127,4 @@ Every entry of `regions/*/famous.js` and `src/world/assets/landmarks/`. What a s
 | crissy-field | Marsh with its bridge and boardwalk, promenade with rope fence, the Coast Guard station with its pier |
 | lands-end | Ruins of the Sutro Baths, the cliff behind them with its two tunnels, Seal Rocks, Louis' |
 | built into the page | Golden Gate and Bay Bridge, Alcatraz, Coit Tower, Transamerica Pyramid and the tall towers, Sutro Tower, Ferry Building, Grace Cathedral, Saints Peter and Paul, Ghirardelli Square, the island in the bay |
+| lake-merced | The African Savanna of the zoo (two meadows with fences, giraffe lodge, zebra barn, sunk deck between two pools with its rocks, dead trees, poles for branches) and the zoo's entry houses (shop, tickets, washrooms, education center); what of the zoo is still missing stands in regions/lake-merced/notes.md |
