@@ -56,6 +56,7 @@ serves the published copy at http://localhost:5210. It needs a real graphics car
 - A click selects a house, person, car, bus or tree and says what it is. People and cars have buttons: follow, home, work.
 - F walks at eye height. Doors open when you walk up to them. "Go inside" is on the card of every house.
 - V opens the film desk: planned camera moves, lens, focus, slow motion and events, recorded to a video file ([how](docs/work/film.md)).
+- L, or "Quality" at the bottom right, switches between three levels: prototype is fast and rough, for trying out where a camera flies; browsing is for going about; film shows everything there is, and a view you hold still becomes a photograph with ray tracing. `?level=prototype`, `browse` or `film` in the address does the same.
 - 1 to 9 jump to places. `[` and `]` change the hour. `?t=21.5` in the address starts at half past nine in the evening, `?day=190` on a Saturday.
 
 ## What is measured, and what is made up

@@ -10,7 +10,17 @@ A film is a plan: shots, camera points, a lens, the speed of time and events. Th
 4. Click a dot to change its second, lens, aperture, sharpness, speed of time, lean or brightness. Click a shot to change its length, time of day, day, fades, words, fog, or what has to pass by.
 5. "Record video" writes an MP4 (H.264) into your downloads. "Save" keeps the plan as a file that "Open" and `tools/film.mjs` read. The page remembers the last plan by itself.
 
-`?film=sample` in the address opens a film from `films/` at once. `?film=fog-and-dusk` shows two more things a plan can do: fog that comes in, and a sun that runs.
+`?film=sample` in the address opens a film from `films/` at once, and `&play=1` starts it as soon as the city and its rooms are there. `?film=fog-and-dusk` shows two more things a plan can do: fog that comes in, and a sun that runs.
+
+### Three levels of quality
+
+L, the button at the bottom right or `?level=` in the address chooses one for the whole page (`src/app/levels.js`). "Record video" asks for it too.
+
+| Level | For | Picture | Film |
+| --- | --- | --- | --- |
+| `prototype` | trying out where a camera flies | half as many pixels each way, fine detail only close by | plays without going through beforehand; a recording of 960x540 takes about three times as long as it plays, waits at most 60 ms for what is missing, and has no rays, no measured light out of doors and no running fog |
+| `browse` | going about the city | as sharp as the card manages at an even pace | plays after the city has gone through it once |
+| `film` | the finished thing | every pixel, detail from two and a half times as far; a view held still becomes a photograph of 32 moments with traced rays | as its plan says |
 
 ## Make one without a window
 
