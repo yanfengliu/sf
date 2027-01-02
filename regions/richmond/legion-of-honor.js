@@ -3,7 +3,7 @@ import { PLACE, STY, C, Y, SIDEROW, FRONTROW, BACKROW } from './legion-stone.js'
 import { walls, entablature, rear, roofs, roofThings } from './legion-walls.js';
 import { pavilion } from './legion-front.js';
 import { gateway, gate, plaque } from './legion-gate.js';
-import { floors, paving, loggias, balustrades, portico, porticoThings, pyramid, patterns, columns, COLUMNS } from './legion-court.js';
+import { floors, paving, leaves, loggias, balustrades, portico, porticoThings, pyramid, patterns, columns, COLUMNS } from './legion-court.js';
 import { figures } from './legion-figures.js';
 
 // Legion of Honor in Lincoln Park, 1924: court of honour behind a triumphal gateway, galleries on both sides. The rotunda towards the golf course is a landmark of its own (legion-round.js).
@@ -18,7 +18,7 @@ export default (ctx, near) => {
   const P = patterns(ctx), all = [...COLUMNS.front, ...COLUMNS.side]; columns(G, P, all, near ? ['shaft'] : ['far']); for (const g of [G, F, K, H, B, S, R]) mirror(g);
   if (near) { const a = piece('legion columns, front', { feature: 0.06 }), b = piece('legion columns, right', { feature: 0.06 }), c = piece('legion columns, left', { feature: 0.06 }), d = piece('legion columns, simple', { until: 0.8 / 0.06 }); columns(a, P, COLUMNS.front, ['base', 'capital']); mirror(a); columns(b, P, COLUMNS.side, ['base', 'capital']); reflect(b, c); columns(d, P, all, ['foot', 'block']); mirror(d); }
   // ---- the whole ----
-  paving(G, near); porticoThings(near ? H : G, near); roofThings(G, near);
+  paving(G, near); if (near) leaves(piece('legion leaves', { feature: 0.012 })); porticoThings(near ? H : G, near); roofThings(G, near);
   const W = ctx.thin(); pyramid(G, T, W, near); if (near) { plaque(F); fences(W); }
   if (near) figures(piece('legion figures', { feature: 0.24 }), H, R);
   ctx.put('legion', settle(G, PLACE)); for (const [name, g, opt] of pieces) if (g.n) ctx.put(name, settle(g, PLACE), opt); if (near) ctx.wires('legion fences', settleLines(W, PLACE), { round: true });

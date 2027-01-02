@@ -14,12 +14,12 @@ plain('lhBlock', 'stone', { joint: [1.24, 0.61, 0.026, 0.36], weather: [0.12, 0.
 plain('lhStain', 'stone', { joint: [1.24, 0, 0.012, -0.16], weather: [0.24, 0.42, 0.1, 0], more: [0, 0.08, 0, 0.6, ...RUNS], fine: { ...STONE, bed: 0.45, soot: 0.8, grow: 0.9, lichen: 0.3 } }); // what the rain hits: parapets, tops of cornices, the wall under the columns
 plain('lhCarved', 'stone', { weather: [0.05, 0.1, 0.04, 0], more: [0, 0, 0, 0.4, ...RUNS], fine: { of: 'stone', bed: 0.3, pit: 0.4, sand: 0.6, soot: 0.8, grow: 0.8 } }); // mouldings, capitals, reliefs
 plain('lhShaft', 'stone', { weather: [0.1, 0.24, 0.07, 0], more: [0, 0, 0, 0.5, 121.5, 1.8, 121.5, 4.2], fine: { of: 'stone', bed: 0.35, pit: 0.45, sand: 0.5, soot: 0.5, grow: 0.6, foot: [117.05, 0.9] } }); // shafts of the columns
-plain('lhPave', 'stone', { joint: [0.8, 0.8, 0.008, -0.3], weather: [0.04, 0, 0.03, 0], more: [0, 0.17, 0, 0], fine: { of: 'granite', size: 5, show: 0.6, rub: 0.15, mortar: 0.35, chip: 0.5, grow: 0.16 } }); // slabs of the court
+plain('lhPave', 'stone', { joint: [0.8, 0.8, 0.008, -0.3], weather: [0.04, 0, 0.03, 0], more: [0, 0.17, 0, 0], fine: { of: 'granite', size: 5, show: 0.6, rub: 0.15, mortar: 0.35, chip: 0.5, grow: 0.16, soot: 0.55 } }); // slabs of the court
 win('lhBal', { cell: [0.17, 0.46], open: [0.22, 0.02, 0.78, 0.98], depth: 0.02, glass: '#6f6d66', frame: '#aca799', blinds: 0, lit: 0, tilt: 0, rough: 0.9, kind: 'stone', weather: [0.08, 0.1, 0.05, 0] }); // balusters from far away
 win('lhWin', { cell: [1.31, 3.16], open: [0.045, 0.02, 0.955, 0.985], depth: 0.03, panes: [2, 1], bar: [0.09, 0.02], glass: '#aab4b6', shine: 0.12, frame: '#c9c3ae', row: [0, 1], blinds: 0, lit: 0.08, tilt: 0.01, rough: 0.3, kind: 'stone', weather: [0.03, 0.04, 0, 0] }); // windows with drawn blinds
 win('lhSky', { cell: [0.62, 2.2], open: [0.05, 0, 0.95, 1], depth: 0.01, glass: '#9aa19d', shine: 0.2, frame: '#b9b8ae', blinds: 0, lit: 0.05, tilt: 0.01, rough: 0.35, kind: 'metal', weather: [0.12, 0.1, 0.05, 0] }); // painted roof lights
-plain('lhGranite', 'stone', { weather: [0.05, 0.05, 0.05, 0], more: [0, 0, 0, 0.35, 118.5, 1.1, 118.33, 0.9], fine: { of: 'granite', size: 8, show: 0.85, rub: 0.3, soot: 0.6, grow: 0.25, foot: [116.9, 0.3] } }); // the Thinker's pedestal: coarse, pinkish
-plain('lhBronze', 'metal', { weather: [0.3, 0.4, 0.12, 0], fine: { of: 'bronze', lump: 0.7, green: 0.45, wax: 0.6, soot: 0.3 } });
+plain('lhGranite', 'stone', { weather: [0.05, 0.05, 0.05, 0], more: [0, 0, 0, 0.6, 118.5, 1.25, 118.33, 0.9], fine: { of: 'granite', size: 8, show: 0.85, rub: 0.3, soot: 0.6, grow: 0.25, green: 0.7, foot: [116.9, 0.3] } }); // the Thinker's pedestal: coarse, pinkish
+plain('lhBronze', 'metal', { weather: [0.3, 0.4, 0.12, 0], fine: { of: 'bronze', lump: 0.7, green: 0.6, wax: 0.55, soot: 0.2 } });
 plain('lhCrag', 'rock', { weather: [0.24, 0.2, 0.2, 0] }); // the bronze rock under the Thinker: relief down to a centimetre
 plain('lhCopper', 'metal', { joint: [0, 0.62, 0.012, 0.16], weather: [0.18, 0.3, 0.08, 0] });
 

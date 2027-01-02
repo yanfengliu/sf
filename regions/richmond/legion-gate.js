@@ -1,6 +1,6 @@
 import { mould, shift, arc, ribbon, dentils } from '../../src/world/assets/landmarks/kit.js';
 import { hoop } from '../../src/world/assets/landmarks/parts.js';
-import { ashlar, holed, net, mix, tint } from './kit.js';
+import { ashlar, holed, net, mix, tint, rnd } from './kit.js';
 import { STY, C, Y } from './legion-stone.js';
 import { stone, roundel } from './legion-walls.js';
 
@@ -82,4 +82,6 @@ export function gate(D) {
   D.at();
 }
 // Bronze plaque on the court side of one pier.
-export function plaque(D) { D.at(0, 0, 0, Math.PI); D.use(0x4a4a40, { sty: STY.lhBronze, rough: 0.45 }); D.box(-4.4, 117.9, -46.62, -3.4, 118.45, -46.59, 'k'); D.at(); }
+export function plaque(D) { D.at(0, 0, 0, Math.PI); D.use(0x4a4a40, { sty: STY.lhBronze, rough: 0.45 }); const x0 = -4.4, x1 = -3.4, y0 = 117.9, y1 = 118.45, z = -46.592, e = 0.03; D.box(x0, y0, -46.62, x1, y1, z, 'k');
+  D.use(0x6b6654, { sty: STY.lhBronze, rough: 0.4 }); for (const [a, b, c, d] of [[x0, y0, x1, y0 + e], [x0, y1 - e, x1, y1], [x0, y0 + e, x0 + e, y1 - e], [x1 - e, y0 + e, x1, y1 - e]]) D.box(a, b, z, c, d, z + 0.011, 'k');
+  D.use(0x8a8064, { sty: STY.lhBronze, rough: 0.34 }); [[0.62, 0.034], [0.44, 0.022], [0.8, 0.017], [0.74, 0.017], [0.78, 0.017], [0.36, 0.022]].forEach(([w, h], r) => { const y = y1 - 0.105 - r * 0.071 - h / 2; let x = (x0 + x1 - w) / 2, n = 0; const end = x + w; while (x < end - h * 0.4) { const l = h * (0.42 + 0.3 * rnd(r, n, 31)); if (rnd(r, n, 32) > 0.17) D.box(x, y, z, Math.min(x + l, end), y + h, z + 0.005, 'kb'); x += l + h * 0.22; n++; } }); D.at(); } // letters one cannot read, as from three metres away
