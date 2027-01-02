@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Pages, stretch } from '../../../engine/batch.js';
-import { structure } from './material.js';
+import { compiled } from '../../../engine/common.js';
+import { structure, finest } from './material.js';
 import { Strand } from './lines.js';
 import { styleId } from './styles.js';
 import { retag } from './tags.js';
@@ -56,7 +57,9 @@ export class Works {
     }).sort((a, b) => b.px - a.px);
     for (const w of this.first) this.ask(w, 'far');
   }
-  ask(w, k) { w[k] = { state: 'asked' }; this.busy++; return this.get({ region: w.region, id: w.id, near: k === 'near' }).then(d => { this.busy--; this.land(w, k, d); }, err => { this.busy--; w[k] = { state: 'bad' }; this.bad.set(`${w.region}/${w.id} ${k}`, err); console.error(`[landmarks] ${w.region}/${w.id}, ${k} version:`, err.message); }); }
+  // Near versions whose styles ask for it are drawn by a program of their own. The driver builds it when the first of them is on its way.
+  program() { return this.fine ??= import('./fine.js').then(f => { const m = finest(f); return compiled(this.e.r, m.main).then(() => { this.pages.near.mat = m; }); }).catch(e => { console.error('[landmarks] the near versions stay plain:', e); }); }
+  ask(w, k) { w[k] = { state: 'asked' }; this.busy++; return this.get({ region: w.region, id: w.id, near: k === 'near' }).then(d => { const fine = k === 'near' && d.styles.some(s => s[36] > 0) ? this.program() : null; return fine && (!this.open || this.e.finer > 1) ? fine.then(() => d) : d; }).then(d => { this.busy--; this.land(w, k, d); }, err => { this.busy--; w[k] = { state: 'bad' }; this.bad.set(`${w.region}/${w.id} ${k}`, err); console.error(`[landmarks] ${w.region}/${w.id}, ${k} version:`, err.message); }); }
   land(w, k, d) {
     if (!w.tile && !w.flat) { w.tile = this.ctx.sun.reserve(new THREE.Sphere(new THREE.Vector3(...w.c), w.R), 1, true); } const S = d.styles.map(styleId), T = new Uint8Array(32).fill(w.tile); structure(); // the new styles go to the graphics card
     w[k] = { state: 'coming', S, T, h: this.pages[k].hold(d.position.length / 3, d.index.length, d.ball, d), ball: d.ball, feature: d.feature, until: d.until, on: new Uint8Array(d.start.length), names: d.names, tris: d.index.length / 3, lines: d.lines ? new Strand(this.e, d.lines, 'landmark-lines') : null, flags: d.flags, specials: d.specials, hands: d.hands, lights: d.lights, todo: Object.keys(LAYOUT).concat('index').map(n => [n, d[n], 0]) };
@@ -91,7 +94,7 @@ export class Works {
   async settle(first) {
     const was = this.open; this.open = false; for (let n = 0; n < 4000; n++) {
       const cam = this.e.camera, m = cam.projectionMatrix.elements[5] * 0.5 * this.e.h; this.size(cam.position, m); const bad = v => v?.state === 'bad', done = v => bad(v) || v?.state === 'here'; const near = this.only === 'far' ? [] : this.list.filter(w => this.only === 'near' || w.q > w.close).sort((a, b) => b.q - a.q).slice(0, MOST), far = first ? this.first ?? [] : this.list;
-      for (const w of near) if (!w.near) this.ask(w, 'near'); for (const w of far) if (!w.far) this.ask(w, 'far'); this.send(1e12); if (near.every(w => done(w.near)) && far.every(w => done(w.far))) break; await new Promise(r => setTimeout(r, 4)); }
+      for (const w of near) if (!w.near) this.ask(w, 'near'); for (const w of far) if (!w.far) this.ask(w, 'far'); this.send(1e12); if (near.every(w => done(w.near)) && far.every(w => done(w.far))) break; if (this.fine) await this.fine; await new Promise(r => setTimeout(r, 4)); }
     this.open = was; if (this.e.afar?.ready && this.late.length) { this.e.afar.more(this.late); this.late = []; } this.update(this.e.camera, this.e.h); this.e.finish?.();
   }
   // What nobody walks through: the walls an entry names, or else its ground plan. plan(w): that of the houses it stands for.

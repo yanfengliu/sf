@@ -63,6 +63,7 @@ vec3 fresco(vec2 p, float s, float w) { float y = p.y - 0.78, soft = sat(1.6 - 3
   c = mix(c, u > 0.865 ? vec3(0.42, 0.27, 0.18) : u > 0.46 ? cloth : cloth.zxy * 0.6 + 0.03, soft * step(0.16, fract(h * 31.0)) * step(0.0, u) * step(u, 1.0) * sat((wide - abs(x)) / max(w, 0.015) + 0.5)); c = mix(c, vec3(0.17, 0.10, 0.07), step(y, 0.0)); return c * (0.45 + 0.9 * exp(-6.0 * pow(fract(p.x / 2.7) - 0.5, 2.0))); }
 vec3 passage(vec2 at, vec2 d, float high, float s, float w) { float up = d.y > 0.0 ? (high - at.y) / max(d.y, 1e-3) : at.y / max(-d.y, 1e-3), e = min(4.4, up); vec2 p = at + d * e; if (up > 4.4) return fresco(p, s, w); if (d.y > 0.0) return vec3(0.75) * (0.5 + 5.0 * step(abs(fract(p.x / 2.7) - 0.5), 0.17) * step(abs(e - 1.6), 0.16));
   float v = w * min(20.0, 1.0 / max(-d.y, 0.05)); vec2 t = vec2(p.x / 0.236, e / 0.158); vec3 c = vec3(0.42, 0.19, 0.13) * mix(1.0, 0.72 + 0.56 * hash12(floor(t) + s), sat(1.6 - 9.0 * v)) * (0.35 + 0.8 * exp(-0.55 * e)); return c * 0.75 + 0.30 * fresco(vec2(p.x + d.x * (4.4 - e), -d.y * (4.4 - e)), s, w + 0.06); }
+/*FINE TOOLS*/
 void main() {
   vec3 N = normalize(vN), V = normalize(uCam - vWorld), L = uSunDir; int id, tile; float seed; tags(vS, id, tile, seed); vec2 dx = dFdx(vT), dy = dFdy(vT), fw = max(sqrt(dx * dx + dy * dy), vec2(1e-5)); vec3 wdx = dFdx(vWorld), wdy = dFdy(vWorld); float px = sqrt(max(dot(wdx, wdx), dot(wdy, wdy)));
   vec4 t0 = texelFetch(tSty, ivec2(0, id), 0), W = texelFetch(tSty, ivec2(8, id), 0), J = texelFetch(tSty, ivec2(7, id), 0); int kind = int(t0.w + 0.5);
@@ -86,11 +87,13 @@ void main() {
   float sun = lmSun(tile, vWorld, N, L), lit = 1.0; vec3 alb = base, glow = vec3(0.0);
   if (t0.x <= 0.0) {
     vec4 M = kind == 4 || kind == 3 ? texelFetch(tSty, ivec2(1, id), 0) : vec4(0.0); if (kind == 3) { metal = M.x; M = vec4(0.0); } // bare metal in a style's more: how much it mirrors in its own colour (1: gold leaf). Cut stone: joints broken from course to course, how much the tones of the blocks differ, depth of the joints, strength of the streaks; then four ledges as in concrete. All zero in a plain stone
+    /*FINE*/
     if (J.z > 0.0 && kind != 8) { float j = 0.0; vec2 u = vT; if (kind == 5 || M.x > 0.0) u.x += J.x * (0.5 * mod(floor(u.y / J.y), 2.0) + 0.24 * M.x * hash12(vec2(floor(u.y / J.y), seed))) * step(fw.y / J.y, 0.4); if (J.x > 0.0) j = bars(u.x / J.x, fw.x / J.x, J.z / J.x); if (J.y > 0.0) j = 1.0 - (1.0 - j) * (1.0 - bars(u.y / J.y, fw.y / J.y, J.z / J.y));
       if (kind == 5) { float b = hash12(floor(u / J.xy) + seed), k = sat(1.0 - 2.2 * max(fw.x / J.x, fw.y / J.y)); alb *= 1.0 + (b - 0.5) * 0.5 * k; alb = mix(alb, vec3(0.42, 0.39, 0.34) * (0.6 + 0.4 * lum(base) / 0.12), j * J.w); } else alb *= 1.0 - J.w * j;
       if (M.y > 0.0) { float r = hash12(floor(u / J.xy) + seed) - 0.5; alb *= 1.0 + vec3(0.88, 1.0, 1.16) * r * M.y * sat(1.0 - 1.4 * max(fw.x / J.x, fw.y / J.y)); }
       if (M.z > 0.0 && px < 0.04) { vec3 T = normalize(vec3(N.z, 0.0, -N.x) + vec3(1e-6, 0.0, 0.0)), U = cross(N, T); vec2 d = (fract(u / J.xy + 0.5) - 0.5) * J.xy, k = smoothstep(vec2(1.9 * J.z), vec2(0.7 * J.z), abs(d)) * sign(d); N = normalize(N - (T * k.x + U * k.y) * M.z * side * sat(1.7 - 0.6 * px / J.z)); } } // the edges of the blocks fall off towards the joint
     if (M.w > 0.0 && side > 0.3) { vec4 C = texelFetch(tSty, ivec2(2, id), 0), D = texelFetch(tSty, ivec2(3, id), 0); float s = seed * 0.71, y = vWorld.y, run = max(max(castRuns(vT.x, C.x - y, C.y, px, s), castRuns(vT.x + 17.3, C.z - y, C.w, px, s)), max(castRuns(vT.x + 34.6, D.x - y, D.y, px, s), castRuns(vT.x + 51.9, D.z - y, D.w, px, s))); alb *= mix(vec3(1.0), vec3(0.44, 0.42, 0.385), sat(run * M.w) * smoothstep(0.35, 0.75, side)); }
+    /*FINE END*/
     if (kind == 8) alb = mix(alb, vec3(0.5, 0.5, 0.48), 0.8 * bars(vT.y / J.y + W.w, fw.y / J.y, J.z / J.y) * cov(vT.x / J.x, fw.x / J.x, 0.0, J.w));
     if (kind == 6) { metal = 0.35; rough = 0.05; }
   } else {
@@ -117,8 +120,10 @@ void main() {
   }
   { float g = max(glow.r, max(glow.g, glow.b)); if (g > 1e-6) { vec3 c = mix(alb, glow / g, g / (g + 2.0e-4)); writeG(c, N, rough, metal, 0.0, lum(glow) / max(lum(c), 0.01) * uNight, ao); return; } } // where a pixel holds wall and window, the light is right and the colour lies between the two
   float power = t0.x <= 0.0 && t0.z > 0.5 ? 1.0 : uNight;
-  if (power > 0.01 && vG > 0.002) { vec3 lamp = mix(vec3(1.0, 0.78, 0.50), vec3(1.0, 0.50, 0.11), kind == 8 ? 0.0 : sat(W.w)); /* the fourth value of a plain style's weather: 0 warm white, 1 amber */ writeG(alb * mix(vec3(1.0), lamp, sat(2.2 - vG * 4.0)), N, rough, metal, 0.0, 0.35 * vG * vG * vG * power, ao); return; } // Geo.use(colour, { ex }): glows at night in its own colour, smoothly from corner to corner, by the third power: 35 is a floodlit wall (6 candela per square metre, warm as its lamps), 60 a clock face (27), 120 a lit sign (210), 255 neon (2,000)
+  if (power > 0.01 && vG > 0.002 && texelFetch(tSty, ivec2(9, id), 0).x < 3.5) { /* in a skin of copper (fine.copper.js) the same number is the size of its holes */ vec3 lamp = mix(vec3(1.0, 0.78, 0.50), vec3(1.0, 0.50, 0.11), kind == 8 ? 0.0 : sat(W.w)); /* the fourth value of a plain style's weather: 0 warm white, 1 amber */ writeG(alb * mix(vec3(1.0), lamp, sat(2.2 - vG * 4.0)), N, rough, metal, 0.0, 0.35 * vG * vG * vG * power, ao); return; } // Geo.use(colour, { ex }): glows at night in its own colour, smoothly from corner to corner, by the third power: 35 is a floodlit wall (6 candela per square metre, warm as its lamps), 60 a clock face (27), 120 a lit sign (210), 255 neon (2,000)
   writeG(alb, N, rough, metal, ${FLAG.GLASS}.0, lit * sun, ao);
 }`;
-let mat = null;
+let mat = null, near = null;
+// The same with everything that only the near versions of buildings know (fine.js, handed in by stream.js): a second program for them alone.
+export const finest = ({ TOOLS }) => { near ??= gMaterial({ name: 'landmark-near', vert: VERT, frag: FRAG.replace('/*FINE TOOLS*/', () => TOOLS).replace('/*FINE*/', () => 'float w0 = max(max(sqrt(length(cross(wdx, wdy))), 0.3 * px), 0.0004); vec4 F0 = texelFetch(tSty, ivec2(9, id), 0); vec4 G0 = texelFetch(tSty, ivec2(10, id), 0), H0 = texelFetch(tSty, ivec2(11, id), 0); if (F0.x > 3.5) copper(F0, G0, H0, J, M, id, seed, fw, w0, px, L, alb, N, rough, metal, ao, lit); else if (F0.x > 0.5) fine(F0, G0, H0, J, M, id, seed, fw, w0, px, L, alb, N, rough, metal, ao, lit); else {').replace('/*FINE END*/', () => '}'), uniforms: { tSty: { value: styleTexture() }, ...sunU }, shadowSide: THREE.DoubleSide }); return near; };
 export const structure = () => { const t = styleTexture(); if (!mat) mat = gMaterial({ name: 'landmark', vert: VERT, frag: FRAG, uniforms: { tSty: { value: t }, ...sunU }, shadowSide: THREE.DoubleSide }); else mat.main.uniforms.tSty.value = t; return mat; };
