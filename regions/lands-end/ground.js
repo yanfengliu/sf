@@ -1,11 +1,11 @@
-import { REST, SHORE, WALLS } from './plan.js';
+import { REST, SHORE, WALLS } from './plan.js'; import { broken, under } from './broken.js';
 
 // The ruins of the Sutro Baths: floors, banks and every wall that still stands. Measures: plan.js.
 const line = name => WALLS.find(w => w[0] === name)[1], back = name => line(name).slice().reverse();
 const CONCRETE = { stone: 'concrete', colour: '#9a8f7e', size: 0, vary: 0.35 }, PALE = { stone: 'concrete', colour: '#aca294', size: 0, vary: 0.2 }, RUST = { stone: 'concrete', colour: '#93816d', size: 0, vary: 0.4 };
 // The bank a little outside the water's edge, so that the ground goes under water and does not end at it.
 const away = (P, d) => P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [p[0] + (b[1] - a[1]) / l * d, p[1] - (b[0] - a[0]) / l * d]; });
-const BANK = away(SHORE.slice(3), 1.1), wall = ([name, l, top, thick]) => ({ line: l, top, thick, pave: /boiler/.test(name) ? RUST : /lookout|pool|jetty/.test(name) ? PALE : CONCRETE });
+const BANK = away(SHORE.slice(3), 1.1), wall = ([name, l, top, thick]) => ({ line: l, top: !broken(name) ? top : Array.isArray(top) ? top.map(v => v - under(name)) : top - under(name) /* ruins.js stands round it */, thick, pave: /boiler/.test(name) ? RUST : /lookout|pool|jetty/.test(name) ? PALE : CONCRETE });
 
 export const BED = [...SHORE.slice(0, 3), ...BANK, ...REST]; // the water of the great pool goes as far (tools/bake/ponds.mjs)
 

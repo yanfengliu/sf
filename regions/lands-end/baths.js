@@ -1,4 +1,4 @@
-import { dice } from '../../src/world/assets/landmarks/rocks.js'; import { noise, STY } from '../../src/world/assets/landmarks/kit.js'; import { BOULDERS } from './plan.js';
+import { dice } from '../../src/world/assets/landmarks/rocks.js'; import { noise, STY } from '../../src/world/assets/landmarks/kit.js'; import { BOULDERS } from './plan.js'; import { ruins } from './ruins.js';
 
 // The loose rocks between the ruins of the Sutro Baths, each at its place and size in the raw points of the laser survey. Blocks of sandstone as they fall out of the cliff: three pairs of faces along joints and beds, never quite square, corners broken off, half sunk in; rounded only where the surf rolls them. The two old tunnels are holes in the rock itself (src/world/ground/cliff/lands.look.js).
 const DRY = [0x75644d, 0x84735a, 0x8f7e63, 0x6a5d4b, 0x7c6547], WET = [0x403b31, 0x37342b, 0x4b4437, 0x3c3d2e], { max, min, sin, cos, sqrt, floor } = Math;
@@ -21,5 +21,5 @@ function block(G, x, y, z, a, b, c, { seed, level, col, sharp }) {
 export default (ctx, near) => {
   const G = ctx.geo(), size = b => max(b[4], b[5]) * (b[2] - b[3]), big = new Set(BOULDERS.map((b, i) => [i, size(b)]).sort((p, q) => q[1] - p[1]).slice(0, 48).map(q => q[0]));
   BOULDERS.forEach(([x, z, top, g, w, d], i) => { const surf = x < -8315 && g < 2.4, h = min(top - g, 0.75 * max(w, d)), b = h * 0.62 + 0.25, level = near ? (big.has(i) ? 3 : 2) : big.has(i) ? 1 : 0, k = [1.13, 1.05, 1, 1][level]; block(G, x, g + h - b, z, w * 0.60 * k, b * k, d * 0.60 * k, { seed: i + 3, level, sharp: surf ? 7 : 24, col: (top < 3.4 ? WET : DRY)[(i * 7) % (top < 3.4 ? 4 : 5)] }); });
-  ctx.put('rocks', G);
+  ctx.put('rocks', G); const R = ctx.geo(); ruins(R, near); ctx.put('ruins', R);
 };
