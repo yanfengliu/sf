@@ -72,7 +72,9 @@ export function buildDocks(L, ground) {
 // The small stone light at the end of the Marina jetty: a tapered tower of old street cobbles, built 1931. Sizes are guesses from descriptions.
 export function lighthouse(g, x, z, y) {
   const r = rand(1931), tones = ['#8d877b', '#9c958a', '#757068', '#a39a8a', '#837c70', '#6f6a63'];
-  g.use('#6f6a63', K.CONC, 0.95).cyl(x, y - 0.8, z, x, y + 0.32, z, 1.95, 1.85, 18, 2);
+  g.use('#6f6a63', K.CONC, 0.95).cyl(x, SEA - 1.6, z, x, y + 0.32, z, 2.05, 1.85, 18, 2);
+  // The city's ground at the tip lies about at the water: a ring of broken stone keeps the light standing in the sea.
+  for (let i = 0; i < 34; i++) { const a = i / 34 * 6.283 + r() * 0.2, d = 2.05 + r() * 1.5, k = 0.35 + r() * 0.45; g.push(x + Math.cos(a) * d, SEA - 0.1 + r() * 0.3 - (d - 2) * 0.12, z + Math.sin(a) * d, r() * 6.28, r() * 0.6 - 0.3, r() * 0.6 - 0.3, 1, 0.62, 0.8).use(tones[i % 6], K.CONC, 0.95).ball(0, 0, 0, k, 6).pop(); }
   let h = 0.32; for (let k = 0; h < 4.6; k++) {
     const hh = 0.27 + r() * 0.1, rad = 1.34 - 0.42 * (h / 4.6), n = Math.round(rad * 14), a0 = r() * 6.28; for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.2832, out = rad + (r() - 0.5) * 0.07, w = rad * 6.2832 / n * 0.9; g.push(x + Math.sin(a) * out, y + h, z + Math.cos(a) * out, a); g.use(tones[Math.floor(r() * tones.length)], K.CONC, 0.92).box(-w / 2, 0.012, -0.2, w / 2, hh - 0.012, 0.03 + r() * 0.04, 61, 0.035); g.pop(); }
     g.use('#514c45', K.CONC, 0.95).cyl(x, y + h, z, x, y + h + hh, z, rad - 0.08, rad - 0.105, 18, 0); h += hh;
