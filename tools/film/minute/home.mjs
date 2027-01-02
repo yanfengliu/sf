@@ -20,5 +20,5 @@ export function home({ long = 15, more = .6 } = {}) {
     stairs: { kind: 'person', who: 'Sports_Male_04', at: [-278.67, 49.74, -79.83], faces: 80.6, does: 'drink', from: WINDOW - 2, to: END + 1, seed: 91 },
     gap: { kind: 'gap', r: 2.2, way: Array.from({ length: 12 }, (_, i) => { const t = WINDOW + .1 + i * (END - WINDOW - .1) / 11, [x, , z] = yard(.5 + on(t)); return [x, 47.235 + up(t), z].map(v => +v.toFixed(2)); }) }, // the crown behind the house is cut back where the lens comes up through its edge
   };
-  return { ...C, cast, inside, film: { name: 'A home', day: DAY, hour: HOUR, length: END, camera: P, cast } };
+  return { ...C, way, looks, cast, inside, film: { name: 'A home', day: DAY, hour: HOUR, length: END, camera: P, cast } };
 }
