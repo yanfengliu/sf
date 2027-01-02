@@ -282,6 +282,8 @@ A **sheet run** (`--sheet J3`) takes everybody with a reason to be there: reside
 | `tools/life/public-stairs.mjs` | addresses, turn ranks, clearances and heights on J3 and K4, journey times and transfers on K4, standing groups on J3, K4 and J5 |
 | `tools/life/curb-space.mjs` | packed parking order, widths, grades, reported changes and separation of neighbouring cars |
 | `tools/life/roads.mjs` | cars a day on every street that was counted, beside the count |
+| `tools/life/keeping.mjs` | places a film keeps free of people and cars: who was there, who is there now, who leaps; also that a sheet can be put away and come back while a film is on |
+| `tools/life/guests.mjs` | the people of a shot of the film of one minute, without a page |
 | `tools/life/passing.mjs` | people and cars within 60 m of a place by hour, read from the page's files |
 | `tools/life/stream.mjs`, `driving.mjs`, `riding.mjs`, `lights.mjs`, `asking.mjs` | the page's helper without a page: people, cars, buses with riders, lights, the panel's questions |
 
@@ -526,6 +528,16 @@ What the facts do not say and somebody had to decide. The number behind each sta
 - The last guest leaves, the till is counted, the chairs go up.
 - Valencia Street at half past five: a dozen riders wait at the light, one foot on the ground, and set off together.
 - One person from morning to night: the first of the house to fall asleep, the last to switch off the light.
+
+**A film keeps places free** (`src/app/film/free.js`, `src/world/life/kept.js`). With `{ kind: 'free', way: 'camera', r: 5 }` in the cast nobody of the city stands within five metres of the way of the lens: who would stand there stands at another place near by from the first picture on, who would walk through is not seen in this film. With `of: 'cars'` it counts for whatever drives: the traffic runs once in silence, the cars that come under the lens are noted, and it starts again without them. On Steiner Street that is 1 car of 27. People of a cast push the city's people away in the same manner: nobody stands where one of them does, and walkers go round them.
+
+**Steps, walls and doors under the people of a film** (`src/app/film/stairs.js`, `cast.js`, `road.js`). Front steps belong to the houses and the top of a wall to nobody, so the ground of the city knows neither. Somebody of a cast brings them along: `stairs: [{ at, up, y, rise, tread, n, wide, deep }]`, one tread without a rise is a wall. The feet find every tread. `{ kind: 'door', at, t, stays }` opens the front door next to that place and shuts it again. Bicycles, parcel vans with their blinkers on and trucks come from the city's own fleet and can be cast as the cars can.
+
+**The people of the film of one minute** (`tools/film/minute/people.mjs`): Steiner Street 38, the ruins at Lands End 14, Hyde and Lombard Street 5, the Music Concourse 16. `node tools/film/minute.mjs people` puts them into the shots. `node tools/life/guests.mjs 04 --list` moves them without a page, with the page's own walkers and beside the people and the traffic of the city at that hour: where everybody is in the picture, how large and how fast, and what is wrong (too near to the lens or to each other, in a car, a tree or a post, two bodies alike side by side, somebody cut off in the air).
+
+**On lawns people sit** (`styles.js`, `stream.js`). Of those who rest on the lawn of Alamo Square on the Saturday at six minutes past four, 33 in a hundred sat and the others stood in rows with their backs to the street; now 69 sit, and a third of the parties on a slope are turned to each other and not to the view. Whoever sits down stays five times as long as whoever stands. People who take photographs stand as before.
+
+**Weak in films:** a dog has no leash, nobody pushes a pushchair or rides a scooter, and who is cast wears what their body wears. There are only four children among the bodies, so a school class is four children.
 
 ## Status
 
