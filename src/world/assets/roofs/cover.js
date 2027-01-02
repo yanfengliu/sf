@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { gMaterial } from '../../../engine/materials.js';
 import { EXT, Group } from '../../../engine/batch.js';
-import { COVER, EDGE0, EDGE1, QUAD, STRIP } from './skin.js'; import { DITHER, DRAWN, Room, Rows, Sheet } from './table.js'; import { quads } from './far.js';
+import { COVER, EDGE0, EDGE1, QUAD, STRIP } from './skin.js'; import { DITHER, DRAWN, Room, Rows, Sheet } from './table.js'; import { quads } from './far.js'; import { ROOFED } from './above.js';
 
 export const SKIN = 400; const FINE = 130, ATLAS = 2048, WQ = 256, WC = 64; // metres to which the surface and what stands up along the edges are drawn; the map of all roofs near the eye; entries in a row of the two tables
 export const STRIPS = ATLAS * ATLAS / STRIP; // rows of that map, all its columns together
@@ -27,7 +27,7 @@ void main() {
 #endif`;
 const FRAG = /* glsl */`uniform sampler2D tWear; uniform highp sampler2D tQuad;
 flat in vec4 vT, vM, vD, vE, vG, vR; flat in vec3 vAx; in vec4 vP; flat in vec4 vK;
-float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }${ROOFED}
 // A line of half width h at distance d, w: metres a pixel. Thinner than a pixel it grows faint and not ragged.
 float ln(float d, float h, float w) { return clamp((h - abs(d)) / w + 0.5, 0.0, 1.0) * min(1.0, 2.0 * h / w); }
 float fine(float size, float w) { return clamp(1.7 - 1.1 * w / size, 0.0, 1.0); } // grain of this size, as long as pixels are smaller
@@ -80,13 +80,15 @@ void main() {
   if (vK.y < 1.0 && ${DITHER} > vK.y) discard;
   if (vK.x > 4.5) { slope(int(vK.x + 0.5), int(vT.a + 0.5)); return; }
   vec2 p = vP.xy, fp = max(fwidth(p), vec2(2e-4)); float px = max(fp.x, fp.y), fs = max(fwidth(vP.z), 2e-4), fh = max(fwidth(vP.w), 2e-4);
-  int part = int(vK.x + 0.5), coat = int(vT.a + 0.5); vec4 M = texture(tWear, (vM.xy + clamp((p - vD.yz) / vD.x + 1.0, vec2(0.5), vM.zw - 0.5)) / ${ATLAS}.0); float e = M.r * ${(EDGE0 + EDGE1).toFixed(2)} - ${EDGE0.toFixed(2)}; if (part == 0 && e < -0.09) discard;
-  float s = vD.w, old = vE.x, hs = vG.w; bool turn = vE.z >= 0.99; vec2 z = p + vec2(61.0, 37.0) * (s + hs * 3.0), q = turn ? p.yx : p, fq = turn ? fp.yx : fp; vec3 tone = vT.rgb, c = tone, N = normalize(vN);
-  float k1 = fine(0.6, px), k2 = fine(0.19, px), k3 = fine(0.055, px), k4 = fine(0.03, px), k5 = fine(0.006, px), n1 = k1 > 0.0 ? mix(0.5, vnoise(z * 0.83), k1) : 0.5, n2 = k2 > 0.0 ? mix(0.5, vnoise(z * 2.7 + 9.0), k2) : 0.5, n3 = k3 > 0.0 ? mix(0.5, vnoise(z * 9.1 + 31.0), k3) : 0.5, n4 = k4 > 0.0 ? mix(0.5, vnoise(z * 41.0 + 5.0), k4) : 0.5, n5 = k5 > 0.0 ? mix(0.5, vnoise(z * 170.0), k5) : 0.5, /* a cloud finer than a pixel would only flicker */ rough = 0.9, metal = 0.0, ao = 1.0, H = 0.0, edge = 0.0, speck = k5 > 0.0 ? smoothstep(0.80, 0.88, vnoise(z * 113.0 + 7.0)) * k5 : 0.0; bool white = coat == 2 || coat == 4;
+  int part = int(vK.x + 0.5), code = int(vT.a + 0.5), coat = code & 15; uint rd = uint(code >> 4 & 511); float seed = float(code >> 13) / 255.0; vec4 box_ = vec4(vD.yz, vD.yz + vD.x * (vM.zw - 2.0)); vec4 M = texture(tWear, (vM.xy + clamp((p - vD.yz) / vD.x + 1.0, vec2(0.5), vM.zw - 0.5)) / ${ATLAS}.0); float e = M.r * ${(EDGE0 + EDGE1).toFixed(2)} - ${EDGE0.toFixed(2)}; if (part == 0 && e < -0.09) discard;
+  float s = vD.w, old = vE.x, hs = vG.w; bool turn = vE.z >= 0.99; vec2 z = p + vec2(61.0, 37.0) * (s + hs * 3.0), q = turn ? p.yx : p, fq = turn ? fp.yx : fp; vec3 N = normalize(vN);
+  // From a hand's breadth a pixel on the far version's own function takes over, so that nothing changes when the house itself draws its roof again
+  float mid = 0.0, rough2 = 0.9, metal2 = 0.0; vec3 c2 = vec3(0.0); if (part == 0) { vec2 ux = dFdx(p), uy = dFdy(p), f2 = max(sqrt(ux * ux + uy * uy), vec2(1e-3)); mid = smoothstep(0.035, 0.085, broad(f2)); if (mid > 0.0) c2 = roofed(coat, vT.rgb, p, f2, s, hs, old, turn, e, M.g, 0.625 - 0.055 * old, rd, box_, seed, rough2, metal2); if (mid >= 1.0) { c2 = mix(c2, c2 * vec3(0.52, 0.49, 0.43), clamp(M.b * 1.5, 0.0, 1.0) * 0.8); writeG(clamp(c2, 0.0, 0.64), N, rough2, metal2, 0.0, 0.0, 0.88 + 0.12 * smoothstep(0.02, 0.30, e)); return; } c2 = mix(c2, c2 * vec3(0.52, 0.49, 0.43), clamp(M.b * 1.5, 0.0, 1.0) * 0.8); }
+  float k1 = fine(0.6, px), k2 = fine(0.19, px), k3 = fine(0.055, px), k4 = fine(0.03, px), k5 = fine(0.006, px), n1 = k1 > 0.0 ? mix(0.5, vnoise(z * 0.83), k1) : 0.5, n2 = k2 > 0.0 ? mix(0.5, vnoise(z * 2.7 + 9.0), k2) : 0.5, n3 = k3 > 0.0 ? mix(0.5, vnoise(z * 9.1 + 31.0), k3) : 0.5, n4 = k4 > 0.0 ? mix(0.5, vnoise(z * 41.0 + 5.0), k4) : 0.5, n5 = k5 > 0.0 ? mix(0.5, vnoise(z * 170.0), k5) : 0.5, /* a cloud finer than a pixel would only flicker */ rough = 0.9, metal = 0.0, ao = 1.0, H = 0.0, edge = 0.0, speck = k5 > 0.0 ? smoothstep(0.80, 0.88, vnoise(z * 113.0 + 7.0)) * k5 : 0.0; bool white = coat == 2 || coat == 4; vec3 tone = mended(vT.rgb, p, px, (n2 - 0.5) * (white ? 0.7 : 0.3) + (n1 - 0.5) * (white ? 0.5 : 0.0) + (n3 - 0.5) * 0.3, rd, box_, seed), c = tone;
   if (part < 3) {
     // ---- the sheets: how broad, where one laps over the next
     float W = coat == 4 ? 1.86 : coat == 5 ? 3.05 : 0.93, x = q.x + 0.022 * (vnoise(vec2(q.y * 0.31, s * 91.0)) - 0.5), i = floor(x / W), dx = x - i * W, dc = dx < W * 0.5 ? dx : dx - W, len = coat == 5 ? 15.0 : 9.6, y = q.y + len * h1(i * 3.1 + s * 90.0), k = floor(y / len), dy = y - k * len; dy = dy < len * 0.5 ? dy : dy - len;
-    float id = h1(i * 5.3 + k * 11.7 + s * 200.0), rag = vnoise(vec2(q.y * 5.3, i * 7.7 + s * 50.0)), rag2 = vnoise(vec2(q.y * 0.9 + 40.0, i * 3.3 + s * 70.0));
+    float id = h1(i * 6.1 + s * 130.0) * 0.62 + h1(i * 5.3 + k * 11.7 + s * 200.0) * 0.38, /* mostly the row, a little the single sheet, as in above.js */ rag = vnoise(vec2(q.y * 5.3, i * 7.7 + s * 50.0)), rag2 = vnoise(vec2(q.y * 0.9 + 40.0, i * 3.3 + s * 70.0));
     // ---- where water stands: the deeper, the darker, with a rim for every time it has dried up
     float P = M.g + 0.075 * (n1 - 0.5) + 0.04 * (n2 - 0.5) + 0.014 * (n3 - 0.5), T0 = 0.625 - 0.055 * old, slope = max(length(vec2(dFdx(P), dFdy(P))) / px, 0.012), pond = smoothstep(T0, T0 + 0.045, P), deep = smoothstep(T0 + 0.05, T0 + 0.18, P); vec3 in3 = (P - T0 - vec3(0.0, 0.034, 0.075)) / slope, rim = vec3(ln(in3.x, 0.005 + 0.024 * n3 * n2, px), ln(in3.y, 0.004 + 0.018 * n2 * n1, px), ln(in3.z, 0.003 + 0.015 * n1 * n3, px)); /* silt: a sharp edge where the water ended, thinning out towards the middle, in grains and with gaps */ rim = max(rim, 0.55 * exp(-max(in3, 0.0) / (0.012 + 0.07 * n2)) * step(0.0, in3)) * smoothstep(0.22, 0.5, vec3(n2, n1, n3)) * mix(1.0, smoothstep(0.26, 0.62, 0.55 * n4 + 0.45 * n3), 0.75 * k4); float rims = max(rim.x, max(rim.y * 0.75, rim.z * 0.6));
     // ---- dirt that things leave around them, dust along the walls, and what runs down towards the drain
@@ -121,8 +123,8 @@ void main() {
       // Gravel in tar: pebbles near, clouds of them farther off, bare where the wind has swept
       vec2 cg = z * 62.0, ci = floor(cg), cf = cg - ci - 0.5; float kg = fine(0.017, px), st = h1(ci.x * 3.7 + ci.y * 17.3), dome = 1.0 - dot(cf, cf) * 3.2; c *= (0.86 + 0.28 * n2) * (0.92 + 0.16 * n3); c *= mix(1.0, (0.62 + 0.76 * st) * (0.55 + 0.6 * clamp(dome, 0.0, 1.0)) * 1.06, kg); H += 0.005 * clamp(dome, 0.0, 1.0) * kg; float bare = smoothstep(0.66, 0.79, n1 * 0.45 + n3 * 0.35 + n2 * 0.20 + 0.06 * old + 0.24 * soil + 0.27 * smoothstep(0.60, 0.05, e)); c = mix(c, vec3(0.040, 0.038, 0.036) * (0.7 + 0.8 * n4), bare * 0.72); c *= 0.93 + 0.14 * vnoise(z * 0.17 + 3.0); c *= 1.0 - 0.18 * pond - 0.12 * deep; c = mix(c, c * 1.25 + 0.012, rims * 0.4); c *= 1.0 - 0.35 * soil; rough = mix(0.96, 0.6, bare * 0.5);
     }
-    // ---- on one roof in five the last rain still stands in the deepest place: dark, smooth, a mirror for the sky
-    float wet = coat > 0 && fract(hs * 5.7) < 0.22 ? smoothstep(T0 + 0.105, T0 + 0.125, P) : 0.0; if (wet > 0.0) { c = mix(c, c * 0.42, wet); rough = mix(rough, 0.05, wet); metal *= 1.0 - wet; H *= 1.0 - wet; edge *= 1.0 - wet; }
+    // ---- on one roof in twelve the last rain still stands in the deepest place: dark, smooth, a mirror for the sky
+    float wet = coat > 0 && fract(hs * 5.7) < 0.08 ? smoothstep(T0 + 0.105, T0 + 0.125, P) : 0.0; if (wet > 0.0) { c = mix(c, c * 0.42, wet); rough = mix(rough, 0.05, wet); metal *= 1.0 - wet; H *= 1.0 - wet; edge *= 1.0 - wet; }
     // ---- laps that somebody has tarred over by hand: on a few of them a band of mastic as broad as a trowel, for some metres
     vec3 mastic = vec3(0.034, 0.032, 0.030) * (0.75 + 0.6 * n4); if (coat > 0 && coat < 4) { float yb = q.y / 13.0 + h1(i * 4.1 + s * 12.0) * 5.0, kb = floor(yb), hb = h1(i * 8.7 + kb * 3.3 + s * 23.0); if (hb < 0.10 + 0.26 * old) { float lb = 0.8 + 3.4 * h1(hb * 71.0), db = max(abs(dc + 0.03 * (rag2 - 0.5)) - 0.034 - 0.044 * rag2 - 0.030 * (rag - 0.5) - 0.014 * (n3 - 0.5), abs((yb - kb - 0.5) * 13.0) - lb - 0.3 * (n3 - 0.5)), on = clamp(0.5 - db / px, 0.0, 1.0); c = mix(c, mix(mastic, vec3(0.150, 0.143, 0.128), clamp(0.55 * h1(hb * 31.0) + 0.5 * (n2 - 0.3), 0.0, 1.0)), on * 0.88); rough = mix(rough, 0.62, on); metal *= 1.0 - on; H += 0.0022 * on * (0.5 + n3) * fine(0.05, px); } }
     // ---- the last repair: a piece of sheet pressed into mastic, on some roofs rolled over with white, the drops that fell beside it and the soles that have carried it back to the door
@@ -163,6 +165,7 @@ void main() {
   // Small slopes from the heights: steps of the sheets, stones, blisters. Only while they are larger than a pixel
   if (part == 0) N = normalize(N - (turn ? vec3(vAx.y, 0.0, vAx.x) : vec3(vAx.x, 0.0, -vAx.y)) * edge * 0.55); // the edge of the upper sheet at a lap
   if (part < 4 && px < 0.03) { vec3 a = dFdx(fromCam()), b = dFdy(fromCam()), r1 = cross(b, N), r2 = cross(N, a); float det = dot(a, r1); vec3 gr = sign(det) * (dFdx(H) * r1 + dFdy(H) * r2); N = normalize(abs(det) * N - clamp(gr, -abs(det) * 0.6, abs(det) * 0.6)); }
+  if (mid > 0.0) { c = mix(c, c2, mid); rough = mix(rough, rough2, mid); metal = mix(metal, metal2, mid); }
   writeG(clamp(c, 0.0, 0.64), N, clamp(rough, 0.05, 1.0), metal, 0.0, 0.0, ao);
 }`;
 

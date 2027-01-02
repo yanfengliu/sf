@@ -4,13 +4,9 @@
 import { clamp, rng } from '../../buildings/geo.js';
 import { Floor, WALL, rect } from './floor.js';
 import { KINDS, NUMBER } from './kinds.js';
+import { SORT, chinatown, fallOf, kindOf, sortOf } from './coat.js';
 
-export const SORT = { WOOD: 0, ROW: 1, FLATS: 2, CONDO: 3, SHOP: 4, OFFICE: 5, WORKS: 6, PUBLIC: 7 };
-const OF = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1, 1, 1, 2, 3, 0, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 2, 2, 3, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 4, 7, 7, 7, 7, 6];
-export const sortOf = r => r.type !== undefined ? OF[r.type] ?? 1 : /^COM/.test(r.use ?? '') ? SORT.SHOP : (r.un ?? 1) > 8 ? SORT.FLATS : (r.year ?? 1920) > 1965 ? SORT.CONDO : (r.year ?? 1920) > 1924 && (r.un ?? 1) < 2 ? SORT.ROW : SORT.WOOD;
-// Chinatown between Bush and Broadway, Powell and Kearny, whose roofs are lived on.
-const within = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
-const CHINA = [[735, 505], [1180, 430], [1330, 1215], [925, 1290]]; export const chinatown = r => within(CHINA, r.o[0], r.o[1]);
+export { SORT, chinatown, sortOf };
 const SUTRO = [-2973, 5194]; // old aerials look at the mast on the hill in the west
 // Every part of the plan draws its chances from a row of its own, so that a new rule for one does not move everything else. The numbers choose among cities that are all alike in kind.
 export const SALT = { step: 397, seen: 11, sun: 12, way: 1, deck: 735, light: 3, flue: 15, pipe: 5, slope: 6, dish: 7, machine: 8, odds: 9, lay: 10, china: 13, plant: 17, bare: 2402, loose: 226 };
@@ -18,7 +14,7 @@ const LIT = { ROOM: 1, STAIR: 2, STRINGS: 3 }; // a skylight over the stairs of 
 
 export function planOf(r) {
   const out = { things: [], lines: [], strings: [], decks: [], spots: [], fall: [0, 1], drain: null, sinks: [], pools: [], mend: null }; if (r.gone || r.o2?.traced || !r.ring?.length) return out;
-  const F = new Floor(r), row = k => rng(r.seed * 71 + 29 + k * 1013); let R = row(SALT.way); const one = l => l[Math.floor(R() * l.length)], span = (a, b) => a + (b - a) * R(), { edges, area, pitched } = F, old = (r.year ?? 1915) < 1942, homes = clamp(r.un ?? 1, 1, 400), floors = clamp(r.fl ?? 2, 1, 40), china = chinatown(r), kind = sortOf(r), sort = china && old && floors > 2 && (kind === SORT.SHOP || kind === SORT.OFFICE) && rng(r.seed * 13 + 7)() < 0.62 ? SORT.FLATS : kind /* in Chinatown people live over the shops */, flats = sort === SORT.FLATS || china && floors > 2; Object.assign(out, { sort, area, pitched, floor: F, china });
+  const F = new Floor(r), row = k => rng(r.seed * 71 + 29 + k * 1013); let R = row(SALT.way); const one = l => l[Math.floor(R() * l.length)], span = (a, b) => a + (b - a) * R(), { edges, area, pitched } = F, old = (r.year ?? 1915) < 1942, homes = clamp(r.un ?? 1, 1, 400), floors = clamp(r.fl ?? 2, 1, 40), china = chinatown(r), sort = kindOf(r), flats = sort === SORT.FLATS || china && floors > 2; Object.assign(out, { sort, area, pitched, floor: F, china });
   const tiny = area + pitched < 9; if (tiny && !F.seen.length) return out;
 
   // ---- four ways to find a place
@@ -42,7 +38,7 @@ export function planOf(r) {
   const south = az => -az * Math.PI / 180 - r.a, tall = (a, b) => [1, span(a, b), 1], few = (n, p) => { let c = 0; for (let i = 0; i < n; i++) if (R() < p) c++; return c; };
 
   // ---- the fall of the roof: mostly away from the street, and at its low end a drain with a strainer of cast iron
-  const D = rng(r.seed * 37 + 5), fd = D(), fs = D() < 0.5 ? 1 : -1; out.fall = fd < 0.7 ? F.front.n : [F.front.n[1] * fs, -F.front.n[0] * fs]; out.drain = null;
+  const D = rng(r.seed * 37 + 5); D(); D(); out.fall = fallOf(r, F.front.n); out.drain = null; // its first two chances have said which way
   if (area > 34 && D() < 0.78) { const P = F.points.map(p => [p[0] * out.fall[0] + p[1] * out.fall[1], p]), most = Math.max(...P.map(p => p[0])), low = P.filter(p => p[0] > most - 1.3); for (let i = 0; i < 9 && !out.drain; i++) { const p = low[Math.floor(D() * low.length)][1], t = put('roof_drain', p[0] + (D() - 0.5) * 0.4, p[1] + (D() - 0.5) * 0.4, D() * 6, { m: WALL + 0.2 }); if (t) out.drain = [t.u, t.v]; } }
   if (out.drain) out.sinks.push(out.drain); if (area > 420) for (let i = 1, n = Math.min(12, Math.round(area / 380)); i < n; i++) for (let k = 0; k < 8; k++) { const p = F.points[Math.floor(D() * F.points.length)]; if (!p || out.sinks.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 11)) continue; const t = put('roof_drain', p[0], p[1], D() * 6, { m: WALL + 0.8 }); if (t) { out.sinks.push([t.u, t.v]); break; } } // a large roof has several
 
