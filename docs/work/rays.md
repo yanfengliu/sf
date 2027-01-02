@@ -12,7 +12,7 @@ In one unbroken shot the rays may be on in several stretches. Each stretch has a
 
 Judged on pairs of the same second at 3840 x 2160 and 24 moments (1 January 2027).
 
-- Kitchen of the flat (7.1 and 9.2 s): better with rays. Daylight falls off into the room, enamel, tiles and plates are white, kettle, tap and pots mirror the room. Weak: fine white dots on knitted cloth, cloudy patches on the white pot, grains on the edge of a glass bottle.
+- Kitchen of the flat (7.1 and 9.2 s): better with rays. Daylight falls off into the room, enamel, tiles and plates are white, kettle, tap and pots mirror the room. Weak: fine white dots on knitted cloth, cloudy patches on the white pot.
 - Living room (0.6 and 2.6 s): with the dial at 1 it is darker and cooler than the tables make it: faces lose about a stop, the walls their gold, and thin edges of the cupboard sparkle. At 0.5, half of the moments with rays, it is the best of the three: shade under things and neutral whites, and faces that one can read. (Faces were judged before people kept the light of the lamps, see Lessons.)
 - Under the dome of the Palace of Fine Arts towards the low sun (58.9 s of `films/one.json`): worse. The share of the picture that is nearly black grows from 41 to 60 of 100. Half does not help either. Leave the dial at 0 there until the light under the dome has been looked into.
 - Streets and towers: the tree does not reach far enough.
@@ -59,3 +59,4 @@ Evenness on that stage (560 x 316, 16 moments, against 64): 1.4 % error per pixe
 - Never set the clear colour past three.js. It remembers its own and does not send it again: for hours every photo began white, so every wall gave light by itself and rooms looked as if they stood outdoors. Nothing failed; the test that did it had passed.
 - A light fault in a room: look at the photos, the light without colour, the openness and the sun each by itself before guessing. The photo showed the fault at once.
 - When rays are shared out between several aims, one number of the sequence has to decide the aim as well as the place. With a number for each the places are no longer evenly spread and the grain gets worse than without aiming.
+- On a bottle, a ladle or the rounded edge of a tile the mirrored way turns by several degrees from one dot to the next, so one ray a dot hits the bright window or misses it: white grains. How far it turns is known (`ray_gBend` in `rooms.js`, from the change of the normal) and counts as roughness, so the ray's answer is taken from a wider and calmer picture. Flat and gently curved things, the kettle among them, stay as sharp as they were. Smoothing the finished mirror image did not help: these surfaces are too polished for it.
