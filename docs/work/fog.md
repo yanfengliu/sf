@@ -10,8 +10,9 @@ Both ask the same map how far every place lies behind the open ocean (`public/wo
 |---|---|
 | `noise.js` | a block of cloud, 128 x 128 x 128, made on the card: rounded heads, threads, slow swells |
 | `flow.js` | the stream: how fast and where to the air goes over sea and hills, and how far back each bit of air was some seconds ago. Worked out once for a shot, in about a second, on the processor. Also how high the shade of the hills reaches |
-| `shape.js` | how thick the fog is at a place: a smooth bed (one number every 24 m, drawn anew for every picture) with heads of 430, 118, 36 and 11 m on it, threads where it is torn, a pile before each tower and two rows of eddies behind it |
+| `shape.js` | how thick the fog is at a place: a smooth bed (one number every 24 m, drawn anew for every picture) with heads of 430, 118, 36, 11 and, close to the lens, 4 m on it, threads where it is torn, a pile before each tower and two rows of eddies behind it |
 | `light.js` | the light inside: two blocks of space (cells of 8 m near the lens, 36 m round about) that are asked for every picture how thick the fog is, how much of it lies towards the sun, how much light is thrown about there (nine times over) and how much of that goes to the lens. The lamps of the bridge are sources of light in it as well |
+| `cars.js` | the clouds of light that the cars on the bridge carry with them: the same cars whose lamps one sees as points from afar (`src/world/things/night/streams.js`), at the same place in the same second |
 | `film.js` | the march at full size, laying it over the picture, the shade it throws on what stands in it and the light it throws up at what stands above it |
 | `stage.js` | the strait with nothing but water, hills as heights and the real bridge: a page of 2 to 3 GB instead of 12 |
 
@@ -31,7 +32,11 @@ How still it is: of ten pictures in a row, a sixtieth of a second apart, a spot 
 
 ## Lamps ahead of the sun
 
-The event `lamps` (docs/work/film.md) adds degrees to how dark the lamps think it is (`engine.early`). The lamps of the Golden Gate Bridge hang on one line and come on one after the other, from the city to Marin; that is so in the live city too (`ROW` in `src/engine/lamps.table.js`). Against a sky that is still bright a lamp is only a small bright point; in the fog of a film it also makes a ball of light round itself, and that is stronger than it would be in truth (`GLOW` in `film.js`).
+Along the roadway of the bridge the layer lies lower and is thinner, here more and there less, as if the bridge combed it (`comb` in `shape.js`). Without it the far half of the roadway was gone under sixty metres of fog and not one of its lamps came through; now about thirty of seventy-five stand free, ten glow in the fog and five can be guessed.
+
+Opposite a low sun the sky over the horizon is rose and grey. The model of the air counts with four colours, and theirs came out yellow, with a breath of green between the yellow and the blue above; the table of the sky (`skyview` in `src/engine/sky.js`) takes that out with one factor, most when the sun stands between four degrees over and one under the horizon, nothing from ten degrees on. It costs nothing, because the table is drawn only when the sun has moved, and the live city has it too.
+
+The event `lamps` (docs/work/film.md) adds degrees to how dark the lamps think it is (`engine.early`). The lamps of the Golden Gate Bridge hang on one line and come on one after the other, from the city to Marin; that is so in the live city too (`ROW` in `src/engine/lamps.table.js`). Against a sky that is still bright a lamp is only a small bright point; in the fog of a film it also makes a ball of light round itself. The bright middle of that ball is drawn by the march (`lampsNear`), the wide part comes out of the blocks of light, where it is thrown on and on. It is about 500 times stronger than in truth (`GLOW` in `film.js`): while the sky still has three thousand lux, a lamp of 16,000 lumens cannot be made out in fog at all, and on photographs in which the bridge glows out of the fog it is an hour later.
 
 ## The sky near sunset
 
