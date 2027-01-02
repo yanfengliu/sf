@@ -32,7 +32,7 @@ WHAT THE OWNER WANTS (all still valid)
 - People who really live their day: every moment makes sense, physically, economically, culturally. Rooms inside every building, used by them. On a court they play, at a playground children play and adults watch, and so on for every place made for something.
 - A click on a person or car opens a panel with buttons (follow, home, work). Inside a building there is always a clear way out.
 - Keep the sessions well together. Commit at every step that works, push main after every finished piece.
-- When the city is done: a showcase film. The owner will say what it must show. The tool is ready (key V, docs/work/film.md).
+- The showcase film: one minute, ten calm shots cut to the bars of a song (docs/work/showcase.md; the shots are in films/minute/). The tool for films is ready (key V, docs/work/film.md).
 The owner dislikes: things that overlap or stand in the wrong place, fake trees and water, uniform yards, sliding or half-transparent people, people standing idle where something should happen, shadows that lag, shimmer, a slow first load.
 
 TECH STACK
@@ -57,7 +57,7 @@ NEXT JOBS OF THE LEAD
 1. Curbs, sidewalks and parked cars south of the county line; trees and bushes on squares N7, K12 and L12.
 2. A first visit below 7 seconds: less work before the first picture (with the freeways session), a helper thread for people's movements.
 3. Crowds after the counts: Alamo Square, Twin Peaks, Fort Point (life session).
-4. Roads of Yerba Buena Island by hand, the open wishes of your roles, then the film.
+4. Roads of Yerba Buena Island by hand, the open wishes of your roles.
 
 RULES
 - Nothing leaves this computer that may not: no keys, no local paths, user names or e-mail addresses in a commit. Look through the outgoing commits before every push. No file over 512 KB. No force-push.

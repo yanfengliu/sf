@@ -15,7 +15,7 @@ State of 30 December 2026. See [the second pass](second-pass.md) for the expert 
 - The crews push their cable cars round on the turntables at Powell and Market, Beach and Hyde and Bay Street, but the wooden disc itself lies still under the car. The arch at Beach and Hyde is missing (its place is not known).
 - The relief on Lotta's Fountain is suggested (leaves, lions, three figures at work), not copied; its inscriptions are lines, not letters.
 - 24 fountains run. Their basins are as large as in the aerial picture, their walls and jets are made by rule; figures are missing (the mermaids of Ghirardelli Square, the tortoises on Nob Hill, the dandelions). About 24 more on the map are hidden under trees or roofs in the picture and are left out.
-- The showcase film of one minute ([showcase.md](showcase.md)) is one take through one day; its plan is `films/showcase.json`. Its sound is worked out from the film itself, and nobody who built it could listen to it: only its measures were checked. Every take meets other traffic; only the cast of the film is the same each time. What its reviewers found and what is still open stands in [showcase-review-0.md](showcase-review-0.md) and [showcase-review-1.md](showcase-review-1.md).
+- The showcase film of one minute ([showcase.md](showcase.md)) is ten shots, each a film file of its own in `films/minute/`. Those who made its song and its sounds could not listen to them: only their measures were checked. Every take meets other traffic; only the cast of a shot is the same each time.
 
 ## People and traffic
 
