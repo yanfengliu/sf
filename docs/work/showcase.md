@@ -47,17 +47,17 @@ Somebody who had not built it looked at 33 pictures in 4K on 2 January 2027. The
 
 | Second | What gives it away |
 |---|---|
-| 7.2 to 8.0 | Grandmother's skin is one dull red and her hair a cap with a hard edge; rays bring the light of the window to her face, to be looked at |
+| 7.2 to 8.0 | Grandmother's hair is a cap with a hard edge; her cheek is still orange in the lamplight, more light from the window on her face would help (her skin is no longer a dull red) |
 | 21 to 32 | Far houses on the hill under Coit Tower are cream boxes, many sunny walls show no window |
 | 25.4 | The brackets of the red-brown house end in steps, its stairs lead to a board without a door; a window of the grey house beside it shows the sunny city like a hole |
-| 9.2 to 12.6 | Washing hangs like printed cards; the wall opposite wants an open window, plants, somebody looking out |
+| 9.2 to 12.6 | The wall opposite wants an open window, plants, somebody looking out; white washing turns from bluish to yellowish green in the half second in which the rays fade out (8.95 to 9.65): the shade of the yard without rays is too warm |
 | 35.0 | The court in the big grey roof has no windows and a black floor |
 | 41 to 48 | Bright edges of parapets run in little teeth, also with 32 moments a picture |
 | 53.4 | The bases of the columns are soft; the arch frames a blank wall with three shut doors (55.2) |
 | 58.6 | The white line of the ramp wobbles and forks, green signs carry no letters |
 | 59.4 | The mud flats have shores like cut with a knife |
 | 61.5 | The lower half is empty dark water: turn to the sun and its track earlier |
-| 23.6 | In the cable car the loaves look like plastic, the leeks like paper, the driver's hands like wood |
+| 23.6 | The driver's hands in the cable car look like wood, a child's head like a pink ball |
 
 Smaller: the armchair's shade is nearly black (0.3), the daughter's hair is a moulded cap (5.6), the man in the old photograph has no face (4.2), a thick branch ends in a stump (9.2), zigzag flakes on a footpath (14.2), a couple stands there twice (21.4) and the woman with the white scarf again at 27.4.
 
