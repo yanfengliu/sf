@@ -51,9 +51,6 @@ ${PLACE}
     float climb = -M[2].y, u = hash12(floor(M[3].xz * 7.0) + 5.1) - 0.5, s = abs(climb) > 0.03 ? sign(climb) * (0.36 + 0.14 * u) : u * u * u * 2.6, R = 0.30 + (-aUv.z - 0.65) / 1.5; vec2 d = vec2(sign(position.x) * (0.105 * aUv.w + 0.05), 2.0 * R * aUv.y), t = vec2(cos(s), sin(s));
     place.xz += vec2(d.x * t.x + d.y * t.y, d.y * t.x - d.x * t.y) - d; facing.xz = vec2(facing.x * t.x + facing.z * t.y, facing.z * t.x - facing.x * t.y); }
 #endif
-#ifdef SHADOW
-  if (int(aMat.z + 0.5) == ${KIND.PAINT}) place -= normal.xyz * 0.016; // the body throws its shade from a little inside its skin, or the coarse map draws teeth on every shoulder that the sun only grazes
-#endif
   vFade = tint.a; vec3 w = (M * vec4(place, 1.0)).xyz, n = normalize(mat3(M) * facing);
 #ifndef SHADOW
   vCol = aCol; vTint = tint.rgb; vMat = aMat; vUv = aUv; vObj = vec4(position, aUv.z > -0.9 && aUv.z < -0.6 && abs(position.x) < 0.3 ? 0.33 + (mat3(M) * position).y : position.y); vObjN = normal.xyz; vTurn = mat3(M); // the fourth number: how high over the road, for a wheel too that turns by itself
@@ -147,7 +144,7 @@ void main() {
     oaux = -1.0 - sat(dull);
   } else if (kind == ${KIND.GLASS}) { flag = ${FLAG.GLASS}.0; rough = 0.05; c = mix(c, DUST, 0.10 * dirt); ao = 1.0; }
   else if (kind == ${KIND.LIGHT}) { oaux = aux * 24.0; rough = 0.3; }
-  else if (kind == ${KIND.INTERIOR}) { ao = 0.24; }
+  else if (kind == ${KIND.INTERIOR}) { c *= 0.55; ao = 0.44; /* panes and their dust let a good half of the sun through; the light of the sky in the cabin is counted in ao */ if (n.y > 0.5 && o.y > 1.15 && c.r > 0.13) c *= 0.05; } // the back of the roof lining, seen through the top of the windscreen: light in the grid of the shadow map there came out as a row of dots
   else if (kind == ${KIND.PLAIN} && aux > 0.7) { // coloured glass of lamps and reflectors: prisms on its inner side throw the light back
     bool flank = abs(n.x) > 0.7; float w = seen(0.0045, px), f = fract((flank ? o.z : o.x) / 0.0042), g = fract(o.y / 0.0084); vec3 t = flank ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0); N = normalize(N + vTurn * (t * (f < 0.5 ? 0.42 : -0.42) + vec3(0.0, g < 0.5 ? 0.16 : -0.16, 0.0)) * w); c *= mix(0.80, 0.42 + 0.95 * abs(f - 0.5) * 2.0, w); rough = mix(0.34, 0.16, w); }
   else if (metal > 0.6) { if (rough > 0.05) { c = mix(c, DUST, 0.25 * dirt * (0.4 + smoothstep(0.7, 0.1, o.y))); rough = sat(rough + 0.15 * dirt); } } // all but the glass of the mirrors
