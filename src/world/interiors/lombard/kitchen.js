@@ -1,5 +1,6 @@
 // The kitchen of the flat: what stands, lies and hangs in it. node tools/film/flight.mjs flies in through the hall door and out at the window over the butcher's table.
 import { M } from '../looks.js';
+import { cooked } from './marks.js';
 import { KITCHEN } from './plan.js';
 
 export function kitchen({ L, P, F, add, in_, near, rm, seat, use }) {
@@ -15,6 +16,8 @@ export function kitchen({ L, P, F, add, in_, near, rm, seat, use }) {
   Object.assign(L.paint, { [KITCHEN]: { wall: { id: M.PAINT, col: '#f4eedf', s: [31, 90] }, low: { h: 1.242, col: '#f2efe6', tile: [54, 0], row: { from: 1.188, col: '#34608f', tile: [27, 0] }, cap: null }, floor: { id: M.STRIP, col: '#a87a4b', s: [137, 83, 92, 0] } } });
   // The varnish is gone where people have stood for forty years: before the sink, the range and the worktop, and on the way in from the hall. Along the walls and under the cupboards it has gone dark
   (L.worn ??= {})[KITCHEN] = (x, z, c) => { const spot = (u, v, a, b) => Math.exp(-(((x - u) / a) ** 2) - ((z - v) / b) ** 2), way = Math.exp(-(((x - (4060 + (z - 7600) * 0.34)) / 330) ** 2)) * (z < 11400 ? 1 : 0.3), q = 0.5 + 0.28 * Math.sin(x * 0.0061 + 1.7 * Math.sin(z * 0.0037)) + 0.22 * Math.sin(z * 0.0113 + 1.3 * Math.sin(x * 0.0079)), worn = Math.min(1, (0.95 * spot(6930, 11800, 420, 260) + 0.85 * spot(4700, 10010, 260, 430) + 0.60 * spot(6980, 11100, 240, 620) + 0.60 * spot(5330, 12230, 210, 330) + 0.45 * way) * (0.55 + 0.9 * q)), edge = Math.exp(-Math.max(0, Math.min(7245 - x, 12690 - z, x - 3790)) / 55), k = 1 - 0.30 * edge, g = (c[0] * 0.3 + c[1] * 0.5 + c[2] * 0.2); return c.map((v, i) => Math.min(255, (v + (g * [1.22, 1.13, 0.98][i] - v) * 0.62 * worn) * (1 + 0.14 * worn) * k)); };
+  // Fat and dust on the walls, and high over the refrigerator a crack that was mended once (marks.js)
+  (L.grime ??= {})[KITCHEN] = cooked; add(KITCHEN, 'oldcrack', [7939, 10990], [-1, 0], 1500, 2, 8, { y: 2560, flat: true });
   // A lamp over the table that somebody has switched on, as on every afternoon; the one on the ceiling is off.
   Object.assign(P.zones[KITCHEN], { lit: true, lux: 150, tint: [1.44, 0.93, 0.50] }); near(K, 'lamp', 5502, 10160).off = true; add(KITCHEN, 'lamp', [4480, 11110], [0, 1], 460, 460, 700, { style: 'cap', hang: 1640, wide: 400, low: 0, col: '#e4d9bf' });
   // Steam leaves the wok at its rim and the steamer through its lid (close/vapour.js); from: in the frame of the range
