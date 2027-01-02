@@ -2,7 +2,7 @@
 
 Code: `src/world/assets/cats.js` and `src/world/assets/cats/`. Test page: `/stage.html?asset=cats`. Test without a browser: `node tools/cattest.mjs` (58 tests, 20 to 40 seconds).
 
-There are two uses: one cat that a lens comes close to (the film: asleep in a ring on a folded blanket in an armchair of the flat, house 77; before that half asleep on the back of the blue chair), and the cats of the ordinary city, which are where they are by rule. Both are the same animal, grown by the same code; only the number of hairs differs.
+There are two uses: one cat that a lens comes close to (the film: asleep in a ring on a folded blanket in an armchair of the flat, house 77), and the cats of the ordinary city, which are where they are by rule. Both are the same animal, grown by the same code; only the number of hairs differs.
 
 ## How to use them
 
@@ -82,7 +82,7 @@ Of 145 places on real walls that were tried with somebody walking past or straig
 
 ## How to look at them
 
-`node tools/desk.mjs cats` opens the test page on port 5312 and a capture browser on 5412. Views of the stage: `f1` to `f5` (what the film's lens sees at 1.2, 1.6, 2, 2.3 and 2.6 s), `face`, `eye`, `nose`, `paw`, `ear`, `body`, `top`, `back`. The film's place needs `&id=77&rooms=9`; the cat then lies there as `films/showcase-flight.json` says, and `&coat=` puts another one in its place. `&set=street` puts the cats of the city side by side on a pavement: resting, washing, walking, and how they look from afar.
+`node tools/desk.mjs cats` opens the test page on port 5312 and a capture browser on 5412. Views of the stage: `f1` to `f5` (what the film's lens sees at 1.2, 1.6, 2, 2.3 and 2.6 s), `face`, `eye`, `nose`, `paw`, `ear`, `body`, `top`, `back`. The film's place needs `&id=77&rooms=9`; the cat then lies there as `films/minute/01-home.json` says, and `&coat=` puts another one in its place. `&set=street` puts the cats of the city side by side on a pavement: resting, washing, walking, and how they look from afar.
 
 `sf.cats` is the town in the page: `sf.cats.cats` who is there, `sf.cats.look(sf.engine.camera.position)` who should be.
 
@@ -108,11 +108,11 @@ A breath takes three seconds and lifts the flank by 3 mm. Once an ear goes to a 
 
 The owner said of the first version: it looks fake. What was wrong, in the order in which it counted: the coat was even as a carpet with painted stripes, legs were tubes, paws socks, the face was one flat board, nothing glued the cat to the chair, and the trunk was lower than the head. Each was found by laying the picture beside photographs of ginger cats in the same view and writing down what differs, before anything was changed.
 
-On the calm flight the lens passes at 2.4 m (40.5 s), 1.4 m (41.2 s) and 1.1 m (41.4 s). At 1.4 m the still stands beside a photograph. Nearer than 1.1 m nobody has looked on this flight.
+In the first shot of the film of one minute the cat is in the picture for the first 2.8 s, while the lens comes from 4.7 m to 1.6 m. A still from 1.4 m has been laid beside a photograph; nearer than 1.1 m nobody has looked.
 
 ## What is still weak
 
-- In the sun in a room a ginger coat turns to pale peach once the picture opens up for the dark of the room (in the film from about 2.3 s on). `sunned` in `look.js` only settles how bright the sunlit coat is and not its hue: `both` gives the light pass one colour, and that is the coat's in the light of the room.
+- In the sun in a room a ginger coat turns to pale peach once the picture opens up for the dark of the room. `sunned` in `look.js` only settles how bright the sunlit coat is and not its hue: `both` gives the light pass one colour, and that is the coat's in the light of the room.
 - Seen from its front the sleeping cat has broad cushions beside the nose and paws with little shape in them; at the size it has in the film that does not show, nearer than a metre it would.
 - Black fur in the sun in a room looks grey, like stone: most of what it shows there is the sheen the light pass gives to every matt thing. Dark stripes of a tabby lose their depth the same way.
 - The cat on the back of the chair (`drape`, no longer in the film): its two hind paws lie on each other like one long white slipper, and the back runs nearly straight from the shoulder to the hip.
