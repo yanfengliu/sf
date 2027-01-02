@@ -43,20 +43,15 @@ A rough version takes six minutes from a closed page: `record({ quick: true })`,
 
 ### What is left before the last recording
 
-Somebody who had not built it looked at 33 pictures in 4K on 2 January 2027. They were printed without the film's `grade`, because a recording that measured its own light forgot it (mended since); the grade was then chosen anew beside them: contrast 1, colour 1.04, cool 1, steady .25. Mended since: plaster instead of boards on the towers, the yellow haze and the pale sun of the last ten seconds, the mustard walls of the flat, the blank wharf sign, vents in a roof light, a lawn like a tartan, black stripes on the urns, and the house across the yard is salmon now: in cream its panes, curtains and wall were one bright sheet. Left, the worst first (seconds of the film):
+Somebody who had not built it looked at 33 pictures in 4K on 2 January 2027. They were printed without the film's `grade`, because a recording that measured its own light forgot it (mended since); the grade was then chosen anew beside them: contrast 1, colour 1.04, cool 1, steady .25. Mended since: plaster instead of boards on the towers, the yellow haze and the pale sun of the last ten seconds, the mustard walls of the flat, the blank wharf sign, vents in a roof light, a lawn like a tartan, black stripes on the urns, and the house across the yard is salmon now: in cream its panes, curtains and wall were one bright sheet. Left, the worst first (seconds of the film): Also mended: teeth along bright roof edges (each moment is drawn out over a third of the way, and film pictures are hardly sharpened any more), the milky kitchen (`grade` in rows), the blank wall behind the arch (a lit hall behind its doors) and the empty bay (the Friday evening race).
 
 | Second | What gives it away |
 |---|---|
-| 7.2 to 8.0 | Grandmother's hair is a cap with a hard edge; her cheek is still orange in the lamplight, more light from the window on her face would help (her skin is no longer a dull red) |
 | 21 to 32 | Far houses on the hill under Coit Tower are cream boxes, many sunny walls show no window |
-| 25.4 | The brackets of the red-brown house end in steps, its stairs lead to a board without a door; a window of the grey house beside it shows the sunny city like a hole |
-| 9.2 to 12.6 | The wall opposite wants an open window, plants, somebody looking out; white washing turns from bluish to yellowish green in the half second in which the rays fade out (8.95 to 9.65): the shade of the yard without rays is too warm |
-| 35.0 | The court in the big grey roof has no windows and a black floor |
-| 41 to 48 | Bright edges of parapets run in little teeth, also with 32 moments a picture |
-| 53.4 | The bases of the columns are soft; the arch frames a blank wall with three shut doors (55.2) |
-| 58.6 | The white line of the ramp wobbles and forks, green signs carry no letters |
+| 25.4 | A window of the grey house beside the red-brown one shows the sunny city like a hole |
+| 53.4 | The bases of the columns are soft |
+| 58.6 | The ramp beside the signs wobbles: its white line, its edge and the red barriers follow measured points one by one. The signs themselves are right, at this speed their words are only bars of light |
 | 59.4 | The mud flats have shores like cut with a knife |
-| 61.5 | The lower half is empty dark water: turn to the sun and its track earlier |
 | 23.6 | The driver's hands in the cable car look like wood, a child's head like a pink ball |
 
 Smaller: the armchair's shade is nearly black (0.3), the daughter's hair is a moulded cap (5.6), the man in the old photograph has no face (4.2), a thick branch ends in a stump (9.2), zigzag flakes on a footpath (14.2), a couple stands there twice (21.4) and the woman with the white scarf again at 27.4.
