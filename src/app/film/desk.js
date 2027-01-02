@@ -82,7 +82,7 @@ export class Desk {
   ask() { if (!this.plan.shots.length) return; this.panel = this.panel === 'record' ? null : 'record'; this.show(); }
   async record(set) {
     const f = this.film, stop = this.stop = {}, bar = el('progress', { max: 1, value: 0 }), left = el('output', { textContent: 'Getting ready' }); this.panel = 'busy'; this.busyRow = [bar, left, this.b('Stop and keep', () => { stop.now = true; })]; this.show(); const awake = await navigator.wakeLock?.request('screen').catch(() => null);
-    try { const file = await f.record({ ...set, stop, say: (d, n, s) => { bar.value = d / n; left.textContent = `${f.metering ? 'Measuring the light, ' : ''}${s < 90 ? `${round(s)} seconds left` : `${round(s / 60)} minutes left`}`; } }); if (file) { save(file, `${this.file()}.mp4`); this.done = `Saved as ${this.file()}.mp4, ${(file.size / 1048576).toFixed(0)} MB`; } } catch (e) { console.error('[sf] film', e); this.done = e.message; } finally { awake?.release(); this.panel = null; this.release(); this.show(); this.note.textContent = this.done ?? ''; }
+    try { const file = await f.record({ ...set, stop, say: (d, n, s) => { bar.value = d / n; left.textContent = `${f.metering ? 'Measuring the light, ' : ''}${s < 90 ? `${round(s)} seconds left` : `${round(s / 60)} minutes left`}`; } }); if (file) { const s = stop.short, name = `${this.file()}${s ? '-part' : ''}.mp4`; save(file, name); this.done = `${s ? `Another film was opened meanwhile: only ${s[0]} of ${s[1]} pictures. ` : ''}Saved as ${name}, ${(file.size / 1048576).toFixed(0)} MB`; } } catch (e) { console.error('[sf] film', e); this.done = e.message; } finally { awake?.release(); this.panel = null; this.release(); this.show(); this.note.textContent = this.done ?? ''; }
   }
 
   // ---- the strip

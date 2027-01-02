@@ -33,13 +33,33 @@ One shot of exactly 70.0 seconds at the city's own speed through one lens of 23 
 - `node tools/film/flow.mjs film.mp4` goes through a finished recording and names every jump, flash and every wavering of the brightness.
 - The lens keeps out of the fog. In the first rough version it flew through its wisps, and the whole picture flickered.
 - The last picture is true to the day: on 25 September the sun goes down at 267 degrees, and seen from the bay at right angles to the bridge that is the middle of its span. The lens ends on the line from there (the last row of `ROWS`, kept by a test), so the hour of the end and its place belong together.
-- The evening keeps its gold also while the lens looks to the side (`grade.gold`), and bright gold burns out through cream to white (`uSpill` in the renderer); before, the path of the sun on the water was lemon yellow.
+- The evening keeps its gold also while the lens looks to the side (`grade.gold`), and bright gold burns out through cream to white (`uSpill` in the renderer); before, the path of the sun on the water was lemon yellow. Land and sea fade into the colours of the sky behind them (`fade` in `src/engine/sky.js`), and `grade.blaze` makes the low sun the brightest thing in the picture.
 - Rays are worth their time in the flat: half in the living room, whole in the kitchen. In the rotunda they make the picture worse.
 - The music is the owner's own copy of a recording. It lies beside the project and never goes into Git, and a film with it may be shown in public only with a licence. The credit "© OpenStreetMap contributors" stands near the end.
 
 A rough version takes six minutes from a closed page: `record({ quick: true })`, 960x540, 30 pictures a second, one moment a picture. Let nobody else use that page meanwhile, and count the pictures of the file: a recording whose film is taken out of the page hands over what it has. Or watch it live with `?film=one&level=prototype&play=1`, which starts by itself as soon as the rooms are there, two to three minutes after the page is opened.
 
 `node tools/film/sound/song.mjs <recording> 2:13 3:23 film.mp4 film-with-music.mp4` puts the piece of the owner's recording under it.
+
+### What is left before the last recording
+
+Somebody who had not built it looked at 33 pictures in 4K on 2 January 2027. Mended since: plaster instead of boards on the towers, the yellow haze and the pale sun of the last ten seconds, the mustard walls of the flat, the blank wharf sign, vents in a roof light, a lawn like a tartan, black stripes on the urns, and the house across the yard is salmon now: in cream its panes, curtains and wall were one bright sheet. Left, the worst first (seconds of the film):
+
+| Second | What gives it away |
+|---|---|
+| 7.2 to 8.0 | Grandmother's skin is one dull red and her hair a cap with a hard edge; rays bring the light of the window to her face, to be looked at |
+| 21 to 32 | Far houses on the hill under Coit Tower are cream boxes, many sunny walls show no window |
+| 25.4 | The brackets of the red-brown house end in steps, its stairs lead to a board without a door; a window of the grey house beside it shows the sunny city like a hole |
+| 9.2 to 12.6 | Washing hangs like printed cards; the wall opposite wants an open window, plants, somebody looking out |
+| 35.0 | The court in the big grey roof has no windows and a black floor |
+| 41 to 48 | Bright edges of parapets run in little teeth, also with 32 moments a picture |
+| 53.4 | The bases of the columns are soft; the arch frames a blank wall with three shut doors (55.2) |
+| 58.6 | The white line of the ramp wobbles and forks, green signs carry no letters |
+| 59.4 | The mud flats have shores like cut with a knife |
+| 61.5 | The lower half is empty dark water: turn to the sun and its track earlier |
+| 23.6 | In the cable car the loaves look like plastic, the leeks like paper, the driver's hands like wood |
+
+Smaller: the armchair's shade is nearly black (0.3), the daughter's hair is a moulded cap (5.6), the man in the old photograph has no face (4.2), a thick branch ends in a stump (9.2), zigzag flakes on a footpath (14.2), a couple stands there twice (21.4) and the woman with the white scarf again at 27.4.
 
 ## Second video, later: places one flight cannot reach
 
