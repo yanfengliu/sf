@@ -1,17 +1,18 @@
 // A boy on his knees builds a bridge out of small bricks: one is looked for in the heap, held up in both hands and turned until it is the right way round, set on the tower and pressed home, looked at; then the next. He has been at it for an hour, and nothing falls.
 //   on.reach  how far ahead the middle of the bridge stands (.37), on.aside how far to his left of straight ahead (.09: the tower that grows is then nearly before him). The heap lies at his right (HEAP, the nearest bricks of it are drawn here, the rest by the room).
 //   on.at     the second of the city's clock at which the second brick of the round touches the tower
+//   on.keeps  [from, to], seconds of the city's clock between which his head stays as it is, bent half way between the brick in his hands and the tower, and only the eyes go from one to the other (keep.js)
 //   on.out    1: he sits more upright and holds a brick further out to look at it, so that whoever stands before him sees his face; 0: close before his chest
 // The round has five bricks; at its end they lie in the heap again. Who watches longer than that (T, some forty seconds) would see them go; the film looks for three.
 // Times after children of four to eleven: .65 to .75 s from setting out to the grip (Kuhtz-Buschbeck et al. 1998); what is looked at from all sides, pressed and checked are my own counts, going through it with such bricks.
-import { Track, dice, drift, smooth } from './track.js'; import { Hand, Prop, Gaze, spot, sunk, lowest, finish, carry, held, along2 } from './hand.js'; import { TR, joint } from './posture.js'; import { down } from './ground.js'; import { Low, heels } from './low.js'; import { Flesh, scan } from './flesh.js'; import { grip, hands } from './grips.js'; import { unit } from './limbs.js'; import { turnOf } from './table.js'; import { SPAN, COURSE, PITCH } from './goods.flat.js'; import * as K from '../pose.js';
+import { Track, dice, drift, smooth } from './track.js'; import { Hand, Prop, Gaze, spot, sunk, lowest, finish, carry, held, along2 } from './hand.js'; import { TR, joint } from './posture.js'; import { down } from './ground.js'; import { Low, heels } from './low.js'; import { Flesh, scan } from './flesh.js'; import { grip, hands } from './grips.js'; import { unit } from './limbs.js'; import { turnOf } from './table.js'; import { SPAN, COURSE, PITCH } from './goods.flat.js'; import { keeps, level } from './keep.js'; import { B as BONE } from '../rig.js'; import * as K from '../pose.js';
 const { I } = K, { sin, cos, min, max, abs, PI } = Math, V = new Float64Array(3), plus = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], UP = [0, 1, 0], AHEAD = [0, 0, 1], trunk = o => TR.map(n => o[n] ?? (n === 'head' ? 1 : 0)), sq = (x, r) => x > 0 ? (x / r) ** 2 : 0, clamp = x => x < 0 ? 0 : x > 1 ? 1 : x, rises = (u, a, d) => smooth(clamp((u - a) / d));
 // Where the bricks lie that he takes next: at the near rim of the heap, [to his left, ahead]. From his place; the heap's middle is at [-.37, .22].
 export const HEAP = [[-.262, .205], [-.285, .285], [-.318, .150], [-.255, .345], [-.335, .225]];
 const WIDTH = PITCH * 2, LONG = PITCH * 4; // the faces a brick is taken by are so far apart
 const turnedBy = ([at, Y, Z], [x, y, z], a, to = at) => { const q = new Float64Array(4), f = v => { K.rot(q, 0, v[0], v[1], v[2], V); return [V[0], V[1], V[2]]; }; K.about(q, 0, ...unit([x, y, z]), a); return [to, f(Y), f(Z)]; };
 const bridge = {
-  body: 'ground', *make(me) {
+  body: 'ground', live: ['keeps'], *make(me) {
     const R = dice(me.p.seed * 137 + 11), k = me.b.k, low = heels(me, R), D = new Low(me, R, low), A = D.L1 + D.L2, far = min(me.on.reach ?? .37, A * .92) /* nearer for short arms */, by = me.on.aside ?? .09, out = me.on.out ?? 0, C = [by, 0, far], st = { D, low, H: [], C };
     yield; const t0 = D.easy({ prop: .4 }); t0.pitch += .14; t0.bend += .12; t0.nod += .05; const p0 = D.sit(t0), flesh = new Flesh(me, p0), sh = [0, 1].map(i => joint(p0, I.arm[i])), g = grip(me.b, 1, 'sandwich', WIDTH / 2), g0 = grip(me.b, 0, 'sandwich', WIDTH / 2), gEnd = grip(me.b, 0, 'sandwich', COURSE / 2), T0 = C[0] - SPAN.tower;
     const inLeg = (i, s) => { const h = hands(me.b)[i]; K.rot(s.q, 0, h.F[0], h.F[1], h.F[2], V); return (max(0, flesh.legs(plus(s.p, V, .07 * h.size), .016), flesh.legs(s.p, .022)) / .012) ** 2; }, over = h => (max(0, h.D0 - A * .95) / .010) ** 2, lead = L => { const t = { ...t0 }, pr = D.reach(t, L, .93); return { t, pr }; };
@@ -35,6 +36,7 @@ const bridge = {
     }
     // ---- the left hand: on the thigh, or round the near leg of the tower, which it holds while the other presses
     yield; const thigh = yield* D.slowly(() => [0, 1].map(i => D.keep(() => { let b, c = 1e9; for (const q of [.45, .58, .70]) { const s = D.lay(p0, i, q, { turn: .4 }), h = scan(me, moves[0].pr, i, s, { steps: 12 }), v = s.cost + h.low + over(h); if (v < c) { c = v; b = s; } } return b; }))), steady = held0; void sh;
+    { const e = joint(p0, BONE.head), m = plus(moves[1].M[0], plus(moves[1].B[0], moves[1].M[0], -1), .5); st.bent = plus(e, unit(plus(m, e, -1)), 8); } // that far away, so that the head keeps its attitude when he leans over the tower
     // ---- one after the other
     const [Hl, Hr] = st.H = [0, 1].map(i => Object.assign(new Hand(me, i, thigh[i]), { flesh, plain: true })), tr = st.tr = new Track(trunk(t0)), gz = st.gaze = new Gaze(plus(C, [-.05, .13, 0]), .6, .6), P = st.pieces = moves.map(v => new Prop('brick24', ...v.A)), pushes = st.pushes = []; let t = R(.5, 1);
     moves.forEach((v, j) => {
@@ -54,7 +56,7 @@ const bridge = {
     Hl.to(max(t, Hl.L.at(-1).t + .2), .9, thigh[0], { lift: [.03, .03, -.01] }); Hr.to(t, .9, thigh[1], { lift: [-.03, .04, -.02] }); tr.to(t, 1, trunk(t0)); gz.to(t + .2, plus(C, [-.05, .13, 0]), .6, .6); return finish(st, t + 2.2);
   },
   at(me, S, st, t, time) {
-    const u = turnOf(t, st.T), n = me.p.seed; down(me, S, st, u, time, .8); st.gaze.play(S, u); let push = 0; for (const a of st.pushes) push = max(push, rises(u, a - .12, .14) * (1 - rises(u, a + .04, .22))); S.bend += .012 * push; S.pitch += .008 * push; S.tilt += .05 * drift(n + 61, time * .23);
+    const u = turnOf(t, st.T), n = me.p.seed; down(me, S, st, u, time, .8); st.gaze.play(S, u); level(S, keeps(me, time), st.bent, .95); let push = 0; for (const a of st.pushes) push = max(push, rises(u, a - .12, .14) * (1 - rises(u, a + .04, .22))); S.bend += .012 * push; S.pitch += .008 * push; S.tilt += .05 * drift(n + 61, time * .23);
     S.first = 1; S.put('bridge', st.C, UP, AHEAD); for (const p of st.pieces) p.draw(S, u); S.add = Object.assign(st.face ??= {}, { press: .30 * push + .10 * max(0, drift(n + 62, time * .37)), jaw: .05 * max(0, drift(n + 63, time * .21)), browDown: .05 });
   },
 };
