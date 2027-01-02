@@ -2,6 +2,25 @@
 
 One minute, one unbroken take, one day. The owner asked for it on 30 December 2026: "a 1 min video showcasing the city, with extraordinary details in every single frame. The flight path should be creative, such as passing through cars, people's homes, slow motion, zooming in and out, etc." This page is the plan. The plan file the city plays is `films/showcase.json`. It is made by `node tools/film/route.mjs`: whoever wants another way changes it there, and `tools/filmtest.mjs` sees to it that both agree. How films work is in [film.md](film.md).
 
+## One minute, ten shots (third plan, 1 January 2027, 17:00)
+
+On the afternoon of 1 January 2027 the owner changed the film again: "Also dont fly over chinatown. Pick something else." "Legion of honor, de young, palace of fine arts fountain, SF zoo, downtown highrise, seaside park, etc." "The film should be strictly 1 min, and the camera flight path should always be smooth and stable." "4k rendering this time." "Need ray tracing." "Also fix texture everywhere and make it look realistic." "Maintain supreme visual quality using all the tools and tricks in the gaming industry." The places lie up to ten kilometres apart, so one unbroken flight cannot reach them all calmly within a minute. The film is ten calm shots with clean cuts, exactly 60.0 seconds, 3840x2160, 60 pictures a second. Each shot is one even movement with one lens that never changes: no zoom, no slow motion, no birds, no turn faster than 8 degrees a second. One afternoon runs through it, from a quarter to five to sunset.
+
+| | Seconds | Shot | What had to be built for it |
+| --- | --- | --- | --- |
+| 1 | 0 to 11 | In through the open window of a Chinese family's flat, living room, hall, kitchen | nobody notices the lens; every surface at 3840x2160 |
+| 2 | 11 to 17 | Straight through the cable car at Hyde and Lombard, the crooked street below | windows and walls round the crossing |
+| 3 | 17 to 23 | Close past a downtown high-rise | depth in its front, rooms with people, real mirror images |
+| 4 | 23 to 28.5 | Low along an ordinary street of wooden Victorians, Steiner Street from Haight Street towards the Painted Ladies | fronts, windows, street, trees, people |
+| 5 | 28.5 to 34 | de Young Museum and Music Concourse | pollarded planes, gravel, copper close by |
+| 6 | 34 to 39.5 | San Francisco Zoo, giraffes close by | all of it: the zoo did not exist |
+| 7 | 39.5 to 44.5 | A park by the sea: Lands End and the Sutro Baths | surf, rock, planting |
+| 8 | 44.5 to 49 | Legion of Honor, into the court to The Thinker | stone and bronze close by |
+| 9 | 49 to 54.5 | Palace of Fine Arts, low over the lagoon past the fountain | the fountain; water close by |
+| 10 | 54.5 to 60 | The Golden Gate Bridge out of a sea of fog at sunset, credit line | fog at full sharpness |
+
+Seconds may still shift by one or two. Each shot has one builder who answers for everything in it and proposes its exact way; a draft of the whole minute goes to the owner before the recording. Light in the recording is worked out with real rays (`docs/work/rays.md`, once it stands).
+
 ## The one flight (second prototype, 1 January 2027)
 
 On 1 January 2027 the owner said of the calm version: "Actually the zooming in and out is weird, and you don't really do slow motion that well. Just a normal speed video, no birds, just the camera flying through the city. Remove the bee scene." The first plain flight of 60 seconds followed the same day, and its idea was accepted. Then the owner asked for more: "Remove the fake laugh." "When going through the trolley it should be confident and straightforward instead of moving sideways with the trolley." "The actions inside the apartment seem suddenly triggered when the camera is close." "Really polish that apartment to make it look realistic." "Make chinese people live in it." "The camera should also go over more areas of san francisco and cover both points of interest and ordinary neighborhoods." "1080p is good enough for final product." "The cloth physics need to be perfect." The second prototype went to the owner on 1 January: the whole flight in 720p (`renders/showcase-city-prototype.mp4`, 3:28) and its first 23 seconds in final quality (`renders/showcase-opening-1080p.mp4`). The film itself comes only after the owner's word.
