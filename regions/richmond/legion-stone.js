@@ -7,18 +7,18 @@ export const PLACE = frame(-7143.422, 1926.519, 131.28 * Math.PI / 180);
 
 // ---- surfaces ----
 // What rain finds to run down from: under the main cornice, under the string course over the columns, under the parapet, under the base of the long sides: [height, how far down].
-const RUNS = [126.56, 2.1, 122.42, 0.9, 128.02, 0.85, 116.1, 1.6], STONE = { of: 'stone', bed: 0.75, pit: 0.5, sand: 0.5, mortar: 0.8, chip: 0.4, soot: 0.6, grow: 0.5 };
-plain('lhStone', 'stone', { joint: [1.24, 0.305, 0.009, -0.13], weather: [0.07, 0.13, 0.05, 0], more: [1, 0.11, 0, 0.55, ...RUNS], fine: { ...STONE, foot: [116.6, 0.8] } }); // smooth ashlar, joints filled with light mortar
+const RUNS = [126.56, 2.1, 122.42, 0.9, 128.02, 0.85, 116.1, 1.6], STONE = { of: 'stone', bed: 0.6, pit: 0.28, sand: 0.5, mortar: 0.8, chip: 0.4, soot: 0.6, grow: 0.5 };
+plain('lhStone', 'stone', { joint: [1.24, 0.305, 0.009, -0.13], weather: [0.07, 0.13, 0.05, 0], more: [1, 0.11, 0, 0.55, ...RUNS], fine: { ...STONE, foot: [116.6, 0.55] } }); // smooth ashlar, joints filled with light mortar
 plain('lhChannel', 'stone', { joint: [0, 0.305, 0.02, 0.4], weather: [0.07, 0.13, 0.05, 0], more: [0, 0.11, 0, 0.45, ...RUNS], fine: { ...STONE, long: 1.24, groove: 0.014 } }); // courses with a channel between them
 plain('lhBlock', 'stone', { joint: [1.24, 0.61, 0.026, 0.36], weather: [0.12, 0.2, 0.07, 0], more: [1, 0.13, 0, 0.6, ...RUNS], fine: { ...STONE, groove: 0.02, soot: 0.8, grow: 0.8, lichen: 0.3, foot: [112.4, 1.2] } }); // basement of the long sides
-plain('lhStain', 'stone', { joint: [1.24, 0, 0.012, -0.16], weather: [0.24, 0.42, 0.1, 0], more: [0, 0.08, 0, 0.6, ...RUNS], fine: { ...STONE, bed: 0.45, soot: 0.8, grow: 0.9, lichen: 0.3, foot: [116.6, 0.3] } }); // what the rain hits: parapets, tops of cornices, the wall under the columns
-plain('lhCarved', 'stone', { weather: [0.05, 0.1, 0.04, 0], more: [0, 0, 0, 0.4, ...RUNS], fine: { of: 'stone', bed: 0.4, pit: 0.5, sand: 0.6, soot: 0.8, grow: 0.8, foot: [116.6, 0.55] } }); // mouldings, capitals, reliefs
-plain('lhShaft', 'stone', { weather: [0.1, 0.24, 0.07, 0], more: [0, 0, 0, 0.75, 121.5, 1.8, 121.5, 4.4], fine: { of: 'stone', bed: 0.5, pit: 0.6, sand: 0.6, soot: 0.6, grow: 0.6, foot: [117.05, 1.3] } }); // shafts of the columns
+plain('lhStain', 'stone', { joint: [1.24, 0, 0.012, -0.16], weather: [0.24, 0.42, 0.1, 0], more: [0, 0.08, 0, 0.6, ...RUNS], fine: { ...STONE, bed: 0.4, soot: 0.7, grow: 0.9, lichen: 0.3, foot: [116.6, 0.3] } }); // what the rain hits: parapets, tops of cornices, the wall under the columns
+plain('lhCarved', 'stone', { weather: [0.05, 0.1, 0.04, 0], more: [0, 0, 0, 0.4, ...RUNS], fine: { of: 'stone', bed: 0.3, pit: 0.15, sand: 0.6, soot: 0.5, grow: 0.7, foot: [116.6, 0.4] } }); // mouldings, capitals, reliefs
+plain('lhShaft', 'stone', { weather: [0.1, 0.24, 0.07, 0], more: [0, 0, 0, 0.75, 121.5, 1.8, 121.5, 4.4], fine: { of: 'stone', bed: 0.28, pit: 0.1, sand: 0.6, soot: 0.5, grow: 0.5, foot: [117.05, 0.7] } }); // shafts of the columns
 plain('lhPave', 'stone', { joint: [0.8, 0.8, 0.008, -0.3], weather: [0.04, 0, 0.03, 0], more: [0, 0.17, 0, 0], fine: { of: 'granite', size: 5, show: 0.6, rub: 0.15, mortar: 0.35, chip: 0.5, grow: 0.16, soot: 0.55 } }); // slabs of the court
 win('lhBal', { cell: [0.17, 0.46], open: [0.22, 0.02, 0.78, 0.98], depth: 0.02, glass: '#6f6d66', frame: '#aca799', blinds: 0, lit: 0, tilt: 0, rough: 0.9, kind: 'stone', weather: [0.08, 0.1, 0.05, 0] }); // balusters from far away
 win('lhWin', { cell: [1.31, 3.16], open: [0.045, 0.02, 0.955, 0.985], depth: 0.03, panes: [2, 1], bar: [0.09, 0.02], glass: '#aab4b6', shine: 0.12, frame: '#c9c3ae', row: [0, 1], blinds: 0, lit: 0.08, tilt: 0.01, rough: 0.3, kind: 'stone', weather: [0.03, 0.04, 0, 0] }); // windows with drawn blinds
 win('lhSky', { cell: [0.62, 2.2], open: [0.05, 0, 0.95, 1], depth: 0.01, glass: '#9aa19d', shine: 0.2, frame: '#b9b8ae', blinds: 0, lit: 0.05, tilt: 0.01, rough: 0.35, kind: 'metal', weather: [0.12, 0.1, 0.05, 0] }); // painted roof lights
-plain('lhGranite', 'stone', { weather: [0.05, 0.05, 0.05, 0], more: [0, 0, 0, 0.6, 118.5, 1.25, 118.33, 0.9], fine: { of: 'granite', size: 8, show: 0.85, rub: 0.3, soot: 0.6, grow: 0.25, green: 0.7, foot: [116.9, 0.3] } }); // the Thinker's pedestal: coarse, pinkish
+plain('lhGranite', 'stone', { weather: [0.05, 0.05, 0.05, 0], more: [0, 0, 0, 0.6, 118.5, 1.25, 118.33, 0.9], fine: { of: 'granite', size: 7, show: 0.65, rub: 0.3, soot: 0.6, grow: 0.25, green: 0.7, foot: [116.9, 0.3] } }); // the Thinker's pedestal: coarse, pinkish
 plain('lhBronze', 'metal', { weather: [0.3, 0.4, 0.12, 0], fine: { of: 'bronze', lump: 0.7, green: 0.6, wax: 0.55, soot: 0.2 } });
 plain('lhCrag', 'rock', { weather: [0.24, 0.2, 0.2, 0] }); // the bronze rock under the Thinker: relief down to a centimetre
 plain('lhCopper', 'metal', { joint: [0, 0.62, 0.012, 0.16], weather: [0.18, 0.3, 0.08, 0] });
@@ -42,7 +42,7 @@ export const SIDE = [[0, 125.68], [0.02, 125.685], [0.02, 125.79], [0.04, 125.79
 export const BASE = [[0.277, 116.12], [0.317, 116.15], [0.317, 116.22], [0.3, 116.26], [0.24, 116.33], [0.05, 116.385], [0.02, 116.4]];
 
 // ---- main lines of the right half ----
-export const WALL = [[5.72, 3.45], [17.85, 3.45], [17.85, 50.72], [18.13, 50.72], [18.13, 51.545], [18.95, 51.545], [18.95, 51.82], [28.25, 51.82], [28.25, 51.545], [29.05, 51.545], [29.05, 50.72], [29.333, 50.72], [29.333, -34.26], [19.6, -34.26], [19.6, -34.34], [6.92, -34.34]];
+export const WALL = [[5.72, 3.45], [17.85, 3.45], [17.85, 50.72], [18.13, 50.72], [18.13, 51.545], [18.95, 51.545], [18.95, 51.82], [28.25, 51.82], [28.25, 51.545], [29.05, 51.545], [29.05, 50.72], [29.333, 50.72], [29.333, -34.26], [19.6, -34.26], [19.6, -34.34], [6.2, -34.34]]; // the rear front ends inside the rotunda
 export const ORDER = [[5.7, 6.065], [15.205, 6.065], [15.205, 46.945], [4.88, 46.945], [4.88, 46.58], [2.36, 46.58], [2.36, 50.6], [4.88, 50.6], [4.88, 50.215], [17.92, 50.215]]; // face of the Ionic entablature: back, side and screen of the court, round the pier of the gateway, front screen
 export const FRONT = [[17.92, 50.215], [17.92, 50.72], [18.13, 50.72], [18.13, 51.545], [18.95, 51.545], [18.95, 51.82], [28.25, 51.82], [28.25, 51.5]]; // the same height running on over the pavilion
 export const SIDEROW = Array.from({ length: 24 }, (_, k) => 5.78 + 1.8025 * k), FRONTROW = Array.from({ length: 8 }, (_, k) => 5.35 + 1.7 * k), BACKROW = [13.7, 11.93, 10.15, 8.38, 6.6]; // axes of the columns

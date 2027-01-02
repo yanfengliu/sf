@@ -36,13 +36,15 @@ function basement(G, near) {
   for (const [a, b, y0, y1] of H) { const za = 50.997 - a, zb = 50.997 - b, i = 29.17; G.use(0x98937f, { sty: STY.lhCarved }); G.quad(x, y0, za, i, y0, za, i, y1, za, x, y1, za); G.quad(i, y0, zb, x, y0, zb, x, y1, zb, i, y1, zb); G.quad(x, y0, za, x, y0, zb, i, y0, zb, i, y0, za); G.quad(i, y1, za, i, y1, zb, x, y1, zb, x, y1, za);
     const door = a > 50 && a < 57; if (door && near) { G.use(0x4b4a44, { sty: STY.paint }); G.wall(i, za, i, zb, y0, y1); G.use(C.cream, { sty: STY.paint }); for (const t of [0, 0.31, 0.655, 0.965]) { const c = za + (zb - za) * t; G.box(i, y0, c - 0.19, i + 0.1, y1, c, 'bl'); } G.box(i, y1 - 0.62, zb, i + 0.09, y1 - 0.5, za, 'l'); } else { G.use(C.cream, { sty: STY.lhWin, seed: 9 }); G.wall(i, za, i, zb, y0, y1 - 0.62, 0, 0, 4, 1); G.wall(i, za, i, zb, y1 - 0.62, y1, 0, 0, 4, 1); } }
 }
+// The cubes, what lies behind them and the underside of the cornice: in truth they have the light of the sunny wall below it, which nothing in this city works out so finely, so they are made of a lighter stone.
+export const INNER = 0xd2c9b6;
 // ---- entablature of the colonnades, once round the court, the gateway's pier and the pavilion ----
 export function entablature(G, near) {
   if (!near) { G.use(C.carved, { sty: STY.lhCarved, seed: 41 }); mould(G, ORDER, [[0, Y.soffit], [0.05, 122.2]]); mould(G, FARFRONT.slice(2), [[0, 121.9], [0.05, 122.2]]); mould(G, [...ORDER, ...FARFRONT.slice(1)], FARSTRING); return; }
   const P = [...ORDER, ...FRONT.slice(1)]; G.use(C.carved, { sty: STY.lhCarved, seed: 41 }); mould(G, ORDER, ARCHITRAVE); mould(G, FRONT.slice(2), PAVILION);
-  G.use(C.stone, { sty: STY.lhStone, seed: 42 }); mould(G, P, FRIEZE.map(([a, b]) => [a, b])); G.use(C.carved, { sty: STY.lhCarved, seed: 43 }); mould(G, P, STRING); G.use(0x9a9587, { sty: STY.lhStain, seed: 44 }); mould(G, P, STRINGTOP);
+  G.use(C.stone, { sty: STY.lhStone, seed: 42 }); mould(G, P, FRIEZE.map(([a, b]) => [a, b])); G.use(C.carved, { sty: STY.lhCarved, seed: 43 }); mould(G, P, STRING.slice(0, 4)); mould(G, P, STRING.slice(5)); G.use(INNER, { sty: STY.lhCarved, seed: 43 }); mould(G, P, STRING.slice(3, 6)); G.use(0x9a9587, { sty: STY.lhStain, seed: 44 }); mould(G, P, STRINGTOP);
   { const [x, z] = P.at(-1), [q, w] = P.at(-2); G.use(C.carved, { sty: STY.lhCarved, seed: 45 }); G.quad(x + 0.47, 122.72, w - 0.32, x + 0.47, 122.72, z - 0.02, x + 0.47, 122.845, z - 0.02, x + 0.47, 122.845, w - 0.32); } // the string cornice dies against the corner strip
-  G.use(C.carved, { sty: STY.lhCarved, seed: 46 }); dentils(G, shift(P, 0.11), 122.603, 0.115, 0.115, 0.115, 0.225);
+  G.use(INNER, { sty: STY.lhCarved, seed: 46 }); dentils(G, shift(P, 0.11), 122.603, 0.115, 0.115, 0.115, 0.225);
 }
 
 // ---- the four windows of the rear on either side of the rotunda ----
@@ -77,7 +79,7 @@ function rearWindow(D, c, z) {
 const RIM = 0.573, BEND = [[0.206, 3.5], [0.425, 2.5], [0.556, 1.5]], RAYS = [11.9, 32, 53.7, 76].map(a => a * Math.PI / 180), SIXTEEN = [...RAYS, ...RAYS.slice().reverse().map(a => Math.PI - a), ...RAYS.map(a => Math.PI + a), ...RAYS.slice().reverse().map(a => 2 * Math.PI - a)];
 export function roundel(G, D, cx, cy, z, { p = 0.2773, l = 0.85, r = 0.85, deep = 0.3, seed = 1 } = {}) {
   const rim = a => [RIM * Math.sin(a), RIM * Math.cos(a)], V = k => k * 0.305 + 0.1525; // k: courses above the middle; channels lie at whole multiples of 0.305
-  G.use(0x8f8979, { sty: STY.lhCarved, seed }); { const L = [[1.04, 0.02], [1.01, 0.45 * deep], [0.84, 0.82 * deep], [0.01, deep + 0.05]]; for (let j = 0; j < 3; j++) for (let i = 0; i < 12; i++) { const f = (e, [q, d]) => [cx + RIM * q * Math.cos(e * Math.PI / 6), cy + RIM * q * Math.sin(e * Math.PI / 6), z - d]; G.quad(...f(i, L[j]), ...f(i + 1, L[j]), ...f(i + 1, L[j + 1]), ...f(i, L[j + 1])); } } // lies behind the hollow that is drawn from nearby
+  G.use(0x8f8979, { sty: STY.lhCarved, seed }); { const L = [[1.07, 0.003], [1.03, 0.45 * deep], [0.84, 0.82 * deep], [0.01, deep + 0.05]]; for (let j = 0; j < 3; j++) for (let i = 0; i < 12; i++) { const f = (e, [q, d]) => [cx + RIM * q * Math.cos(e * Math.PI / 6), cy + RIM * q * Math.sin(e * Math.PI / 6), z - d]; G.quad(...f(i, L[j]), ...f(i + 1, L[j]), ...f(i + 1, L[j + 1]), ...f(i, L[j + 1])); } } // lies behind the hollow that is drawn from nearby
   G.use(C.stone, { sty: STY.lhChannel, seed }); const S = G.C; let n = 0; // a stone: inner point, corners in turn, each [x, y, v]
   const stoneOf = (c, O, turn) => { G.C = tint(S, 1 + ((n = (n * 7 + 3) % 11) / 11 - 0.5) * 0.03); const o = G.v(cx + c[0], cy + c[1], z, 0, 0, 1, 0, c[2]); for (const q of O) G.v(cx + q[0], cy + q[1], z, 0, 0, 1, 0, q[2]); for (let i = 0; i < O.length; i++) { const a = o + 1 + i, b = o + 1 + (i + 1) % O.length; turn ? G.t(o, b, a) : G.t(o, a, b); } };
   for (const t of [1, -1]) {

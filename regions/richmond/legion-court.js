@@ -45,6 +45,7 @@ export function patterns(ctx) {
     base: once(() => { const g = geo(); g.use(0xb9b5a8, { sty: STY.lhCarved }); g.at(0, F, 0); atticBase(g, 0.3, { seg: 16 }); return g; }),
     foot: once(() => { const g = geo(); g.use(C.light, { sty: STY.lhCarved }); squares(g, 0, 0, [[0.45, F], [0.45, F + 0.124], [0.443, F + 0.13], [0.37, F + 0.132], [0.37, F + 0.33]]); return g; }),
     capital: once(() => { const g = geo(); g.use(C.carved, { sty: STY.lhCarved }); g.at(0, T, 0); ionicCapital(g, 0.262); return g; }),
+    crown: once(() => { const g = geo(); g.use(C.carved, { sty: STY.lhCarved }); g.at(0, T, 0); ionicCapital(g, 0.262, { close: true }); return g; }),
     block: once(() => { const g = geo(); g.use(C.carved, { sty: STY.lhCarved }); g.at(0, T, 0); ionicBlock(g, 0.262); return g; }),
     far: once(() => { const g = geo(); g.lathe(0, 0, [[0.33, F], [0.28, T - 0.3]], 5, { smooth: true }); g.use(C.carved, { sty: STY.lhCarved }); g.box(-0.39, T - 0.33, -0.31, 0.39, T, 0.31, 'tb'); return g; }),
   };
