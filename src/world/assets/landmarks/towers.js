@@ -5,10 +5,6 @@ import { O } from './data.js';
 // Downtown and Nob Hill towers. Outlines are the surveyed ones (data.js); heights are above sea level and agree with the lidar survey to about a metre.
 
 // ---- facades ----
-plain('taPanel', 'concrete', { joint: [2.17, 1.831, 0.045, 0.24], weather: [0.05, 0.1, 0.04, 0] });
-plain('taSpire', 'metal', { joint: [0.42, 0.61, 0.13, 0.34], weather: [0.04, 0.05, 0.02, 0] });
-win('taWin', { cell: [1.42, 2.14], open: [0.13, 0.02, 0.87, 0.96], depth: 0.34, glass: '#2c2a27', shine: 0.12, frame: '#7d786e', blinds: 0.3 });
-win('taBand', { cell: [3.1, 2.7], open: [0.02, 0.03, 0.98, 0.97], depth: 0.1, panes: [2, 1], bar: [0.09, 0.07], glass: '#1f1e1d', shine: 0.1, frame: '#5d5a54', blinds: 0 });
 win('sfGlass', { cell: [3.05, 4.42], open: [0.02, 0.235, 0.98, 0.985], depth: 0.22, panes: [2, 1], bar: [0.1, 0.07], glass: '#6d8fa1', shine: 0.62, frame: '#d3d9dc', blinds: 0.12, tilt: 0.006, rough: 0.05, kind: 'metal', weather: [0.02, 0.02, 0, 0] });
 win('sfScreen', { lit: 2, cell: [3.05, 5.0], open: [0.03, 0.2, 0.97, 0.9], depth: 0.3, panes: [2, 1], bar: [0.12, 0.07], glass: '#a9bcc6', shine: 0.34, frame: '#dde1e2', blinds: 0, tilt: 0.004, rough: 0.2, kind: 'metal', weather: [0.02, 0.02, 0, 0] });
 const granite = { kind: 'stone', weather: [0.05, 0.06, 0.03, 0] }, bronze = { glass: '#262322', shine: 0.3, frame: '#3a302c', blinds: 0.22, tilt: 0.008 };
@@ -50,27 +46,6 @@ export function slant(G, P, y0, top, name, { yb = y0, roof = null, roofSty = STY
 export function parapet(G, P, y, h, t = 0.35) { const Q = offset(P, -t); G.prism(P, y, y + h, { cap: false }); G.ring(P, Q, y + h); G.prism(Q.slice().reverse(), y, y + h, { cap: false }); }
 export const plant = (G, list, col = 0x9b9a94) => { G.use(col, { sty: STY.louvre, seed: 77 }); for (const [x, y, z, w, h, d] of list) G.box(x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2); };
 
-// ---- Transamerica Pyramid: 260 m, quartz-faced precast, 48 floors, lift and stair wings, louvred aluminium spire ----
-function transamerica(ctx) {
-  const X = 1479.6, Z = 693.4, B = 5.2, tile = ctx.tile(X, B + 124, Z, 142), G = ctx.geo(tile, 1 << 14), F = ctx.geo(tile), Q = 0xd9d4c8, A = 263, K = 0.0969, hw = h => (A - h) * K, face = (g, k) => g.at(X, B, Z, 0.1659 + k * Math.PI / 2), D = 0.44, N = 45, F0 = 33.2, FH = (198 - F0) / N, SP = 1.5, cw = 1.5;
-  for (let k = 0; k < 4; k++) { face(G, k); face(F, k); const flat = (x0, y0, x1, y1, X0 = x0, X1 = x1, d = 0) => G.quad(x0, y0, hw(y0) - d, x1, y0, hw(y0) - d, X1, y1, hw(y1) - d, X0, y1, hw(y1) - d, x0, y0, x1, y1);
-    for (let i = 0; i < N; i++) { const y0 = F0 + i * FH, ya = y0 + SP, y1 = y0 + FH, w0 = hw(y0), wa = hw(ya), w1 = hw(y1), n = Math.floor((2 * w1 - 2 * cw) / 1.42), h = n * 0.71; G.use(Q, { sty: STY.taPanel, seed: i * 3 + k }); flat(-w0, y0, w0, ya, -wa, wa); // spandrel, then the sill behind it, solid ends, reveals and head
-      G.quad(-h, ya, wa, h, ya, wa, h, ya + 0.05, wa - D, -h, ya + 0.05, wa - D); flat(-wa, ya, -h, y1, -w1, -h); flat(h, ya, wa, y1, h, w1); G.quad(-h, ya, wa, -h, ya, wa - D, -h, y1, w1 - D, -h, y1, w1); G.quad(h, ya, wa - D, h, ya, wa, h, y1, w1, h, y1, w1 - D); G.use(shade(Q, 0.86), { sty: STY.concrete }); G.quad(-h, y1, w1 - D, h, y1, w1 - D, h, y1, w1, -h, y1, w1);
-      G.use(Q, { sty: STY.taWin, seed: i * 7 + k * 31 }); G.quad(-h, ya, wa - D, h, ya, wa - D, h, y1, w1 - D, -h, y1, w1 - D, 0, 0, n, 1); }
-    G.use(Q, { sty: STY.taPanel, seed: 5 }); flat(-hw(198), 198, hw(198), 203, -hw(203), hw(203));
-    // Spire: louvred panels between solid corner bands, blunt lantern on top.
-    const c = y => 1.15 - (y - 203) / 54 * 0.72, S = [203, 221, 239, 256.6]; for (let j = 0; j < 3; j++) { const y0 = S[j], y1 = S[j + 1], a0 = hw(y0), a1 = hw(y1), b0 = a0 - c(y0), b1 = a1 - c(y1); G.use(0xc3c6c6, { sty: STY.taSpire, rough: 0.42, seed: 9 + k, ex: 46 }); G.quad8(-b0, y0, a0 - 0.22, b0, y0, a0 - 0.22, b1, y1, a1 - 0.22, -b1, y1, a1 - 0.22, -b0, y0, b0, y0, b1, y1, -b1, y1); G.use(Q, { sty: STY.taPanel, seed: 5 }); G.quad(-a0, y0, a0, -b0, y0, a0, -b1, y1, a1, -a1, y1, a1); G.quad(b0, y0, a0, a0, y0, a0, a1, y1, a1, b1, y1, a1); G.quad(-b0, y0, a0, -b0, y0, a0 - 0.22, -b1, y1, a1 - 0.22, -b1, y1, a1); G.quad(b0, y0, a0 - 0.22, b0, y0, a0, b1, y1, a1, b1, y1, a1 - 0.22); }
-    G.use(0xb9bcbc, { sty: STY.smooth, rough: 0.35 }); { const a = hw(256.6), b = 0.2; G.quad(-a, 256.6, a, a, 256.6, a, b, 260, b, -b, 260, b); G.tri(-b, 260, b, b, 260, b, 0, 260.05, 0); }
-    // Foot: ring beam at the fifth floor, a glazed band over it, raking legs that flare out to a second ring on short columns.
-    const T = hw(27.8), R = 26.9; G.use(Q, { sty: STY.taPanel, seed: 21 }); G.quad(-hw(31.6), 31.6, hw(31.6), hw(31.6), 31.6, hw(31.6), hw(33.2), 33.2, hw(33.2), -hw(33.2), 33.2, hw(33.2)); G.beam(-T, 27.8, T - 0.75, T, 27.8, T - 0.75, 1.6, 2.4); for (let i = 0; i < 6; i++) { const x = (-1 + i * 0.4) * (T - 0.8); G.box(x - 0.7, 28.9, T - 2, x + 0.7, 31.7, T - 0.35, 'bt'); } G.use(Q, { sty: STY.taBand, seed: 3 }); G.quad(-T + 1.6, 28.9, T - 1.7, T - 1.6, 28.9, T - 1.7, T - 1.6, 31.7, T - 1.7, -T + 1.6, 31.7, T - 1.7, 0, 0, 13, 1); G.use(shade(Q, 0.7), { sty: STY.concrete }); G.quad(-T, 31.6, T - 2, T, 31.6, T - 2, T, 31.6, hw(31.6), -T, 31.6, hw(31.6));
-    G.use(Q, { sty: STY.taPanel, seed: 23 }); const up = 26.9, lo = 5.8, leg = (x0, x1, z1, y1 = lo) => G.beam(x0, up, T - 0.8, x1, y1, z1, 1.35, 1.15, 0, 0.2, 1); const ap = i => (-1 + i * 0.4) * (T - 0.8), nd = j => (-1 + (j + 0.5) * 0.4) * R; for (let i = 0; i < 6; i++) { if (i > 0) leg(ap(i), nd(i - 1), R - 0.7); if (i < 5) leg(ap(i), nd(i), R - 0.7); if (i > 0 && i < 5) leg(ap(i), ap(i) * 0.98, 17.2); } leg(-T + 0.8, -R + 0.7, R - 0.7);
-    G.beam(-R, 5.4, R - 0.7, R, 5.4, R - 0.7, 1.7, 1.5); for (let j = -1; j < 5; j++) { const x = j < 0 ? -R + 0.8 : nd(j); G.box(x - 0.75, -2.5, R - 1.5, x + 0.75, 4.7, R - 0.1, 'bt'); } G.use(0x8f8b80, { sty: STY.taBand, seed: 41 }); G.quad(-16.8, -2.5, 16.8, 16.8, -2.5, 16.8, 16.8, 26.7, 16.8, -16.8, 26.7, 16.8, 0, 0, 11, 9); G.use(shade(Q, 0.62), { sty: STY.concrete }); G.quad(-T, 26.7, 0, T, 26.7, 0, T, 26.7, T - 1.5, -T, 26.7, T - 1.5);
-    // Wings on the east and west faces: vertical slabs that leave the slope at the 29th floor.
-    if (k % 2) { const w = 3.25, o = 13.9, P = [[-w, 4], [-w, o - 0.45], [-w + 0.45, o], [w - 0.45, o], [w, o - 0.45], [w, 4]]; G.use(Q, { sty: STY.taPanel, seed: 31 + k }); for (let i = 0; i < 5; i++) { const a = P[i], b = P[i + 1]; G.wall(a[0], a[1], b[0], b[1], 117.5, 203.2); } G.box(-w, 202.7, 4, w, 203.2, o - 0.45, 'blrk'); G.use(0x6f7477, { sty: STY.seamed, rough: 0.5 }); G.quad(-w + 0.3, 203.25, 11.4, w - 0.3, 203.25, 11.4, w - 0.3, 206, 5, -w + 0.3, 206, 5); G.tri(-w + 0.3, 203.2, 5, -w + 0.3, 203.2, 11.4, -w + 0.3, 206, 5); G.tri(w - 0.3, 203.2, 11.4, w - 0.3, 203.2, 5, w - 0.3, 206, 5); }
-  }
-  ctx.beacon([X, B + 263.3, Z], { cd: 2000, every: 2.1, size: 0.25 }); for (const k of [0, 1, 2, 3]) { face(G, k); ctx.beacon(G.place(0, 201.5, hw(201.5) + 0.3)); }
-  ctx.put('transamerica', G, { tile }); const W = ctx.thin(); W.use(0xb5b8b8); W.seg(X, B + 259.8, Z, X, B + 263, Z, 0.06); ctx.wires('transamerica', W);
-}
 
 // ---- Salesforce Tower: 326 m, rounded square that draws in towards an open screen crown, one slot per face ----
 const SFW = tab([[0, 26.4], [170, 26.4], [194, 26.3], [214, 25.8], [230, 25.2], [247, 24.3], [263, 23.2], [279, 21.85], [292, 20.4], [304, 18.65], [313, 17.05], [320, 15.75], [326, 14.6]]);
@@ -156,4 +131,4 @@ function russ(ctx) {
   const W = ctx.thin(); W.use(0xd6d4cc); W.seg(c[0] - 0.6, B + 135, c[1], c[0] - 0.6, B + 147, c[1], 0.09); ctx.beacon([c[0] - 0.6, B + 147.2, c[1]]); for (const s of [-1, 1]) { ctx.flood([c[0] + s * 12, B + 107, c[1] + 12], [c[0] + s * 3, B + 131, c[1] + 3], { cd: 16000, tone: 3, wide: 0.5, reach: 44 }); ctx.flood([c[0] + s * 12, B + 107, c[1] - 12], [c[0] + s * 3, B + 131, c[1] - 3], { cd: 16000, tone: 3, wide: 0.5, reach: 44 }); } ctx.wires('russ', W); ctx.put('russ', G, { tile }); ctx.put('russ', F, { tile, feature: 0.9 });
 }
 
-export function towers(ctx) { transamerica(ctx); salesforce(ctx); california(ctx); millennium(ctx); rincon(ctx); embarcadero(ctx); russ(ctx); }
+export function towers(ctx) { salesforce(ctx); california(ctx); millennium(ctx); rincon(ctx); embarcadero(ctx); russ(ctx); }
