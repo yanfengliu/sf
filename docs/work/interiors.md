@@ -48,6 +48,14 @@ Every building gets floors, homes, rooms, stairs, doors, furniture and places to
 
 A window has a share `k` to which it is open: 0 shut, 1 as far as it goes. The lower sash of a sash window is up behind the upper one, a slider is half aside, a casement stands out 70 degrees, the outer panes of a three-part window go up. The helpers build the room that way (`windowIn` in solids.js): there is no pane, no bar and no curtain in the opening, one can fly through it, and more daylight comes in. Panes that moved keep their place in the pattern of dust and waves (`glassOf` in panes.js). Blinds and rollers are drawn up, nets and drapes move in the draught.
 
+What hangs in a window of a home without a hand of its own follows the painted pane in front of it, by the same numbers (`drapeOf`, `rollerDown`, `slatsOf`, `netHalf` in `../buildings/within.js`). From nine metres on a curtain is one flat sheet, marked by -1 in the last number of its corners, and the shader draws the folds (`VEIL` in `material.js`). The real glass is in `panes.js`: it knows the tint of its opening and mirrors the jamb of its own window.
+
+The floors of an office tower (more than seven storeys, more than 700 m² each) are open: two or three halls on a side, with rows of desks at the posts of the front (`office()` in `plan.js`).
+
+Rooms under a roof made by hand: the ceiling lies 14 cm below the lowest roof over the outer faces of the walls, down to 1.9 m (`lid` in `slices.js`).
+
+The street stage (`street.stage.js`) shows houses with their rooms from outside without the city: `/stage.html?asset=../interiors/street.stage&house=31703&bare&still=1&t=16.1&day=268`, with `painted` for the painted panes and `lod=1` for a level. `await sf.picture(12, [x, y, z])` takes a picture as the film does while the camera goes that far, `await sf.rayed()` turns the rays on.
+
 - `openings.set(77, 18)`: window 18 of house 77; numbers as in `openings()` of ../src/world/buildings/openings.js. A place `[x, y, z]` instead of the number means the nearest window of that house within 3 m. It may be said long before the house is there; a room that stands is made anew and dissolves over within 0.4 s.
 - `lift`: how hard the air pulls. 0 the cloth hangs, 0.3 it breathes, 1 the net flies above the opening, as it does where windows on two sides of a home are open.
 - `up`: strong air fails for four seconds in every 16. The net goes up at second `up` of the city's clock, is up 1.3 s later, stays so for ten seconds, sinks and is thrown up again. In between it hangs in the way.
