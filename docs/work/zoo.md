@@ -38,8 +38,11 @@ Measured on the shared computer on 1 January 2027, in the real meadow (sf.bench 
 
 ## Tests
 
-`node tools/zootest.mjs`: closed skins, feet that do not slide (4 mm between two pictures at most, where a hoof rolls over its tip), legs that reach, nobody walks through anybody in two hours, one that lies rests on the ground and not in it, the same second the same pose. The stage: `/stage.html?asset=zoo` (who=giraffe or zebra, does=browse, walk, graze, rest, grade=1.6); the meadow with the whole herd: `/stage.html?asset=../../../regions/lake-merced/zoo/stage` (two minutes to open).
+`node tools/zootest.mjs`: closed skins, feet that do not slide (4 mm between two pictures at most, where a hoof rolls over its tip), legs that reach, nobody walks through anybody in two hours, one that lies rests on the ground and not in it, the stripes of the neck are the same for the card and for the skin, the same second the same pose. The stage: `/stage.html?asset=zoo` (who=giraffe or zebra, does=browse, walk, graze, rest, grade=1.6); the meadow with the whole herd: `/stage.html?asset=../../../regions/lake-merced/zoo/stage` (two minutes to open).
 
 ## Still open
 
-- The greater kudu and the ostrich are missing, and so is everybody outside the Savanna.
+- The greater kudu and the ostrich are missing, and so is everybody outside the Savanna (gorillas, lions, tiger, rhinoceros, bears, chimpanzees, lemurs, koalas, penguins, flamingos).
+- The patches of the giraffes come out less orange in the film than on the stage (109 78 61 in the sun against 175 116 71): that is its grade (`colour` of the shot), not the coat; a coat with more red only turns the picture redder.
+- The tuft of the giraffe's tail shines grey when one looks along it into the low sun.
+- What the herd costs at 1920x1080 has not been measured on a card that had nothing else to do.
