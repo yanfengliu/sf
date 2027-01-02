@@ -13,7 +13,7 @@ vec3 upright(vec4 s) { vec2 v = s.xy * 2.0 - 1.0; return vec3(v.x, sqrt(max(0.02
 /* where the rock is bare all over, and rusty */
 float spit(vec2 p) { return ${bare}; }
 ${kinds ?? ''}${kinds ? '#if 0\n' : ''}vec4 kinds(float y, vec3 n, vec3 cover, float s) { float steep = sqrt(max(0.0, 1.0 / (n.y * n.y) - 1.0)), b = cover.b * cover.b * (3.0 - 2.0 * cover.b), beach = smoothstep(4.6, 3.2, y) * smoothstep(0.55, 0.35, steep), r = smoothstep(0.58, 0.95, steep) * (1.0 - b); beach *= 1.0 - s; r = max(max(r, s), smoothstep(3.5, 1.5, y) * (1.0 - beach)); return vec4(r, (1.0 - r) * (1.0 - beach) * (1.0 - 0.7 * b), b, beach); }
-${kinds ? '#endif\n' : ''}float grassy(float y, vec3 n, vec3 cover) { return 0.85 * smoothstep(0.80, 0.90, n.y) * smoothstep(5.0, 9.0, y) * (1.0 - cover.b); }
+${kinds ? '#endif\n' : ''}float grassy(float y, vec3 n, vec3 cover) { return ${kinds ? '0.0 * ' : ''}0.85 * smoothstep(0.80, 0.90, n.y) * smoothstep(5.0, 9.0, y) * (1.0 - cover.b); }
 `;
 const vertOf = ({ box: { w, h }, kinds }) => /* glsl */`
 uniform highp sampler2D tRise; uniform sampler2D tNear; uniform vec4 uEye; uniform float uReach[${LEVELS}];${kinds ? ' uniform float uFilm;' : ''}
