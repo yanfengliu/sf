@@ -89,12 +89,14 @@ const s02 = {
 // ---- The Music Concourse before the de Young on a morning at half past ten. Places by the axes of the concourse: u to the north-east, v to the south-east
 const s06 = {}; {
   const walks = (name, who, uv, started, more) => { s06[name] = { kind: 'person', who, walk: uv.map(q => spot(...q)), lane: 0, half: .2, started, t: 0, ...LONG, ...more }; }, stands = (name, who, does, u, v, faces, more) => { const [x, z] = spot(u, v); s06[name] = { kind: 'person', who, does, at: [x, '~0', z], faces, ...LONG, ...more }; }, DOWN = 138.2, broad = STAIRS[0].flights.map(([v0, v1, y0, y1, n]) => ({ at: spot((STAIRS[0].u[0] + STAIRS[0].u[1]) / 2, v0), up: DOWN + 180, y: r2(y0 + (y1 - y0) / n), rise: (y1 - y0) / n, tread: Math.abs(v1 - v0) / n, n, wide: STAIRS[0].u[1] - STAIRS[0].u[0] })); // DOWN: the way down the broad steps
-  // Two friends come along the walk from the right, 23 to 12 m from the lens
-  walks('friend1', 'Female_Adult_06', [[-10, -44.9], [-100, -44.9]], 26.2, { seed: 601, gaze: 'p-friend2' }); walks('friend2', 'Female_Adult_13', [[-10, -45.75], [-100, -45.75]], 26, { seed: 602 });
+  // Two friends come along the walk from the right, 25 to 14 m from the lens
+  walks('friend1', 'Female_Adult_06', [[-10, -44.9], [-100, -44.9]], 23.4, { seed: 601, gaze: 'p-friend2' }); walks('friend2', 'Female_Adult_13', [[-10, -45.75], [-100, -45.75]], 23.2, { seed: 602 });
   // A class comes down the broad steps: two and two, a father last; the teacher is down already and waits until all are there
   walks('child1', 'Female_Child_01', [[-50.9, -66], [-50.9, -57.8], [-50.9, -46.2], [-58, -45]], 10.4, { stairs: broad, pace: 1.1, seed: 611 }); walks('child2', 'Male_Child_01', [[-50.1, -66], [-50.1, -57.8], [-50.1, -46.2], [-58, -44.6]], 10.1, { stairs: broad, pace: .95, seed: 612 });
   walks('child3', 'Female_Child_02', [[-50.7, -69], [-50.7, -57.8], [-50.7, -46.2], [-58, -45]], 11.2, { stairs: broad, pace: .98, seed: 613 }); walks('child4', 'Male_Child_02', [[-49.9, -69], [-49.9, -57.8], [-49.9, -46.2], [-58, -44.6]], 11.0, { stairs: broad, pace: .9, seed: 614 });
   walks('father', 'Male_Adult_05', [[-50.3, -72], [-50.3, -57.8], [-50.3, -46.2], [-58, -45]], 12, { stairs: broad, pace: .87, seed: 615, carry: 'bag' }); stands('teacher', 'Female_Adult_11', 'talk', -51.9, -47.3, 325, { seed: 616, gaze: 'p-child1' });
+  // A student of music has sat down in the grass beside the walk, the violin at hand, and watches the class
+  s06.grass = { kind: 'picnic', ...LONG, list: [blanket(s06, 'student', [...spot(-46, -42.35), 285], { seed: 64, things: [['violin', -.66, .06, 9], ['cup', .42, .36, 0, '#e4ddcf']], who: [[0, 0, 'Female_Adult_12', 'grass', 0, { gaze: 'p-child2' }]] })] };
   // On the benches of the promenade: two in talk, one with a telephone; before them two come from the museum
   const bench = (name, who, does, u, more) => { const [x, z] = spot(u, -62.66); s06[name] = { kind: 'person', who, does, at: [x, '~.43', z], faces: DOWN, drop: .43, on: { back: .17, wide: 1.8 }, ...LONG, ...more }; };
   bench('bench1', 'Male_Adult_14', 'sittalk', -37.65, { seed: 621 }); bench('bench2', 'Female_Adult_09', 'sitlisten', -36.8, { seed: 622 }); bench('bench3', 'Male_Adult_18', 'sitphone', -30.3, { seed: 623 }); bench('bench4', 'Female_Adult_17', 'sitphone', -64.3, { seed: 624 });
