@@ -1,4 +1,5 @@
 import { HEDGE, ROCKS, SHRUBS, TREES, W } from './palace-plan.js';
+import { BUSHES } from './tunnel-tops.js';
 
 // Palace of Fine Arts: every tree and bush of the grounds stands where the laser scan of 2023 shows it (heights and crowns: that scan; kinds: photographs, see notes.md).
 const wet = (x, z) => x > 60 && x < 116 && z > 74 && z < 97, low = (x, z, h, r, species = 'shrub') => ({ species, at: W(x, z).map(v => +v.toFixed(2)), h, r }), clipped = HEDGE.slice(0, HEDGE.length / 2).map((p, i) => [(p[0] + HEDGE[HEDGE.length - 1 - i][0]) / 2, (p[1] + HEDGE[HEDGE.length - 1 - i][1]) / 2]);
@@ -14,5 +15,6 @@ export default {
   add: [
     ...TREES.map(([species, x, z, h, r]) => ({ species, at: W(x, z).map(v => +v.toFixed(2)), h, r, ...(wet(x, z) ? { y: 2.1 } : {}) })),
     ...SHRUBS.map(([x, z], i, l) => i % 2 ? null : low(x, z, ...l[i + 1])).filter(Boolean), ...bushes.map(b => low(...b)), ...thicket.map(b => low(...b)), ...hedge.map(([x, z]) => low(x, z, 1.9, 1.3, 'privet')),
+    ...BUSHES,
   ],
 };
