@@ -6,7 +6,22 @@ For finished pictures of a film the light is worked out by rays: light that boun
 
 The dial `rays` of a film (`src/app/film/plan.js`): `"rays": 1` at the top of a plan, beside `samples`, turns it on for the whole film; a shot or a point of the camera may say otherwise. 0 is off and the default. Only finished pictures use it (`Film.shoot`), not playing in the page and not the measurement of light. The first picture of a shot waits until the city round its way has been caught.
 
-In one unbroken shot the rays may be on in several stretches. Each stretch has a box, a tree and photos of its own, made when the recording reaches it. Between 0 and 1 the dial is the share of the moments of a picture that have rays: at 0.5 and 32 moments the first 16 are drawn with rays and the others without. So rays come and go over a second without a step, and each picture stays the mean of whole, right moments. The dial runs in a round curve from point to point, so a stretch needs its plateau said at both ends: for the flat `1` at 0 s, `1` at 9.2 s and `0` at 9.9 s; for a stretch in the middle `0`, `1`, `1`, `0`. With only `1` at the beginning and `0` at the end the share would fall all the way.
+In one unbroken shot the rays may be on in several stretches. Each stretch has a box, a tree and photos of its own, made when the recording reaches it. Between 0 and 1 the dial is the share of the moments of a picture that have rays: at 0.5 and 32 moments the first 16 are drawn with rays and the others without. So rays come and go over a second without a step, and each picture stays the mean of whole, right moments. The dial runs in a round curve from point to point, so a stretch needs its plateau said at both ends: for the flat `1` at 0 s, `1` at 9.2 s and `0` at 9.9 s; for a stretch in the middle `0`, `1`, `1`, `0`. With only `1` at the beginning and `0` at the end the share would fall all the way. At the Palace, with the seconds of the route as it stands then: `{"t": 57.4, "rays": 0}, {"t": 58, "rays": 1}, {"t": 60.4, "rays": 1}, {"t": 61, "rays": 0}` on points the camera already has, and `"rays": 0` at the last point of the flat's stretch keeps everything between at 0.
+
+## Where to use them
+
+Judged on pairs of the same second at 3840 x 2160 and 24 moments (1 January 2027).
+
+- Kitchen of the flat (7.1 and 9.2 s): better with rays. Daylight falls off into the room, enamel, tiles and plates are white, kettle, tap and pots mirror the room. Weak: skin turns orange, fine white dots on knitted cloth, cloudy patches on the white pot, grains on the edge of a glass bottle.
+- Living room (0.6 and 2.6 s): with the dial at 1 it is darker and cooler than the tables make it: faces lose about a stop, the walls their gold, and thin edges of the cupboard sparkle. At 0.5, half of the moments with rays, it is the best of the three: shade under things and neutral whites, and faces that one can read.
+- Under the dome of the Palace of Fine Arts towards the low sun (58.9 s of `films/one.json`): worse. The share of the picture that is nearly black grows from 41 to 60 of 100. Half does not help either. Leave the dial at 0 there until the light under the dome has been looked into.
+- Streets and towers: the tree does not reach far enough.
+
+Cost at that size on an RTX 4090: 1.0 s a picture without rays, 10 s with them in the flat (9 million triangles), about half of that at 0.5. Getting ready takes 28 to 70 s each time a stretch or a piece of a recording begins. The card holds 1.4 GB more for it, the page up to 4.1 GB in all. With new rays in every second moment only (`rays.every = 2`, a switch for tests) the small stage of the flat takes 0.6 to 0.75 of the time.
+
+Flicker, on the small stage of the flat (1920 x 1080, 24 moments, seven pictures in a row, the camera moving as in the film): a block of 32 x 32 dots differs from the mean of the pictures before and after it by 1.39 of 255 at 2.6 s and 0.79 at 9.2 s with rays, by 1.39 and 0.87 without. New random numbers in every picture or rays in every second moment change that by less than 0.03. Most of it is the movement itself, so this shows that rays add nothing to it, not that the picture is free of grain. It was not measured in the city.
+
+A picture drawn with the dial at 0.5 (9.2 s, in the city) is the mean of the pictures with and without: half of its blocks of 120 dots are within 1 of 255, 95 of 100 within 4.4, with the camera one picture further on. So in a fade one moment of 32 moves a place by at most 3 of 255.
 
 ## How it works
 
@@ -33,6 +48,10 @@ Small stage: `/stage.html?asset=../../engine/rays/stage&still=1&bare=1&t=16.6`, 
 Evenness on that stage (560 x 316, 16 moments, against 64): 1.4 % error per pixel, 0.3 % over 4 x 4 pixels, 0.2 % over 16 x 16. Two sets of numbers differ by 0.6 % per pixel.
 
 ## Lessons
+
+- Try the script of a turn in the city against a pretended film first (a few lines that answer like `Film`). A film makes its shots anew when it enters one, so a dial that had been exchanged was lost and both halves of a pair had rays.
+- An edge at one value shows. Rays for everything duller than a limit and tables for the rest drew blots like those of a cow on a worn metal strip; the two fade into each other now.
+- People say how much of their light is the light of the room, not its colour. So the warm tint of the tables stays on them while the walls round them lose it, and skin looks orange.
 
 - The depth of the engine runs the other way round (reversed). Take it back by the camera's own matrix, or everything caught lies upside down and no ray hits.
 - Pictures for the photos hold the sun itself. A ray that meets it by chance leaves a white spot, so their light is cut at 6; white walls in the sun reach 4.
