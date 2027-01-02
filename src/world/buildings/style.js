@@ -42,7 +42,7 @@ export function styleOf(r) {
     st.wallMat = weighted(R, { [MAT.STUCCO]: 6, [MAT.WOOD]: 2, [MAT.SIDING]: 1.5, [MAT.CONCRETE]: 1.5 }) * 1; if (st.wallMat === MAT.WOOD) st.wallCol = o.wall ? st.wallCol : hex(pick(R, ['8A5F3E', '9C7049', '6F4F38'])); st.fh = 3.0; st.gh = 2.75; st.winW = 2.2; st.winH = 2.0; st.sillH = 0.45; st.gap = 0.9; st.op = 'fx'; W.trim = 0; W.depth = 0.1; W.sashCol = st.sash = hex(pick(R, ['2A2C2E', '34383A', '55585A', 'C9CACA'])); W.revealMat = MAT.METAL; W.revealCol = st.sash; W.mull = 1.25; st.cornice = 'coping'; st.parapet = 0.3; st.balcony = R() < 0.55 ? 'glass' : null; st.baseMat = R() < 0.3 ? MAT.CONCRETE : st.wallMat; st.belt = false;
   }
   override(st, W, o);
-  st.sideMat = o.sideMat ?? st.sideMat0 ?? (old ? (R() < 0.75 ? MAT.SIDING : MAT.STUCCO) : st.wallMat === MAT.WOOD || st.wallMat === MAT.BRICK ? MAT.STUCCO : st.wallMat); return st;
+  st.sideMat = o.sideMat ?? st.sideMat0 ?? (old ? (R() < 0.75 ? MAT.SIDING : MAT.STUCCO) : st.wallMat === MAT.WOOD || st.wallMat === MAT.BRICK ? MAT.STUCCO : st.wallMat); return plastered(st, r, o);
 }
 // What a region says about a house of its own goes last.
 function override(st, W, o) {
@@ -61,6 +61,8 @@ const WOODS = [...new Set([...PAINTS.wood, ...PAINTS.fine, ...PAINTS.bold])], SH
 const SIDES = ['CFC8BA', 'BFB9AC', 'D9D4C8', 'A8A294', 'C9BFA9', 'E2DED3', 'B7A98F', '9C988E', 'C4B7A6', 'B4B2AA', 'D8CDB0', '8F8A7D'];
 // A wall of boards or shingles on studs is thin: the sash stands five centimetres behind it, not ten as in plaster or brick, and the frame round it is nailed on from outside.
 const WOODEN = [MAT.SIDING, MAT.SHINGLE, MAT.WOOD], THIN = 0.055;
+// Nothing higher than six storeys stands on studs: where its style would give a tall house boards or shingles it has plaster. What somebody set by hand stays.
+const LAPPED = [MAT.SIDING, MAT.SHINGLE], plastered = (st, r, o = {}) => { if ((r.tall ?? r.h) <= 22) return st; if (LAPPED.includes(st.wallMat)) { st.wallMat = MAT.STUCCO; st.board = 1; st.corner = false; } for (const k of ['sideMat', 'baseMat']) if (LAPPED.includes(st[k]) && o[k] === undefined) st[k] = MAT.STUCCO; return st; };
 // Metres from end to end of the walls on the main street; u runs along it.
 const wideOf = r => { let a = 1e9, b = -1e9; r.ring.forEach((p, i) => { const q = r.ring[(i + 1) % r.ring.length]; if (r.e[i].k === 'f' && Math.abs(q[0] - p[0]) > Math.abs(q[1] - p[1])) { a = Math.min(a, p[0], q[0]); b = Math.max(b, p[0], q[0]); } }); return b > a ? b - a : 7.6; };
 function typed(r, o) {
@@ -72,7 +74,7 @@ function typed(r, o) {
   t.make({ st, W, R, one, own, red, hex: some, dim: k => shade(st.wallCol, k), y: year, year, r, wide: wideOf(r), yard: st.yard }); if (quarter(r.o[0], r.o[1]) === 'china') chinatown(st, r);
   if (st.upper) { st.baseMat ??= st.wallMat; st.baseCol ??= st.wallCol; st.sideMat ??= st.wallMat; st.sideCol ??= shade(st.wallCol, 0.97); st.wallMat = st.upper.mat; st.board = st.upper.board; st.wallCol = st.upper.col; } st.trimCol ??= some(OFFWHITES); st.sash ??= st.trimCol; st.accent ??= some(ACCENTS); st.tileCol ??= some(TILES); st.doorCol = R() < 0.18 ? st.accent : some(FRONTDOORS); st.doorKind = Math.floor(R() * 4); st.stepCol = one([[188, 182, 170], [150, 98, 78], [172, 168, 160], [134, 84, 70], [196, 190, 178]]);
   st.garCol ??= shade(st.trimCol, 0.94); st.garKind = Math.floor(R() * 5); st.baseMat ??= st.wallMat; st.baseCol ??= st.baseMat === st.wallMat || R() < 0.6 ? st.wallCol : shade(st.wallCol, 0.88); st.porchCol = shade(st.wallCol, 1.02); st.railCol = R() < 0.72 ? [32, 33, 35] : shade(st.trimCol, 0.95);
-  st.sideMat ??= st.kind === 'edwardian' ? (R() < 0.78 ? MAT.SIDING : MAT.STUCCO) : st.wallMat === MAT.WOOD || st.wallMat === MAT.BRICK ? MAT.STUCCO : st.wallMat; if (!st.sideCol) { const own = R() < 0.66, other = own ? null : shade(some(SIDES), 0.95); st.sideCol = own || (r.tall ?? r.h) > 22 && st.sideMat === st.wallMat ? shade(st.wallCol, 0.97) : other; }
+  st.sideMat ??= st.kind === 'edwardian' ? (R() < 0.78 ? MAT.SIDING : MAT.STUCCO) : st.wallMat === MAT.WOOD || st.wallMat === MAT.BRICK ? MAT.STUCCO : st.wallMat; if (!st.sideCol) { const own = R() < 0.66, other = own ? null : shade(some(SIDES), 0.95); st.sideCol = own || (r.tall ?? r.h) > 22 && st.sideMat === st.wallMat ? shade(st.wallCol, 0.97) : other; } plastered(st, r);
   if (o.trim) st.trimCol = hex(o.trim); W.trimCol = st.trimCol; override(st, W, o); if (o.wall) st.wallCol = hex(o.wall); if (o.side) st.sideCol = hex(o.side); if (o.door) st.doorCol = hex(o.door); if (o.sash) W.sashCol = st.sash = hex(o.sash); if (o.trim) W.trimCol = st.trimCol = hex(o.trim); if (o.sideMat !== undefined) st.sideMat = o.sideMat; if (o.look) dressed(st, W, o.look); if ((o.look ?? o.tops)?.hat) st.roofCol = hex((o.look ?? o.tops).hat.col);
   if (W.trim > 0 && WOODEN.includes(st.wallMat) && o.win?.depth === undefined) W.depth = Math.min(W.depth, THIN);
   if (W.trim > 0 && st.wallMat === MAT.SIDING && st.board < 4 && !st.corner && !st.quoin) st.corner = st.bare = true; // boards end at a post on every corner; panels below the windows of a bay (house.js) are for those who had them drawn
