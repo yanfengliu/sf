@@ -1,0 +1,67 @@
+// Rays for a film: light that bounces, the true shade of the sun, and mirror images of what really stands around, worked out in shaders of our own. Live play never loads this file. How it all hangs together: docs/work/rays.md.
+//   const rays = new Rays(engine); await rays.gather({ eye, half, draw, sort }); rays.photos.take(...); await rays.ready(); rays.start()
+import * as THREE from 'three';
+import { Pass, rt, linked } from './common.js';
+import { VIEW, GBUF } from './renderer.js';
+import { Capture } from './rays/capture.js';
+import { Photos, PHOTOS } from './rays/photos.js';
+import { TRACE, LUCK, NODE_ROW, TRI_ROW } from './rays/trace.js';
+
+// Where the surface of a pixel lies, counted from the middle of the shot, and how it is turned.
+const SPOT = VIEW + GBUF + /* glsl */`
+uniform vec3 uEye, uSunAt; uniform float uReach; in vec2 vUv; out vec4 o;
+struct Spot { vec3 p, N, V; float Z, rough, metal; int flag; };
+bool spot(ivec2 q, out Spot s) { float d = texelFetch(tDepth, q, 0).r; if (d <= 0.0) return false; uvec4 Q = texelFetch(tG, q, 0); vec4 B = gB(Q); vec3 w = rayAt((vec2(q) + 0.5) / uRes); s.Z = linZ(d); s.p = uEye + w * s.Z; s.V = -normalize(w); s.N = octDec(B.xy); s.rough = B.z; s.metal = B.w; s.flag = int(Q.x >> 24); return true; }
+vec3 lifted(Spot s) { return s.p + (s.N + s.V) * (0.0006 + 0.0003 * s.Z); } // a little off the surface, or it would stand in its own light
+`, HERE = SPOT + TRACE + LUCK;
+const SKY = PHOTOS + /* glsl */`
+uniform sampler2D tEnv; vec3 envAt(vec3 d, float rough) { float el = asin(clamp(d.y, -1.0, 1.0)); return textureLod(tEnv, vec2(atan(d.z, d.x) / (2.0 * PI), el / PI + 0.5), rough * 7.0).rgb; }
+// What a ray brings home.
+vec3 brings(vec3 p, vec3 d, Hit h, float lod) { if (h.tri < 0) { vec4 b = beyond(p, d, uReach * 0.8, lod); return b.a > 0.5 ? b.rgb : envAt(vec3(d.x, max(d.y, 0.01), d.z), lod * 0.1); } return seenAt(p + d * h.t, lod).rgb; }
+`;
+const SUN = HERE + /* glsl */`void main() { ivec2 q = ivec2(gl_FragCoord.xy); Spot s; if (!spot(q, s) || dot(s.N, uSunAt) <= 0.0) { o = vec4(0.0); return; } vec2 u = disc(dice(q, 0, 1, 1)) * 0.00465; mat3 m = upon(uSunAt); Hit h = run(lifted(s), normalize(uSunAt + m[0] * u.x + m[1] * u.y), uReach * 2.0, true, dice(q, 0, 1, 2).x); o = vec4(h.tri < 0 ? 1.0 : 0.0, h.seen / 255.0, 0.0, 1.0); }`;
+const LIGHT = HERE + SKY + /* glsl */`void main() { ivec2 q = ivec2(gl_FragCoord.xy); Spot s; if (!spot(q, s) || s.flag == 1 || s.flag == 5) { o = vec4(0.0); return; } vec3 p = lifted(s), d = dome(s.N, dice(q, 0, 1, 3)); Hit h = run(p, d, uReach, false, dice(q, 0, 1, 4).x); o = vec4(brings(p, d, h, 3.0), h.t); }`;
+const SHINE = HERE + SKY + /* glsl */`void main() { ivec2 q = ivec2(gl_FragCoord.xy); Spot s; if (!spot(q, s) || !(s.flag == 2 && s.rough < 0.42 || s.flag == 3 || (s.flag == 0 || s.flag == 10) && s.rough < 0.2)) { o = vec4(0.0); return; }
+  float a = s.flag == 3 ? 0.0 : s.rough * s.rough; vec2 u = dice(q, 0, 1, 5); float r = a * sqrt(u.x / max(1.0 - u.x, 0.02)); vec3 H = normalize(upon(s.N) * vec3(r * cos(6.283185 * u.y), r * sin(6.283185 * u.y), 1.0)), p = lifted(s), d = reflect(-s.V, H); if (dot(d, s.N) < 0.0) d = reflect(d, s.N); Hit h = run(p, d, uReach, false, dice(q, 0, 1, 6).x); o = vec4(brings(p, d, h, 0.0), 1.0); }`;
+// Light without the colour of the surface is smooth: neighbours on the same plane share what they have found. uStep: how far apart they are, twice as far each time.
+const SMOOTH = SPOT + /* glsl */`uniform sampler2D tIn; uniform int uStep; void main() { ivec2 q = ivec2(gl_FragCoord.xy), m = ivec2(uRes) - 1; Spot s; if (!spot(q, s)) { o = vec4(0.0); return; } vec4 c = texelFetch(tIn, q, 0); vec3 sum = c.rgb * 0.25; float all = 0.25, tol = 0.0015 + 0.5 * s.Z * float(uStep) / (uProj.y * uRes.y);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { if (x == 0 && y == 0) continue; ivec2 k = q + ivec2(x, y) * uStep; if (any(lessThan(k, ivec2(0))) || any(greaterThan(k, m))) continue; Spot t; if (!spot(k, t) || t.flag == 1 || t.flag == 5) continue; float w = (x == 0 ? 0.5 : 0.25) * (y == 0 ? 0.5 : 0.25) * pow(max(dot(s.N, t.N), 0.0), 24.0) * exp(-abs(dot(s.N, t.p - s.p)) / tol); sum += texelFetch(tIn, k, 0).rgb * w; all += w; } o = vec4(sum / all, c.a); }`;
+
+export class Rays {
+  constructor(engine) {
+    this.e = engine; this.on = false; this.photos = new Photos(engine); this.middle = [0, 0, 0]; const v = value => ({ value });
+    this.u = { ...engine.view, ...engine.g, ...this.photos.u, tNode: v(null), tTri: v(null), uMove: v(-1), uAt: v(new THREE.Vector3()), uEye: v(new THREE.Vector3()), uSunAt: v(new THREE.Vector3()), uReach: v(100), uDraw: v(new THREE.Vector3(0, 0, 16)), tEnv: v(engine.sky.env.texture) };
+    this.pass = { sun: new Pass(SUN, this.u, { name: 'rays sun' }), light: new Pass(LIGHT, this.u, { name: 'rays light' }), shine: new Pass(SHINE, this.u, { name: 'rays shine' }), smooth: new Pass(SMOOTH, { ...this.u, tIn: v(null), uStep: v(1) }, { name: 'rays smooth' }) }; for (const p of Object.values(this.pass)) Pass.all.delete(p); // nobody else compiles these
+    this.t = { sun: v(null), light: v(null), shine: v(null) };
+  }
+  // Everything that stands in the box goes into the tree. draw(camera): renders it; sort: see capture.js; let: share of rays that kind number k lets through.
+  async gather({ eye, middle = eye, half, fov, draw, sort, let: through = [] }) {
+    const t0 = performance.now(), cap = this.cap ??= new Capture(this.e.r), { T, kind, n } = cap.take({ middle, half, eye: new THREE.Vector3(...eye), fov, sort, draw }), t1 = performance.now(); this.middle = [...middle]; this.u.uAt.value.set(...middle); this.u.uReach.value = Math.hypot(half[0], half[2]);
+    const w = new Worker(new URL('./rays/tree.worker.js', import.meta.url), { type: 'module' }), g = await new Promise((ok, no) => { w.onmessage = e => e.data.failed ? no(new Error(e.data.failed)) : ok(e.data); w.onerror = e => no(new Error(e.message || 'the worker for the tree did not start')); w.postMessage({ T, kind, n, let: through }, [T.buffer, kind.buffer]); }).finally(() => w.terminate()); cap.T = cap.kind = null; const t2 = performance.now();
+    this.put(g.nodes, g.tri); return this.count = { triangles: n, nodes: g.count, MB: Math.round((g.nodes.byteLength + g.tri.byteLength) / 1e6), caught: Math.round(t1 - t0), built: Math.round(t2 - t1), sent: Math.round(performance.now() - t2) };
+  }
+  put(nodes, tri) {
+    const r = this.e.r, make = (data, wide, format, type, inner) => { const h = Math.max(1, Math.ceil(data.length / 4 / wide)), full = new data.constructor(wide * h * 4); full.set(data); const t = new THREE.DataTexture(full, wide, h, format, type); t.internalFormat = inner; t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.unpackAlignment = 4; t.needsUpdate = true; r.initTexture(t); t.image.data = null; return t; };
+    this.u.tNode.value?.dispose(); this.u.tTri.value?.dispose(); this.u.tNode.value = make(nodes, NODE_ROW * 5, THREE.RGBAIntegerFormat, THREE.UnsignedIntType, 'RGBA32UI'); this.u.tTri.value = make(tri, TRI_ROW * 3, THREE.RGBAFormat, THREE.FloatType, 'RGBA32F');
+  }
+  // The light pass once more, for pictures with rays: what it reckons about shade, sky and mirrors is taken from the rays instead. Written as changes to the code that exists, and it says so loudly if that code has become another one.
+  lit() {
+    if (this.parts) return this.parts; const U = { tRaySun: this.t.sun, tRayLight: this.t.light, tRayShine: this.t.shine }, put = (s, a, b) => { if (s.split(a).length !== 2) throw new Error('the light pass has changed, rays.js no longer knows: ' + a.slice(0, 60)); return s.replace(a, () => b); };
+    return this.parts = this.e.pLight.parts.map((p, i) => { if (i < 2) return p; let s = p.material.fragmentShader; s = put(s, 'in vec2 vUv; out vec4 o; uniform sampler2D tEnv;', 'in vec2 vUv; out vec4 o; uniform sampler2D tRaySun, tRayLight, tRayShine; uniform sampler2D tEnv;');
+      s = put(s, 'if (flag == 6) sh *= aux; vec3 sun = uSunCol * sh', 'if (!leaf && !flesh) sh = texelFetch(tRaySun, ivec2(gl_FragCoord.xy), 0).r; if (flag == 6) sh *= aux; vec3 sun = uSunCol * sh');
+      s = put(s, 'vec3 amb = (E * vis + bounce) * mb, c = vec3(0.0);', 'if (!leaf && !room) { E = texelFetch(tRayLight, ivec2(gl_FragCoord.xy), 0).rgb; vis = 1.0; bounce = vec3(0.0); mb = vec3(cav); aoT = cav; } vec3 amb = (E * vis + bounce) * mb, c = vec3(0.0);');
+      s = s.replace(/rf = mirror\(wp, N, R, [^;]*?, ns\);/, 'rf = texelFetch(tRayShine, ivec2(gl_FragCoord.xy), 0);'); const q = new Pass('', { ...p.uniforms, ...U }, { name: p.material.name + ' rays' }); q.material.fragmentShader = s; Pass.all.delete(q); return q; });
+  }
+  size() { const { w, h } = this.e; if (this.w === w && this.h === h) return; for (const t of this.all ?? []) t.dispose(); this.w = w; this.h = h; const N = { filter: THREE.NearestFilter }; this.sun = rt(w, h, { type: THREE.UnsignedByteType, ...N }); this.light = [rt(w, h, N), rt(w, h, N)]; this.shine = rt(w, h, N); this.all = [this.sun, ...this.light, this.shine]; this.t.sun.value = this.sun.texture; this.t.light.value = this.light[0].texture; this.t.shine.value = this.shine.texture; }
+  async ready() { this.size(); await linked(this.e.r, ...Object.values(this.pass), ...this.lit().slice(2)); }
+  // A pass in tiles: Windows takes the card away from whoever asks for more than about two seconds at once.
+  tiled(p, to, n = this.tiles ?? 4) { const gl = this.e.r.getContext(), { width: w, height: h } = to, b = Math.ceil(h / n); to.scissorTest = true; for (let y = 0; y < h; y += b) { to.scissor.set(0, y, w, Math.min(b, h - y)); p.render(this.e.r, to); gl.flush(); } to.scissorTest = false; to.scissor.set(0, 0, w, h); }
+  trace() {
+    const e = this.e, u = this.u, c = e.camera.position, [x, y, z] = this.middle, s = e.shutter, n = s?.raw ? s.n : 16; this.size(); u.uEye.value.set(c.x - x, c.y - y, c.z - z); u.uSunAt.value.copy(e.sky.light); u.uDraw.value.set(s?.raw ? s.i : e.frameNo % 16, this.seed ?? 0, 2 ** Math.ceil(Math.log2(n))); u.tEnv.value = e.sky.env.texture;
+    this.tiled(this.pass.sun, this.sun); this.tiled(this.pass.light, this.light[0]); this.tiled(this.pass.shine, this.shine); let k = 0; for (const step of this.steps ?? [1, 2, 4, 8]) { const m = this.pass.smooth.uniforms; m.tIn.value = this.light[k].texture; m.uStep.value = step; this.pass.smooth.render(e.r, this.light[k ^= 1]); } this.t.light.value = this.light[k].texture;
+  }
+  // From now on pictures are drawn with rays, until off().
+  start() { const l = this.e.pLight; if (this.was) return; this.was = l.render; const self = this; l.render = function (r, to, near) { if (!self.on) return self.was.call(l, r, to, near); self.trace(); for (const p of self.lit()) p.render(r, to); }; this.on = true; }
+  off() { if (this.was) this.e.pLight.render = this.was; this.was = null; this.on = false; }
+  dispose() { this.off(); for (const t of this.all ?? []) t.dispose(); this.photos.dispose(); this.cap?.dispose(); this.u.tNode.value?.dispose(); this.u.tTri.value?.dispose(); this.w = 0; }
+}
