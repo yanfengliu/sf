@@ -1,9 +1,9 @@
 // Turns finished pictures into a video file, in the browser and without any other program. H.264 first, because everything plays it; what a browser cannot do is left to the next one in the list.
 import { Mp4 } from './mp4.js';
 
-const LEVELS = [[245760, 0x1f], [522240, 0x2a], [983040, 0x33], [2073600, 0x34], [4177920, 0x3c], [8355840, 0x3d]]; // how many blocks of 16 by 16 a second each level of H.264 allows
+const LEVELS = [[108000, 0x1f], [216000, 0x20], [245760, 0x28], [522240, 0x2a], [983040, 0x33], [2073600, 0x34], [4177920, 0x3c], [8355840, 0x3d]]; // how many blocks of 16 by 16 a second each level of H.264 allows. Too low a level and the browser refuses: then the film comes out in H.265, which Windows alone does not play
 const hex = n => n.toString(16).padStart(2, '0');
-function codecs(w, h, fps) { const blocks = Math.ceil(w / 16) * Math.ceil(h / 16) * fps, level = (LEVELS.find(l => l[0] >= blocks) ?? LEVELS.at(-1))[1]; return [`avc1.6400${hex(level)}`, `avc1.4d00${hex(level)}`, 'hvc1.1.6.L156.B0', 'vp09.00.52.08', 'av01.0.13M.08']; }
+export function codecs(w, h, fps) { const blocks = Math.ceil(w / 16) * Math.ceil(h / 16) * fps, level = (LEVELS.find(l => l[0] >= blocks) ?? LEVELS.at(-1))[1]; return [`avc1.6400${hex(level)}`, `avc1.4d00${hex(level)}`, 'hvc1.1.6.L156.B0', 'vp09.00.52.08', 'av01.0.13M.08']; }
 // Millions of bits a second that keep leaves, water and film grain clean.
 export const rateFor = (w, h, fps) => Math.round(Math.min(240, 0.20 * w * h * fps / 1e6 * (fps > 40 ? 0.85 : 1)));
 

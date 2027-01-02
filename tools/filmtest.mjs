@@ -122,6 +122,9 @@ ok('every insect of a film is one the garden can draw', Object.values(BEES).ever
   // the last picture: the sun of that day behind the middle of the bridge's span, above its roadway and under the tops of its towers
   const { sunAt } = await import('../src/app/runtime.js'), S = sunAt(kept.camera.findLast(p => p.hour !== undefined).hour, kept.shots[0].day), p = kept.camera.at(-1).at, M = [-5200.9, -2015.4], to = [M[0] - p[0], M[1] - p[2]], far = norm(to), R = 180 / Math.PI, off = Math.abs(Math.atan2(S.x, -S.z) - Math.atan2(to[0], -to[1])) * R, high = p[1] + far * S.y / Math.hypot(S.x, S.z); ok('it ends where the sun goes down behind the middle of the Golden Gate Bridge', off < .6 && high > 90 && high < 200, `${off.toFixed(2)} degrees beside it, ${high.toFixed(0)} m above the sea at ${far.toFixed(0)} m`); }
 
+// ---- the recorder: too low a level of H.264 and the browser takes H.265, which Windows alone does not play (the owner's 1080p copy of 2 January 2027)
+{ const { codecs } = await import('../src/app/film/record.js'), no = [[960, 540, 30, '1f'], [1920, 1080, 30, '28'], [1920, 1080, 60, '2a'], [3840, 2160, 30, '33'], [3840, 2160, 60, '34']].filter(([w, h, n, level]) => codecs(w, h, n)[0] !== `avc1.6400${level}`); ok('a recording asks for the level of H.264 that its size and speed need', !no.length, no.join('; ')); }
+
 // ---- films of before keep working
 for (const f of fs.readdirSync(path.join(ROOT, 'films')).filter(f => f.endsWith('.json'))) { const plan = JSON.parse(fs.readFileSync(path.join(ROOT, 'films', f), 'utf8')), wrong = faults(plan, () => 0).filter(w => !/ground|inside/.test(w)); ok(`films/${f} can be read`, !wrong.length, wrong.join('; ')); }
 console.log(bad ? `${bad} of ${asked} wrong` : `all ${asked} right`); process.exit(bad ? 1 : 0);

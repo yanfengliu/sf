@@ -6,7 +6,7 @@ import { ROOT } from '../own.mjs'; import { piece } from './join.mjs';
 const [,, file, out, size = '1920x1080', rate] = process.argv; if (!out) { console.log('node tools/film/smaller.mjs big.mp4 small.mp4 [1920x1080] [Mbit/s]'); process.exit(1); }
 const P = piece(file), [w, h] = size.split('x').map(Number), t0 = Date.now(); if (P.lots.length !== 1) throw new Error(`${file} has a sound already: make the small copy first, the sound comes last`);
 // The box in the file that tells a decoder how the pictures were made: its name lies four bytes after its length
-const E = Buffer.from(P.entry), at = E.indexOf('avcC'); if (at < 0) throw new Error(`${file} is not H.264`); const avcC = E.subarray(at + 4, at - 4 + E.readUInt32BE(at - 4));
+const E = Buffer.from(P.entry), h265 = E.indexOf('avcC') < 0, at = E.indexOf(h265 ? 'hvcC' : 'avcC'); if (at < 0) throw new Error(`${file} is neither H.264 nor H.265`); const avcC = E.subarray(at + 4, at - 4 + E.readUInt32BE(at - 4));
 
 const server = http.createServer((q, r) => {
   const u = q.url.split('?')[0]; if (q.method === 'POST') { q.pipe(fs.createWriteStream(out)).on('finish', () => r.end('ok')); return; }
@@ -27,7 +27,7 @@ try {
       while (D.decodeQueueSize > 6 || ready.length) { await draw(); await new Promise(ok => setTimeout(ok, 1)); }
     }
     await D.flush(); await draw(); D.close(); await fetch('/out', { method: 'POST', body: await R.close() }); return n;
-  }, { sizes: P.sizes, keys: P.keys, from: P.from, codec: 'avc1.' + [...avcC.subarray(1, 4)].map(v => v.toString(16).padStart(2, '0')).join(''), avcC: [...avcC], width: P.width, height: P.height, fps: P.fps, w, h, rate: +rate || 0 });
+  }, { sizes: P.sizes, keys: P.keys, from: P.from, codec: h265 ? 'hvc1.1.6.L156.B0' : 'avc1.' + [...avcC.subarray(1, 4)].map(v => v.toString(16).padStart(2, '0')).join(''), avcC: [...avcC], width: P.width, height: P.height, fps: P.fps, w, h, rate: +rate || 0 });
   const Q = piece(out); if (n !== P.sizes.length || Q.sizes.length !== n || Q.width !== w || Q.height !== h) throw new Error(`${n} pictures of ${P.sizes.length} arrived`);
   console.log(`${out}: ${n} pictures of ${w} by ${h}, ${(fs.statSync(out).size / 1048576).toFixed(1)} MB, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 } finally { await browser.close(); server.close(); }
