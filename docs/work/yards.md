@@ -78,7 +78,7 @@ The last one is over the limit, and only the closest mesh makes it so (0.95 ms):
 
 ## Open
 
-- White sheets that the sun only strokes show the coarse cells of the ordinary maps of the shade. The film has finer ones there (`crisp` in `films/showcase.json`), a visitor does not.
+- White sheets that the sun only strokes show the coarse cells of the ordinary maps of the shade. The film has finer ones there (`crisp` in `films/minute/01-home.json`), a visitor does not.
 - Two layers of one shirt or dress lie in each other in a twentieth to a sixth of their area. Nobody has seen it in a picture yet.
 - The sticks of the lemon tree are straight and bare from half a metre.
 - The tips of long shadows of the washing are dotted in the yard with the most lines.

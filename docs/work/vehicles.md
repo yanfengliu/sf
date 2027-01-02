@@ -114,13 +114,13 @@ Code: `src/world/assets/cars/live.js` (two materials), `src/world/town/parked.js
 
 ## Vehicles one can fly through
 
-The electric car (`ev`) and the Powell cable car stand up to a lens that flies through them at a hand's breadth, slowed down and in 4K (the film: `docs/work/showcase.md`). The eight other car models get the same inside for nothing. Everything here is drawn only near the eye: the city's traffic costs what it did before.
+The electric car (`ev`) and the Powell cable car stand up to a lens that flies through them at a hand's breadth, in 4K. The film of one minute goes straight through the cable car (`films/minute/02-cable-car.json`, `docs/work/showcase.md`). The eight other car models get the same inside for nothing. Everything here is drawn only near the eye: the city's traffic costs what it did before.
 
 ### Putting one on a way
 
 `staged(sf, { kind, seed, tint, windows, crew, path, … })` in `src/world/assets/cars/staged.js` puts a car or a cable car with everybody in it on a way of its own. At the same second of the city it is at the same place, to a hair, however often and in whatever steps one asks; the head of the file lists every option. Two ways lie in `cars/ways.js`: `crooked(sf)` down the crooked block of Lombard Street and `hyde(sf)` along the rails of Hyde Street.
 
-`v.set(t, dt)` moves it, `v.frame(t)` only says where it will be (a camera is tied to that), `v.look(id, at)` lets somebody follow a bee with their eyes, `v.mirror({ hour, day })` takes the pictures of the street which paint, panes and brass mirror, `v.remove()` takes it away. `v.places` names every seat and every place to stand; `crew.empty` keeps some of them free, `crew.who` puts a certain person on one. `crew.tall: { backR: 0.82 }` makes a child of about seven out of one of the crowd's, who are all 1.43 m tall, and gives it a seat for children with wings beside the head (`cars/booster.js`). `crew.rise: { backR: [18.0, 18.6] }` lets the free hand of a passenger come up towards what they look at between two seconds, `crew.moved: { benchL2: -0.14 }` pushes somebody along the bench by so many metres, and `crew.bag: 'benchL3'` puts a bag from the market on that place of the cable car.
+`v.set(t, dt)` moves it, `v.frame(t)` only says where it will be (a camera is tied to that), `v.look(id, at)` lets somebody follow something with their eyes, `v.mirror({ hour, day })` takes the pictures of the street which paint, panes and brass mirror, `v.remove()` takes it away. `v.places` names every seat and every place to stand; `crew.empty` keeps some of them free, `crew.who` puts a certain person on one. `crew.tall: { backR: 0.82 }` makes a child of about seven out of one of the crowd's, who are all 1.43 m tall, and gives it a seat for children with wings beside the head (`cars/booster.js`). `crew.rise: { backR: [18.0, 18.6] }` lets the free hand of a passenger come up towards what they look at between two seconds, `crew.moved: { benchL2: -0.14 }` pushes somebody along the bench by so many metres, and `crew.bag: 'benchL3'` puts a bag from the market on that place of the cable car.
 
 Whoever does not drive follows with `v.look` what flies past close before their nose without a jerk: they look a step and a half beyond it, and what is further away than twelve metres does not interest them yet.
 
@@ -188,7 +188,7 @@ A window that is down is down at every distance: `carParts(name, { lod, open: ['
 
 ### Still open
 
-Looked at on the stage page on 31 December from the side the film had not shown: in at the passenger's window with the sun on that side, and through the cable car from the east with the lens looking ahead.
+Looked at on the stage page on 31 December: in at the passenger's window with the sun on that side, and through the cable car from the east with the lens looking ahead.
 
 - Light triangles in the cover above the open window and light wedges in the gap between the doors. In the body one corner of each of these faces has the normal of the next face round the fold, 42 to 57 degrees off; the fold needs corners of its own.
 - At the top of the windscreen pillar beside whoever drives, bare paint shows between cover and lining, near (-0.62, 1.47, -0.26).
