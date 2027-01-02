@@ -23,11 +23,13 @@ try {
     });
   }
   await p.goto((process.env.SF_PAGE ?? 'http://localhost:5211') + '/'); await p.waitForFunction(() => window.sf?.controls || window.sf?.failed, null, { timeout: 100000 }); await p.waitForTimeout(1200);
+  // On a busy computer the houses come a minute or two after the first picture. What is not there cannot be clicked (1 January: a hill without Coit Tower).
+  if (!delay) await p.evaluate(() => Promise.race([sf.whole, new Promise(ok => setTimeout(ok, 180000))]));
   // view: where to stand. at: the world point to click (or a function that finds it when the time comes). off: miss by this many pixels.
   const CASES = {
     house: { view: 'corner', at: () => { const r = sf.houses.find(r => r.no == 2310 && /HYDE/i.test(r.st)); return [r.o[0] + 4, r.y + r.h - 2.4, r.o[1] + 1]; }, want: /^(?:Hyde|Lombard) Street\b/ }, tree: { view: 'corner', at: () => { const F = sf.dress.trees.forest, { step = 12, foot = 1 } = F.columns ?? {}, c = sf.engine.camera; let b = null, bd = 1e9; for (let i = 0; i < F.n; i++) { const x = F.C[i * 4], z = F.C[i * 4 + 2]; if (Math.abs(x + 25) > 60 || Math.abs(z + 60) > 60) continue; const y = F.D[i * step + foot], v = new sf.THREE.Vector3(x, y + (F.C[i * 4 + 1] - y) * 1.3, z), d = Math.abs(v.distanceTo(c.position) - 14 - 9 * window.__try), q = v.clone().project(c); if (Math.abs(q.x) < 0.8 && Math.abs(q.y) < 0.8 && q.z > 0 && q.z < 1 && d < bd) { bd = d; b = [v.x, v.y, v.z]; } } return b; }, want: /^(?!.*Street).*(plane|tree|fig|box|bay|plum|olive|Shrub|magnolia|privet|pine)/i },
     bed: { view: { at: [97, -72], h: 4, look: [80, 66, -67], fov: 45 }, at: () => { const c = sf.engine.camera, d = new sf.THREE.Vector3(0, -0.1, 0.5).unproject(c).sub(c.position).normalize(); return c.position.clone().addScaledVector(d, 6).toArray(); }, want: /Hydrangeas/ },
-    alcatraz: { view: 'alcatraz', at: [-300, 30, -2790], want: /Alcatraz/ }, golden: { view: 'marina', at: [-5144.5, 150, -1358], want: /Golden Gate/ }, coit: { view: { at: [900, -60], y: 120, look: [1206, 110, -104], fov: 30 }, at: [1206, 125, -104], want: /Coit/ }, pyramid: { view: 'skyline', at: () => { const o = sf.engine.opaque.children.find(o => o.name === 'transamerica'); o.geometry.computeBoundingBox?.(); const { min, max } = o.geometry.boundingBox; return [(min.x + max.x) / 2, min.y + (max.y - min.y) * 0.8, (min.z + max.z) / 2]; }, want: /Pyramid/ },
+    alcatraz: { view: 'alcatraz', at: [-300, 30, -2790], want: /Alcatraz/ }, golden: { view: 'marina', at: [-5144.5, 150, -1358], want: /Golden Gate/ }, coit: { there: 'coit', view: { at: [900, -60], y: 120, look: [1206, 110, -104], fov: 30 }, at: [1206, 125, -104], want: /Coit/ }, pyramid: { there: 'transamerica', view: 'skyline', at: [1479.6, 136, 693.4], want: /Pyramid/ },
     pagoda: { view: { at: [-880, 1790], h: 1.8, look: [-896.6, 58, 1828], fov: 55 }, at: [-896.6, 57.2, 1821.6], want: /Peace Pagoda/ },
     ship: { view: { at: [-150, -760], y: 30, look: [-265, 8, -917], fov: 40 }, at: [-268, 5, -920], want: /Balclutha/ }, ferry: { view: () => { const o = sf.dress.boats.boats.find(o => o.name === 'ferry 1'); return { at: [o.x + 60, o.z + 60], y: 20, look: [o.x, 4, o.z], fov: 40 }; }, at: () => { const o = sf.dress.boats.boats.find(o => o.name === 'ferry 1'); return [o.x, 4, o.z]; }, want: /Ferry/ },
     // Somebody who is out near the crooked block, from the simulated day: the card says who they are, how old, and what they are about.
@@ -43,6 +45,8 @@ try {
     where = n;
     let got, x, y, tries = 0; for (let k = 0; k < 4 && !c.want.test(got ?? ''); k++) { tries++; // something may be passing or standing in front: try again, or another one
       await p.evaluate(async ([v, k]) => { window.__try = k; sf.select.clear(); sf.setView(v.startsWith('(') ? await (0, eval)(v)() : JSON.parse(v)); }, [typeof c.view === 'function' ? `(${c.view})` : JSON.stringify(c.view), k]); await p.waitForTimeout(k ? 1500 : 800);
+      // A famous building comes by itself once it is large enough in the picture
+      if (c.there) await p.waitForFunction(id => { const w = sf.dress.landmarks.works?.list.find(w => w.id === id); return w?.near?.state === 'here' || w?.far?.state === 'here'; }, c.there, { timeout: 90000 }).catch(() => console.log('     ', n, 'has not come'));
       if (delay && !k) {
         await p.waitForFunction(() => sf.town.lots.length >= 2 && sf.dress.landmarks.works?.list.find(w => w.id === 'peace-pagoda')?.near?.state === 'here', null, { timeout: 60000 });
         if (!held) throw Error('The distant file was not delayed');
