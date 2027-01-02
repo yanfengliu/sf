@@ -79,6 +79,7 @@ export function head(G, m, lit = m > 0) {
 // The two dishes between the legs of the south tower, as they look from afar.
 export function dishes(G) {
   const [R, deep, drum] = BOWL; G.use(IO, { rough: MATT, sty: STY.metal, seed: 83 });
+  { const y = STRUTS[0].top - 0.05, Y = 225.7, w = 0.07, bar = (q, z) => carry(G, q, z - w, z + w); for (const z of [-0.33, -1.3]) { bar([[-0.7, Y - 0.16], [0.9, Y - 0.16], [0.9, Y], [-0.7, Y]], z); for (const m of [0.55, -0.55]) bar([[m - w, y], [m + w, y], [m + w, Y - 0.16], [m - w, Y - 0.16]], z); bar([[1.22, y], [1.38, y], [0.14, Y - 0.16], [-0.02, Y - 0.16]], z); bar([[-1.38, y], [-1.22, y], [0.02, Y - 0.16], [-0.14, Y - 0.16]], z); } } // the frame they stand on
   for (const { at: o, look: [a, b, c] } of DISHES) { const l = Math.hypot(a, c); turn(G, [[-c / l, 0, a / l], [-a, -b, -c], [a * b / l, -l, c * b / l], o], () => G.lathe(0, 0, [[0, deep], [R, 0], [R, 0.13], [0.52, drum], [0, drum]], 12)); }
 }
 // Whatever f writes is moved by M: three columns and a place, [x, y, z, o], each of them [x, y, z].
