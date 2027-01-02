@@ -7,11 +7,19 @@
   "grade": {"ev":1.15,"colour":1.08,"cool":0.6,"steady":0.55,"contrast":0.76},
   "finer": 2.5,
   "camera": [
-    {"t":0,"at":[-7457.8,10.888,7755.2],"look":[-7467.3,8.058,7723],"lens":24,"lift":0.06,"meter":1},
+    {"t":0,"at":[-7457.8,10.888,7755.2],"look":[-7467.3,8.058,7723],"lens":24,"meter":1,"lift":0.06},
     {"t":6.625,"at":[-7462,10.888,7752],"look":[-7467.6,7.726,7720]}
   ],
   "cast": {
-
+    "zoo_father": {"kind":"person","who":"Male_Adult_06","does":"point","at":[-7477.35,6.02,7697.75],"faces":352,"from":-1,"to":7.5,"seed":501},
+    "zoo_daughter": {"kind":"person","who":"Female_Child_02","does":"look","at":[-7476.55,6.02,7697.42],"faces":338,"from":-1,"to":7.5,"seed":502,"gaze":[-7489,7.9,7676]},
+    "zoo_mother": {"kind":"person","who":"Female_Adult_09","does":"look","at":[-7475.45,6.02,7697.86],"faces":318,"from":-1,"to":7.5,"seed":503,"gaze":"zoo_daughter"},
+    "zoo_pushchair": {"kind":"picnic","from":-1,"to":7.5,"list":[{"at":[-7474.35,7698.35],"faces":335,"things":[["buggy",0,0,0,"#3d4f57"]]}]},
+    "zoo_camera": {"kind":"person","who":"Male_Adult_13","does":"photo","at":[-7485.84,6.02,7702.98],"faces":310,"from":-1,"to":7.5,"seed":504},
+    "zoo_grandmother": {"kind":"person","who":"Female_Adult_12","does":"talk","at":[-7479.2,6.02,7707.55],"faces":88,"from":-1,"to":7.5,"seed":505,"gaze":"zoo_grandson"},
+    "zoo_grandson": {"kind":"person","who":"Male_Child_01","does":"listen","at":[-7478.25,6.02,7707.62],"faces":262,"from":-1,"to":7.5,"seed":506,"gaze":"zoo_grandmother"},
+    "zoo_walker1": {"kind":"person","who":"Female_Adult_04","walk":[[-7471.2,7702.9],[-7476,7703.3],[-7488.2,7706.9]],"started":4,"t":3,"from":-1,"to":7.5,"seed":507},
+    "zoo_walker2": {"kind":"person","who":"Male_Adult_17","walk":[[-7471,7702.1],[-7476,7702.5],[-7488,7706.1]],"started":4.15,"t":3,"from":-1,"to":7.5,"seed":508}
   },
   "shots": [
     {"name":"The zoo","length":6.625,"day":268,"hour":16.8,"through":true}
