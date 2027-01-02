@@ -16,7 +16,7 @@ import { age, fitFront, fitSide } from './fixtures.js';
 import { brickwork } from './brickwork.js';
 import { risers } from './risers.js';
 import { blind } from './blind.js';
-import { band, coffer, coffers, hang as hungFront, panes } from './curtain.js';
+import { band, coffer, coffers, cradle, hang as hungFront, panes } from './curtain.js';
 import { dressFlank, edgeOf, extraOf, flank, flankOf } from './flanks.js';
 import { CROWN, lee, sills } from './ledges.js';
 import { isFront, mark } from './walls/laid.js';
@@ -86,6 +86,7 @@ function make(r, lod, room) {
     if (st.brace && L > 6) braces(K, F, y0, Math.min(tf(0.1), tf(L - 0.1)) - 0.3, G, st.brace.n * fh, st.brace);
     if (st.belts || st.decks) decked(K, F, y0, tf, floors, nf, det);
     if (st.coffer && lod < 2) band(F, L, st.coffer, { ...tall(tf), wall: st.wallCol, seed: r.seed });
+    if (st.hung?.rig && lod < 2 && L > 50) cradle(F, tf, st.hung.rig, r.seed);
     if (st.hung) hungFront(F, L, y0, tf, { P: st.hung.P, col: st.fins, wall: st.wallCol, floors, sill: st.sillH, h: st.winH, fh, lod, seed: r.seed }); else if (st.fins) { const k = Math.max(1, Math.round(L / 2)); piers(K, F, Array.from({ length: k + 1 }, (_, i) => L * i / k), y0, tf, { w: 0.1, d: 0.24 }, st.fins, MAT.METAL); }
   };
   // One wide window for the living room in the middle of a..b, in place of the first storey's.

@@ -64,10 +64,21 @@ void main() {
     int lies = K == ${PIECE.LID} ? vK >> 3 : 0; if (K == ${PIECE.LID} && lies == 0 && vR.w != 0u) { above(p, gx, gy, rgb(vE.y), rgb(vC.y), rgb(vC.z), s1, vL.x); return; } // 1 the mouth of a light well: mostly the shade in it, 2 a terrace of boards, 3 solar panels, whose rows leave a third of the roof free
     vec3 c = lies == 1 ? mix(rgb(vC.y), vec3(0.75), 0.3) * 0.26 : lies == 2 ? (int(vC.y >> 24) % 3 == 1 ? vec3(0.216, 0.122, 0.065) : vec3(0.270, 0.246, 0.209)) : lies == 3 ? mix(vec3(0.008, 0.011, 0.026), rgb(vE.y), 0.2) : rgb(K == ${PIECE.ROOF} && vD.w >> 31 != 0u ? vD.w : vE.y); c *= 0.84 + 0.16 * vnoise(vWorld.xz * 0.21 + s1 * 50.0) + 0.12 * vnoise(vWorld.xz * 0.83 + s2 * 90.0); // read off the aerial photographs where the roof really lies in them (tools/bake/houses/tones.mjs)
     if (K == ${PIECE.ROOF}) c = pitched(rgb(vD.w >> 31 != 0u ? vD.w : vE.y), p, w, s1, s2); if (lies == 2 && vR.w != 0u) c *= planks(p, gx, gy, s1); bool glass = lies == 3; if (glass && vR.w != 0u) { vec2 m = modules(p, gx, gy, vW.y); c = mix(mix(vec3(0.010, 0.012, 0.021), vec3(0.20, 0.21, 0.22), m.x), rgb(vE.y) * 0.5, m.y); writeG(c, N, 0.24 + 0.6 * m.y, 0.0, 0.0, 0.0, 1.0); return; } writeG(c, N, glass ? 0.06 : 0.9, 0.0, glass ? ${FLAG.GLASS}.0 : 0.0, glass ? 0.3 : 0.0, lies == 1 ? 0.5 : 1.0); return; }
-  uint flags = vC.z >> 24; int style = int(vC.x >> 24 & 15u), crown = int(vC.x >> 28); bool main = K == ${PIECE.MAIN}, front = main || K == ${PIECE.FRONT}, old = style < 3, round = (vD.w >> 26 & 1u) != 0u; vec3 wall = weathered(rgb(front ? vC.x : vC.y)), second = weathered(rgb(vD.z)), crest = weathered(rgb(vC.z)); uint paints = vD.z >> 24 & 7u, plan = vE.x & 0xFFFFFFFu; bool braced = (plan & 31u) == 31u, tower = (plan & 31u) == 30u; uint more = plan; vec2 field = vec2(plan >> 5 & 127u, plan >> 12 & 255u) * 0.25; if (braced || tower) plan = 0u;
+  uint flags = vC.z >> 24; int style = int(vC.x >> 24 & 15u), crown = int(vC.x >> 28); bool main = K == ${PIECE.MAIN}, front = main || K == ${PIECE.FRONT}, old = style < 3, round = (vD.w >> 26 & 1u) != 0u; vec3 wall = weathered(rgb(front ? vC.x : vC.y)), second = weathered(rgb(vD.z)), crest = weathered(rgb(vC.z)); uint paints = vD.z >> 24 & 7u, plan = vE.x & 0xFFFFFFFu; 
+#ifdef LITE
+  const bool braced = false, tower = false; if ((plan & 31u) > 29u) plan = 0u;
+#else
+  bool braced = (plan & 31u) == 31u, tower = (plan & 31u) == 30u;
+#endif
+  uint more = plan; vec2 field = vec2(plan >> 5 & 127u, plan >> 12 & 255u) * 0.25; if (braced || tower) plan = 0u;
   if (!gl_FrontFacing) { inner(p, w, vS.z + (vS.w - vS.z) / max(vS.y - vS.x, 0.01) * (p.x - vS.x) - p.y, rgb(vC.y), rgb(vC.z), rgb(vE.y), s2, K < 4 && level, N, 0.0); return; }
   wall *= 0.90 + 0.10 * vnoise(vec2(p.x * 0.45 + s1 * 70.0, p.y * 0.16)) + 0.08 * vnoise(vec2(p.x * 2.1, p.y * 0.35) + s2 * 40.0);
-  uint kin = vD.w >> 27 & 3u, sides = front ? 0u : kin, tiers = vD.w >> 29 & 3u; int S = int(vC.y >> 24); vec3 cement = weathered(mix(rgb(vC.y), ${V(CEMENT)}, 0.55)) / max(weathered(rgb(vC.y)), vec3(0.01)); if (sides == 2u && K != ${PIECE.BOX} && vL.x > 2.5) wall *= mix(vec3(1.0), cement, posts(p.x, p.y - vF.x, vL.x / max(1.0, floor(vL.x / 4.9 + 0.5)), vF.y, w));
+#ifdef LITE
+  const uint kin = 0u, sides = 0u, tiers = 0u; // the first picture of a first visit does without what tells the sides of tall houses apart
+#else
+  uint kin = vD.w >> 27 & 3u, sides = front ? 0u : kin, tiers = vD.w >> 29 & 3u;
+#endif
+  int S = int(vC.y >> 24); vec3 cement = weathered(mix(rgb(vC.y), ${V(CEMENT)}, 0.55)) / max(weathered(rgb(vC.y)), vec3(0.01)); if (sides == 2u && K != ${PIECE.BOX} && vL.x > 2.5) wall *= mix(vec3(1.0), cement, posts(p.x, p.y - vF.x, vL.x / max(1.0, floor(vL.x / 4.9 + 0.5)), vF.y, w));
   if (K == ${PIECE.PARTY} || K == ${PIECE.BOX}) { writeG(blind(wall, p, w, vS.z + (vS.w - vS.z) / max(vS.y - vS.x, 0.01) * (p.x - vS.x), vL.x, vec2(s1, s2)), N, 0.9, 0.0, 0.0, 0.0, 1.0); return; }
 
   float G = vF.x, fh = vF.y, ww = vF.z, wh = vF.w, sill = vG.x, gap = vG.y, gf = vG.z, L = vL.x, y = p.y, yy = y - G, x = p.x, fk = floor(yy / fh), lean = (vS.w - vS.z) / max(vS.y - vS.x, 0.01), top = vS.z + lean * (x - vS.x), nf = vG.w; bool gable = abs(lean) > 0.03; // top: height of the wall here
@@ -107,11 +118,13 @@ void main() {
   if (lit) shade = max(shade, cols * there * storeys * row(yy, fh, sill + wh - 0.10 * dn, sill + wh, w.y) * 0.8);
   if (has(flags, ${FLAGS.BALCONY}) && L > 2.6 && front && (paints < 4u || main)) { float a = bar(x, 0.06 * L, 0.94 * L, w.x) * bar(yy, paints == 5u ? (nf - 1.0) * fh - 0.2 : -0.2, nf * fh, w.y), solid = has(flags, ${FLAGS.SOLID}) ? 1.0 : 0.38, b = a * row(yy + 0.2, fh, 0.0, 1.2, w.y) * solid; c = mix(c, has(flags, ${FLAGS.SOLID}) ? mix(wall, trim, 0.5) : paints > 3u ? second : vec3(0.05), b); HIDE(b) shade *= 1.0 - b; if (lit) { float d = min(1.0 * dn, fh - 1.3); shade = max(shade, a * row(yy + 0.2, fh, fh - d, fh, w.y)); } c *= 1.0 - 0.3 * a * row(yy + 0.2, fh, 1.2, fh, w.y); }
   if (has(flags, ${FLAGS.ESCAPE}) && front && L > 3.2) { float d = abs(x - 0.5 * L), a = bar(d, 0.0, 1.5, w.x) * storeys, e = a * (row(yy, fh, 0.30, 0.42, w.y) * 0.9 + row(yy, fh, 0.42, 1.35, w.y) * 0.20 + 0.18 /* the slanting stairs between the platforms */); c = mix(c, paints == 6u ? second : vec3(0.03), sat(e)); if (lit) shade = max(shade, a * row(yy + 0.9 * dn, fh, 0.30, 0.55, w.y) * 0.7); }
+#ifndef LITE
   if (K == ${PIECE.REAR} && (vK & 16) != 0 && vD.x >> 25 != 0u) { // what stands at the back, see ../buildings/rears.js: 1 a stair with its landings at one end and its turns, half a storey lower, at the other, 2 a deck, 4 an iron fire escape
     uint u = vD.x >> 24, tone = vE.x >> 28 & 3u; int what = int(u >> 1 & 7u); bool far = (u >> 4 & 1u) != 0u; float wide = 2.0 + 0.7 * float(u >> 5), e = min(0.25, 0.5 * (L - wide)), s = what == 4 ? L * (far ? 0.62 : 0.38) - 0.5 * wide : far ? L - wide - e : e, q = far ? s + wide - x : x - s, a = bar(q, 0.0, wide, w.x), up = a * bar(yy, -9.0, (nf - 1.0) * fh + 1.0, w.y), cov = 0.0; vec3 wood = tone == 0u ? vec3(0.270, 0.246, 0.209) : tone == 1u ? vec3(0.216, 0.122, 0.065) : tone == 2u ? vec3(0.491, 0.479, 0.445) : rgb(vC.y) * 0.92;
     if (what == 1) { cov = up * (bar(q, 0.0, 1.1, w.x) * (row(yy + 0.24, fh, 0.0, 0.24, w.y) + 0.6 * row(yy, fh, 0.0, 1.0, w.y)) + bar(q, 3.1, 4.1, w.x) * (row(yy + 0.5 * fh + 0.24, fh, 0.0, 0.24, w.y) + 0.6 * row(yy + 0.5 * fh, fh, 0.0, 1.0, w.y)) + bar(q, 1.1, 3.1, w.x) * 0.72); wood *= 1.15; }
     if (what == 2) cov = a * (bar(yy, -0.25, 0.02, w.y) + 0.30 * bar(yy, 0.02, 1.02, w.y)); if (what == 4) { wood = vec3(0.03); cov = up * (0.06 + 0.9 * row(yy, fh, 0.30, 0.42, w.y) + 0.2 * row(yy, fh, 0.42, 1.35, w.y)); }
-    c = mix(c, wood, sat(cov)); HIDE(0.8 * sat(cov)) if (lit) shade = max(shade, what == 2 ? a * bar(yy, -min(2.6 * dn, 4.0), -0.25, w.y) : (what == 1 ? 0.5 * (1.0 - 0.6 * sat(cov)) : 0.25) * up); }
+    cov = sat(cov) * uFull; c = mix(c, wood, cov); HIDE(0.8 * cov) if (lit) shade = max(shade, what == 2 ? a * bar(yy, -min(2.6 * dn, 4.0), -0.25, w.y) : (what == 1 ? 0.5 * (1.0 - 0.6 * cov) : 0.25) * up); }
+#endif
 
   if (sides == 3u) { // a tower of flats: the edges of its floors, balconies above each other (slab() in ../buildings/flanks.js)
     float lo = vL.z + 1.0 - G, e = tiers == 3u ? 0.0 : row(yy + ${RIM.toFixed(2)}, fh, 0.0, ${RIM.toFixed(2)}, w.y) * bar(yy, lo, top - G - 0.3, w.y), u = tiers == 3u ? row(x + 0.2, P2, 0.0, 0.4, w.x) : 0.0; c = mix(c, wall * cement, e); c = mix(c, wall * 0.93, u); HIDE(max(e, u))
