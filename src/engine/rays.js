@@ -6,10 +6,12 @@ import { VIEW, GBUF } from './renderer.js';
 import { Capture } from './rays/capture.js';
 import { Photos, PHOTOS } from './rays/photos.js';
 import { TRACE, LUCK, NODE_ROW, TRI_ROW } from './rays/trace.js';
+import { ROOMS } from './rays/rooms.js';
+import { grown } from './rays/grove.js';
 
 // Where the surface of a pixel lies, counted from the middle of the shot, and how it is turned.
 const SPOT = VIEW + GBUF + /* glsl */`
-uniform vec3 uEye, uSunAt; uniform float uReach; in vec2 vUv; out vec4 o;
+uniform vec3 uEye, uSunAt; uniform float uReach; uniform vec3 uHalf; in vec2 vUv; out vec4 o; // uHalf: half the size of the box the tree holds
 struct Spot { vec3 p, N, V; float Z, rough, metal; int flag; };
 bool spot(ivec2 q, out Spot s) { float d = texelFetch(tDepth, q, 0).r; if (d <= 0.0) return false; uvec4 Q = texelFetch(tG, q, 0); vec4 B = gB(Q); vec3 w = rayAt((vec2(q) + 0.5) / uRes); s.Z = linZ(d); s.p = uEye + w * s.Z; s.V = -normalize(w); s.N = octDec(B.xy); s.rough = B.z; s.metal = B.w; s.flag = int(Q.x >> 24); return true; }
 vec3 lifted(Spot s) { return s.p + (s.N + s.V) * (0.0006 + 0.0003 * s.Z); } // a little off the surface, or it would stand in its own light
@@ -19,8 +21,11 @@ uniform sampler2D tEnv; vec3 envAt(vec3 d, float rough) { float el = asin(clamp(
 // What a ray brings home.
 vec3 brings(vec3 p, vec3 d, Hit h, float lod) { if (h.tri < 0) { vec4 b = beyond(p, d, uReach * 0.8, lod); return b.a > 0.5 ? b.rgb : envAt(vec3(d.x, max(d.y, 0.01), d.z), lod * 0.1); } return seenAt(p + d * h.t, lod).rgb; }
 `;
-const SUN = HERE + /* glsl */`void main() { ivec2 q = ivec2(gl_FragCoord.xy); Spot s; if (!spot(q, s) || dot(s.N, uSunAt) <= 0.0) { o = vec4(0.0); return; } vec2 u = disc(dice(q, 0, 1, 1)) * 0.00465; mat3 m = upon(uSunAt); Hit h = run(lifted(s), normalize(uSunAt + m[0] * u.x + m[1] * u.y), uReach * 2.0, true, dice(q, 0, 1, 2).x); o = vec4(h.tri < 0 ? 1.0 : 0.0, h.seen / 255.0, 0.0, 1.0); }`;
-const LIGHT = HERE + SKY + /* glsl */`void main() { ivec2 q = ivec2(gl_FragCoord.xy); Spot s; if (!spot(q, s) || s.flag == 1 || s.flag == 5) { o = vec4(0.0); return; } vec3 p = lifted(s), d = dome(s.N, dice(q, 0, 1, 3)); Hit h = run(p, d, uReach, false, dice(q, 0, 1, 4).x); o = vec4(brings(p, d, h, 3.0), h.t); }`;
+// The sun. Leaves are left to the shadow maps, which know their shapes. What stands outside the box is asked of the widest of those maps, at the place where the ray leaves the box.
+const SUN = HERE + /* glsl */`uniform sampler2D tShadow; uniform mat4 uShM[4]; uniform vec4 uShP[4];
+float outside(vec3 p, vec3 d) { vec3 e = (sign(d) * uHalf - p) / mix(d, vec3(1e-6), lessThan(abs(d), vec3(1e-6))); vec4 s = uShM[3] * vec4(p + uAt + d * max(min(e.x, min(e.y, e.z)), 0.0), 1.0); if (any(greaterThan(abs(s.xy - 0.5), vec2(0.49))) || s.z < 0.0 || s.z > uShP[3].y) return 1.0; float there = (1.0 - texelFetch(tShadow, ivec2((s.xy * 0.5 + 0.5) * vec2(textureSize(tShadow, 0))), 0).r) * uShP[3].y; return step(s.z - uShP[3].x * 1.5 - 0.1, there); }
+void main() { ivec2 q = ivec2(gl_FragCoord.xy); Spot s; if (!spot(q, s)) { o = vec4(0.0); return; } if (any(greaterThan(abs(s.p), uHalf))) { o = vec4(1.0); return; } bool solid = s.flag == 0 || s.flag == 2 || s.flag == 3 || s.flag == 10; if (solid && dot(s.N, uSunAt) <= 0.0) { o = vec4(0.0); return; } vec2 u = disc(dice(q, 0, 1, 1)) * 0.00465; mat3 m = upon(uSunAt); vec3 p = solid ? lifted(s) : s.p + uSunAt * 0.02 + s.V * 0.0006 * s.Z, d = normalize(uSunAt + m[0] * u.x + m[1] * u.y); Hit h = run(p, d, uReach * 3.0, true, -1.0); o = vec4(h.tri < 0 ? outside(p, d) : 0.0, h.seen / 255.0, 0.0, 1.0); }`;
+const LIGHT = HERE + SKY + /* glsl */`void main() { ivec2 q = ivec2(gl_FragCoord.xy); Spot s; if (!spot(q, s) || s.flag == 1 || s.flag == 5) { o = vec4(0.0); return; } vec3 rim = abs(s.p) / uHalf; float in1 = smoothstep(1.0, 0.85, max(rim.x, max(rim.y, rim.z))); if (in1 <= 0.0) { o = vec4(0.0); return; } vec3 p = lifted(s), d = dome(s.N, dice(q, 0, 1, 3)); Hit h = run(p, d, uReach, false, dice(q, 0, 1, 4).x); o = vec4(brings(p, d, h, 3.0), in1); }`;
 const SHINE = HERE + SKY + /* glsl */`void main() { ivec2 q = ivec2(gl_FragCoord.xy); Spot s; if (!spot(q, s) || !(s.flag == 2 && s.rough < 0.42 || s.flag == 3 || (s.flag == 0 || s.flag == 10) && s.rough < 0.2)) { o = vec4(0.0); return; }
   float a = s.flag == 3 ? 0.0 : s.rough * s.rough; vec2 u = dice(q, 0, 1, 5); float r = a * sqrt(u.x / max(1.0 - u.x, 0.02)); vec3 H = normalize(upon(s.N) * vec3(r * cos(6.283185 * u.y), r * sin(6.283185 * u.y), 1.0)), p = lifted(s), d = reflect(-s.V, H); if (dot(d, s.N) < 0.0) d = reflect(d, s.N); Hit h = run(p, d, uReach, false, dice(q, 0, 1, 6).x); o = vec4(brings(p, d, h, 0.0), 1.0); }`;
 // Light without the colour of the surface is smooth: neighbours on the same plane share what they have found. uStep: how far apart they are, twice as far each time.
@@ -30,14 +35,14 @@ const SMOOTH = SPOT + /* glsl */`uniform sampler2D tIn; uniform int uStep; void 
 export class Rays {
   constructor(engine) {
     this.e = engine; this.on = false; this.photos = new Photos(engine); this.middle = [0, 0, 0]; const v = value => ({ value });
-    this.u = { ...engine.view, ...engine.g, ...this.photos.u, tNode: v(null), tTri: v(null), uMove: v(-1), uAt: v(new THREE.Vector3()), uEye: v(new THREE.Vector3()), uSunAt: v(new THREE.Vector3()), uReach: v(100), uDraw: v(new THREE.Vector3(0, 0, 16)), tEnv: v(engine.sky.env.texture) };
+    this.u = { ...engine.view, ...engine.g, ...this.photos.u, tNode: v(null), tTri: v(null), uMove: v(-1), uAt: v(new THREE.Vector3()), uEye: v(new THREE.Vector3()), uSunAt: v(new THREE.Vector3()), uReach: v(100), uHalf: v(new THREE.Vector3(100, 100, 100)), ...engine.shadows.uniforms, uDraw: v(new THREE.Vector3(0, 0, 16)), tEnv: v(engine.sky.env.texture) };
     this.pass = { sun: new Pass(SUN, this.u, { name: 'rays sun' }), light: new Pass(LIGHT, this.u, { name: 'rays light' }), shine: new Pass(SHINE, this.u, { name: 'rays shine' }), smooth: new Pass(SMOOTH, { ...this.u, tIn: v(null), uStep: v(1) }, { name: 'rays smooth' }) }; for (const p of Object.values(this.pass)) Pass.all.delete(p); // nobody else compiles these
     this.t = { sun: v(null), light: v(null), shine: v(null) };
   }
   // Everything that stands in the box goes into the tree. draw(camera): renders it; sort: see capture.js; let: share of rays that kind number k lets through.
   async gather({ eye, middle = eye, half, fov, draw, sort, let: through = [] }) {
-    const t0 = performance.now(), cap = this.cap ??= new Capture(this.e.r), { T, kind, n } = cap.take({ middle, half, eye: new THREE.Vector3(...eye), fov, sort, draw }), t1 = performance.now(); this.middle = [...middle]; this.u.uAt.value.set(...middle); this.u.uReach.value = Math.hypot(half[0], half[2]);
-    const w = new Worker(new URL('./rays/tree.worker.js', import.meta.url), { type: 'module' }), g = await new Promise((ok, no) => { w.onmessage = e => e.data.failed ? no(new Error(e.data.failed)) : ok(e.data); w.onerror = e => no(new Error(e.message || 'the worker for the tree did not start')); w.postMessage({ T, kind, n, let: through }, [T.buffer, kind.buffer]); }).finally(() => w.terminate()); cap.T = cap.kind = null; const t2 = performance.now();
+    const t0 = performance.now(), cap = this.cap ??= new Capture(this.e.r), { T, kind, n } = cap.take({ middle, half, eye: new THREE.Vector3(...eye), fov, sort, draw }), t1 = performance.now(); this.middle = [...middle]; this.u.uAt.value.set(...middle); this.u.uReach.value = Math.hypot(half[0], half[2]); this.u.uHalf.value.set(...half);
+    const g = await grown({ T, kind, n, let: through }); cap.T = cap.kind = null; const t2 = performance.now();
     this.put(g.nodes, g.tri); return this.count = { triangles: n, nodes: g.count, MB: Math.round((g.nodes.byteLength + g.tri.byteLength) / 1e6), caught: Math.round(t1 - t0), built: Math.round(t2 - t1), sent: Math.round(performance.now() - t2) };
   }
   put(nodes, tri) {
@@ -48,9 +53,13 @@ export class Rays {
   lit() {
     if (this.parts) return this.parts; const U = { tRaySun: this.t.sun, tRayLight: this.t.light, tRayShine: this.t.shine }, put = (s, a, b) => { if (s.split(a).length !== 2) throw new Error('the light pass has changed, rays.js no longer knows: ' + a.slice(0, 60)); return s.replace(a, () => b); };
     return this.parts = this.e.pLight.parts.map((p, i) => { if (i < 2) return p; let s = p.material.fragmentShader; s = put(s, 'in vec2 vUv; out vec4 o; uniform sampler2D tEnv;', 'in vec2 vUv; out vec4 o; uniform sampler2D tRaySun, tRayLight, tRayShine; uniform sampler2D tEnv;');
-      s = put(s, 'if (flag == 6) sh *= aux; vec3 sun = uSunCol * sh', 'if (!leaf && !flesh) sh = texelFetch(tRaySun, ivec2(gl_FragCoord.xy), 0).r; if (flag == 6) sh *= aux; vec3 sun = uSunCol * sh');
-      s = put(s, 'vec3 amb = (E * vis + bounce) * mb, c = vec3(0.0);', 'if (!leaf && !room) { E = texelFetch(tRayLight, ivec2(gl_FragCoord.xy), 0).rgb; vis = 1.0; bounce = vec3(0.0); mb = vec3(cav); aoT = cav; } vec3 amb = (E * vis + bounce) * mb, c = vec3(0.0);');
-      s = s.replace(/rf = mirror\(wp, N, R, [^;]*?, ns\);/, 'rf = texelFetch(tRayShine, ivec2(gl_FragCoord.xy), 0);'); const q = new Pass('', { ...p.uniforms, ...U }, { name: p.material.name + ' rays' }); q.material.fragmentShader = s; Pass.all.delete(q); return q; });
+      s = put(s, 'bool room = flag == 10, visitor = room && metal > 0.5;', 'bool room = flag == 10, visitor = room && metal > 0.5; ' + ROOMS);
+      s = put(s, 'if (flag == 6) sh *= aux; vec3 sun = uSunCol * sh', 'sh = min(sh, texelFetch(tRaySun, ivec2(gl_FragCoord.xy), 0).r); if (flag == 6) sh *= aux; vec3 sun = uSunCol * sh');
+      s = put(s, 'vec3 amb = (E * vis + bounce) * mb, c = vec3(0.0);', 'if (!leaf && !visitor) { vec4 rl = texelFetch(tRayLight, ivec2(gl_FragCoord.xy), 0); if (mine && rl.a <= 0.0) rl = vec4(vec3(0.015), 1.0); if (flesh) { E = mix(E, rl.rgb / max(vis, 0.15), rl.a); bounce *= 1.0 - rl.a; } else if (rl.a > 0.0) { E = mix(E * vis + bounce, rl.rgb + lampE, rl.a); vis = 1.0; bounce = vec3(0.0); mb = mix(vec3(mb), vec3(mine ? 1.0 : cav), rl.a); aoT = mix(aoT, cav, rl.a); } } vec3 amb = (E * vis + bounce) * mb, c = vec3(0.0);');
+      s = s.replace(/rf = mirror\(wp, N, R, [^;]*?, ns\);/, 'rf = texelFetch(tRayShine, ivec2(gl_FragCoord.xy), 0);');
+      s = put(s, 'vec3 spec = mix(er * so, rf.rgb', 'if (!leaf && !visitor && !flesh) er = E; vec3 spec = mix(er * so, rf.rgb'); // what is dull mirrors about the light that falls on it
+      s = put(s, 'vec3 ins, tr; aerial(uCam, dir, dist, ins, tr);', 'c += extra * uGain; vec3 ins, tr; aerial(uCam, dir, dist, ins, tr);');
+      const q = new Pass('', { ...p.uniforms, ...U }, { name: p.material.name + ' rays' }); q.material.fragmentShader = s; Pass.all.delete(q); return q; });
   }
   size() { const { w, h } = this.e; if (this.w === w && this.h === h) return; for (const t of this.all ?? []) t.dispose(); this.w = w; this.h = h; const N = { filter: THREE.NearestFilter }; this.sun = rt(w, h, { type: THREE.UnsignedByteType, ...N }); this.light = [rt(w, h, N), rt(w, h, N)]; this.shine = rt(w, h, N); this.all = [this.sun, ...this.light, this.shine]; this.t.sun.value = this.sun.texture; this.t.light.value = this.light[0].texture; this.t.shine.value = this.shine.texture; }
   async ready() { this.size(); await linked(this.e.r, ...Object.values(this.pass), ...this.lit().slice(2)); }
@@ -61,7 +70,8 @@ export class Rays {
     this.tiled(this.pass.sun, this.sun); this.tiled(this.pass.light, this.light[0]); this.tiled(this.pass.shine, this.shine); let k = 0; for (const step of this.steps ?? [1, 2, 4, 8]) { const m = this.pass.smooth.uniforms; m.tIn.value = this.light[k].texture; m.uStep.value = step; this.pass.smooth.render(e.r, this.light[k ^= 1]); } this.t.light.value = this.light[k].texture;
   }
   // From now on pictures are drawn with rays, until off().
-  start() { const l = this.e.pLight; if (this.was) return; this.was = l.render; const self = this; l.render = function (r, to, near) { if (!self.on) return self.was.call(l, r, to, near); self.trace(); for (const p of self.lit()) p.render(r, to); }; this.on = true; }
-  off() { if (this.was) this.e.pLight.render = this.was; this.was = null; this.on = false; }
+  // soft(object): whether the shade of something is left to the shadow maps: leaves, and whatever moves. In the near maps everything else is left out, for the rays know it better.
+  start(soft = null) { const l = this.e.pLight; if (this.was) return; const S = this.e.shadows; if (soft) { const draw = S.draw, wide = S.radii[2]; S.draw = function (list, c, what) { return draw.call(S, c < 3 ? list.filter(soft) : list, c, what); }; S.radii[2] = Math.min(wide, 0.8 * Math.min(this.u.uHalf.value.x, this.u.uHalf.value.z)); S.force = true; this.maps = () => { delete S.draw; S.radii[2] = wide; S.force = true; }; } this.was = l.render; const self = this; l.render = function (r, to, near) { if (!self.on) return self.was.call(l, r, to, near); self.trace(); for (const p of self.lit()) p.render(r, to); }; this.on = true; }
+  off() { this.maps?.(); this.maps = null; if (this.was) this.e.pLight.render = this.was; this.was = null; this.on = false; }
   dispose() { this.off(); for (const t of this.all ?? []) t.dispose(); this.photos.dispose(); this.cap?.dispose(); this.u.tNode.value?.dispose(); this.u.tTri.value?.dispose(); this.w = 0; }
 }
