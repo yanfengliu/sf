@@ -99,12 +99,16 @@ export const SHOOT = /* glsl */`uvec4 a = texelFetch(tShoot, ivec2((s & 511) * 2
 `;
 export const LEAF_V = COMMON_V + /* glsl */`
 uniform usampler2D tShoot; uniform sampler2D tCard; uniform vec3 uLightDir; uniform vec2 uNear;
-flat out vec4 vP; out vec4 vU; flat out vec4 vH; flat out vec4 vG; out vec3 vT; flat out float vFade; flat out vec4 vO; // vG: twig colour, or how deep a photograph is and its translucency
+flat out vec4 vP; out vec4 vU; flat out vec4 vH; flat out vec4 vG; out vec3 vT; flat out float vFade; flat out vec4 vO;
+#ifdef FAR
+flat out vec4 vL; // levels.js: colour, and the power on what gets past
+#endif
+// vG: twig colour, or how deep a photograph is and its translucency
 vec4 card(int i, int k) { int x = i * 4 + k; return texelFetch(tCard, ivec2(x & 255, x >> 8), 0); }
 ${QR}void main() {
   treeIn(); vec4 M0 = M(0), M5 = M(5), M6 = M(6), R = M(1); int kind = int(M0.x + 0.5), nv = kind == 0 ? 5 : 4, q = gl_VertexID / nv, c = gl_VertexID - q * nv, s = q, j = 0; vFade = aI1.w;
   if (kind < 2) { int V = int(M0.y); for (int i = 1; i < V; i++) { vec4 Q = M(1 + i); if (float(q) >= Q.x) R = Q; } int k = q - int(R.x), n = int(R.z); s = k / n; j = k - s * n; }
-  s += int(R.y); ${SHOOT}  float hue = d.w * 2.0 - 1.0 + aI2.x, ao = d.x; vec2 u = vec2(float(c == 1 || c == 2), float(c == 2 || c == 3)); if (c == 4) u = vec2(0.5);
+  s += int(R.y); ${SHOOT}  vec4 M8 = M(8); float hue = d.w * 2.0 - 1.0 + aI2.x, ao = pow(d.x, M8.x * M(9).w); vec2 u = vec2(float(c == 1 || c == 2), float(c == 2 || c == 3)); if (c == 4) u = vec2(0.5);
   vec3 p = vec3(0.0), N, T, O = vec3(0.0); float layer = 0.0, side = 1.0, cov = 1.0, strip = 0.0, across = 0.0, wave = gust(root.xz, uTime); vec4 tw = M(7);
 #ifndef FAR
   {
@@ -135,7 +139,7 @@ ${QR}void main() {
   }
 #else
   {
-    vec3 X = yawed(qr(sq, vec3(1, 0, 0)), cs), Y = yawed(qr(sq, vec3(0, 1, 0)), cs), Z = yawed(qr(sq, vec3(0, 0, 1)), cs); vec4 P = kind == 2 ? card(int(M5.y) + var, 0) : vec4(1.0, 1.0, 0.5, M5.z + float(var) * 3.0); float S = P.x * ss; vec3 V = toEye(root + (kind == 2 ? Y * S * 0.5 : vec3(0.0))); tw = vec4(S / 0.75 * (kind == 3 ? 0.30 : 1.0), M6.y * (0.75 - 0.5 * dot(V, uLightDir)), kind == 3 ? 0.85 : 0.45, 0.0); // relief, light through leaves (more of it against the sun, see GLOW), spread of the normals within a pixel
+    vec3 X = yawed(qr(sq, vec3(1, 0, 0)), cs), Y = yawed(qr(sq, vec3(0, 1, 0)), cs), Z = yawed(qr(sq, vec3(0, 0, 1)), cs); vec4 P = kind == 2 ? card(int(M5.y) + var, 0) : vec4(1.0, 1.0, 0.5, M5.z + float(var) * 3.0); float S = P.x * ss; vec3 V = toEye(root + (kind == 2 ? Y * S * 0.5 : vec3(0.0))); tw = vec4(S / 0.75 * (kind == 3 ? 0.30 : 1.0), M6.y * (0.75 - 0.5 * dot(V, uLightDir)) * M8.z, M(9).z, 0.0); vL = vec4(M8.w, M(9).xy, M8.y); M6.x = floor(M6.x) + mix(fract(M6.x), 0.92, kind == 3 ? 0.8 : 0.4); // many leaves throw no glint together // relief, light through leaves (more of it against the sun, see GLOW), spread of the normals within a pixel
     float vx = dot(V, X), vy = dot(V, Y), vz = dot(V, Z), mir = 1.0; vec3 Nz; if (abs(vz) + 0.12 * (rnd - 0.5) > abs(vx) * 0.95) { layer = P.w + (vz < 0.0 ? 2.0 : 0.0); T = vz < 0.0 ? -X : X; Nz = vz < 0.0 ? -Z : Z; } else { layer = P.w + 1.0; T = -Z; Nz = vx < 0.0 ? -X : X; mir = vx < 0.0 ? -1.0 : 1.0; }
     vec3 Yp = Y - V * vy; float l = length(Yp); Yp = l > 1e-3 ? Yp / l : X; vec3 Xb = cross(Yp, V); float y = u.y - P.z, x = u.x - 0.5; if (kind == 2) p = Yp * y * S * max(l, 0.58) + V * vy * y * S * 0.8 + Xb * x * S * P.y; else p = Yp * y * S + Xb * x * S;
     if (mir < 0.0) u.x = 1.0 - u.x; N = Nz; side = mir;
@@ -181,6 +185,7 @@ void capture(vec3 alb, vec3 n, float dz, float ao) { vec3 t = n * vTF; oA = vec4
 const SAMPLE = /* glsl */`
 flat in vec4 vP; in vec4 vU; flat in vec4 vH; flat in vec4 vG;
 #ifdef FAR
+flat in vec4 vL;
 uniform sampler2DArray tFarA, tFarB; uniform mat4 projectionMatrix;
 #if defined(CONS) && !defined(CAPTURE) && !defined(SHADOW)
 layout(depth_any) out highp float gl_FragDepth;
@@ -196,7 +201,11 @@ vec4 leafTex(out vec4 m, float n, float bias) { vec2 gx = dFdx(vU.xy) * bias, gy
 #else
   const float sz = 256.0; float front = gl_FrontFacing ? 0.0 : 1.0; if (vP.z < 0.0) front = 1.0 - front; gUnder = front; vec3 q = vec3(vU.xy, vP.x + front); a = textureGrad(tNearA, q, gx, gy); m = textureGrad(tNearB, q, gx, gy);
 #endif
-  gLod = log2(max(max(length(gx), length(gy)) * sz, 1e-4)); float k = sat(gLod * 0.7), sharp = sat((a.a - 0.5) / max(fwidth(a.a), 1e-3) + 0.5), cov = mix(sharp, a.a, k); if (cov <= mix(0.5, n, k)) discard; return a; }
+  gLod = log2(max(max(length(gx), length(gy)) * sz, 1e-4)); float k = sat(gLod * 0.7), sharp = sat((a.a - 0.5) / max(fwidth(a.a), 1e-3) + 0.5), cov = mix(sharp, a.a, k);
+#ifdef FAR
+  cov = 1.0 - pow(1.0 - min(cov, 1.0), vL.w);
+#endif
+  if (cov <= mix(0.5, n, k)) discard; return a; }
 `;
 export const COVER = /* glsl */`
 uniform highp sampler2D tSolid; out float z;
@@ -238,7 +247,7 @@ void main() {
   if (gl_FrontFacing != (vP.z > 0.0)) N = -N; float shade = 0.48 + 0.74 * m.w * m.w, tr = vH.z * m.z * 1.18 * shade, ao = mix(1.0, m.w, 0.85), many = 0.02; c *= shade; // leaves shade each other within a hand's breadth, finer than any shadow map: measured against photographs, crowns were too even without it
   float rough = max(fract(vH.w), gUnder * 0.66); rough = mix(rough, max(rough, 0.6), smoothstep(2.0, 5.0, gLod)); // only the upper side is varnished; where several leaves share a pixel their glints do too
 #else
-  float tr = vG.y * (0.35 + 0.65 * m.w), ao = m.w, dz = (m.z - 0.5) * vG.x, many = vG.z, rough = fract(vH.w);
+  float tr = vG.y * (0.35 + 0.65 * m.w), ao = m.w, dz = (m.z - 0.5) * vG.x, many = vG.z, rough = fract(vH.w); c *= vL.rgb;
 #endif
   vec2 t = m.xy * 2.0 - 1.0; vec3 nn = normalize(normalize(T * t.x + B * t.y + N * sqrt(max(0.04, 1.0 - dot(t, t)))) + vO.xyz * vO.w); float hue = vH.x; c *= vec3(1.0 + 0.26 * hue, 1.0 + 0.13 * hue, 1.0 - 0.12 * hue) * vG.w;
 #ifdef CAPTURE
@@ -342,12 +351,12 @@ uniform float uFarS, uDeep, uDeepFar, uMinR;
 #else
 uniform float uReach;
 #endif
-uniform float uPix; uniform vec4 uLod; uniform sampler2D tImp; ${DRAW_ID} ${ROWS} flat out uvec2 vCut;
+uniform float uPix; uniform vec4 uLod; uniform sampler2D tImp; flat out vec4 vL; flat out vec2 vMany; ${DRAW_ID} ${ROWS} flat out uvec2 vCut;
 flat out vec4 vK; flat out vec4 vW3; flat out vec4 vF; flat out vec3 vV; flat out vec4 vGm; flat out vec2 vCs; flat out vec2 vHu; out vec3 vPt; flat out vec4 vF2; flat out vec4 vG2;
 vec2 hemi(vec3 d) { d.y = max(d.y, 0.0); d /= abs(d.x) + abs(d.y) + abs(d.z); return vec2(d.x + d.z, d.x - d.z); }
 void main() {
   rows(int(drawn() & 0xFFFFFu) + gl_InstanceID); int mi = int(rowB.y & 255u); vec4 aI0 = placed(); vec2 wide = stretch(); vCut = rowB.zw;
-  vec4 G = texelFetch(tImp, ivec2(0, mi), 0); vG2 = texelFetch(tImp, ivec2(1, mi), 0); vec3 sc = vec3(wide.x, wide.y, wide.x); vec3 ctr = aI0.xyz + vec3(0.0, G.x * sc.y, 0.0);
+  vec4 G = texelFetch(tImp, ivec2(0, mi), 0); vG2 = texelFetch(tImp, ivec2(1, mi), 0); { vec4 L = texelFetch(tImp, ivec2(2, mi), 0); vG2.x *= L.y; vec3 L2 = texelFetch(tImp, ivec2(3, mi), 0).xyz; vL = vec4(L.zw, L2.x, L.x); vMany = L2.yz; } vec3 sc = vec3(wide.x, wide.y, wide.x); vec3 ctr = aI0.xyz + vec3(0.0, G.x * sc.y, 0.0);
   float Rt = G.y / 1.06 * sc.x, Ht = (G.x * 2.0 + 0.3) * sc.y, big = sqrt(Rt * Ht * 0.5), d = max(0.0, length(uCam - ctr) - 0.7 * max(Rt, Ht * 0.5)) * (unseen() ? clamp(3.4 / big, 1.6, 4.0) : clamp(2.1 / big, 1.0, 3.0)); /* sooner() in layout.js */
 #ifdef SHADOW
   float t = (uFarS - d) / max(uFarS * 0.12, 1e-3); // shadows may take the flat stand-in much sooner than the eye does
@@ -374,7 +383,7 @@ void main() {
   vPt = vec3(off.x * cs.x - off.z * cs.y, off.y, off.x * cs.y + off.z * cs.x) / sc; vec3 wp = ctr + off + V * G.w * sc.x * 0.0; emit(wp, wp, V);
 }`;
 const IMP_COMMON = DITHER.replace('flat in float vFade;', '#define vFade vF.w\n').replace(/#ifdef CAPTURE[\s\S]*?#endif/, '') + /* glsl */`
-flat in vec4 vK; flat in vec4 vW3; flat in vec3 vV; flat in vec4 vGm; flat in vec2 vCs; flat in vec2 vHu; in vec3 vPt; flat in vec4 vF2; flat in vec4 vG2; flat in uvec2 vCut; uniform sampler2DArray tImpA, tImpB; uniform mat4 projectionMatrix;
+flat in vec4 vK; flat in vec4 vW3; flat in vec3 vV; flat in vec4 vGm; flat in vec2 vCs; flat in vec2 vHu; in vec3 vPt; flat in vec4 vF2; flat in vec4 vG2; flat in vec4 vL; flat in vec2 vMany; flat in uvec2 vCut; uniform sampler2DArray tImpA, tImpB; uniform mat4 projectionMatrix;
 ${KNIFE}${ODD}
 // A crown that is cut back is looked up in the picture of the free one: freed() takes a place in it to the place the leaf there came from (the way back from clear.js) and says which way the line of sight runs there.
 vec4 gK[3]; bool gCut = false; vec3 gP, gV, gOdd = vec3(0.0); float gT = 0.0; vec2 inside(vec2 n) { return vec2(n.x * vCs.x - n.y * vCs.y, n.x * vCs.y + n.y * vCs.x); }
@@ -384,7 +393,7 @@ bool beyond(vec3 p) { float y = (p.y + vGm.x) * vF2.w; for (int i = 0; i < 3; i+
 // gT: where on the line of sight to begin. Seen from the front the crown bulges towards us from the plane at its back.
 void begin() { gCut = (vCut.x | vCut.y) != 0u; if (vG2.z > 1.0) { float R = vGm.y / 1.06, s = floor((vG2.z - 1.0) * 0.5), A = vG2.z - 1.0 - 2.0 * s, k = vF2.w / vF2.x; vec2 l = s > 0.0 ? lee(s / 31.0, vF2.z, vCs) : vec2(0.0); vec3 q = vPt + vec3(0.0, vGm.x, 0.0), p = q; for (int i = s > 0.0 ? 0 : 1; i < 3; i++) { gOdd = blown(odd(p, R, A, vF2.z), R, l, k) - p; p = q - gOdd; } } /* where the tree is unlike its picture, unlike.js: the way back, as far as it can be told from the middle of the crown */ if (!gCut) return; float y = (vPt.y + vGm.x) * vF2.w; for (int i = 0; i < 3; i++) { vec4 K = knife(vCut, i); K = gK[i] = vec4(inside(K.xy), K.z / vF2.x, K.w); float s = dot(vPt.xz, K.xy) - 0.6 * K.z, w = -dot(vV.xz, K.xy); if (vG2.z > 0.0 && y < K.w && s > 0.0 && w > 0.05) gT = max(gT, min(s / w, vGm.y)); } }
 // A picture of 96 pixels closes the finer holes of a crown, and taking it from three sides closes more: measured against the same tree drawn leaf by leaf in the same light, it covered a third too much and sent a fifth too little light. thin(): how much of a texel is really covered. SKY: how much more sky than the picture says.
-const float SKY = 1.3; float thin(float a) { return pow(a, 1.6); }
+const float SKY = 1.3; float thin(float a) { return 1.0 - pow(1.0 - min(pow(a, 1.6), 1.0), vL.w); } // vL: levels.js
 vec3 dirOf(vec2 i) { vec2 e = i / ${(VIEWS - 1).toFixed(1)} * 2.0 - 1.0; vec3 n = vec3(e.x + e.y, 0.0, e.x - e.y) * 0.5; n.y = 1.0 - abs(n.x) - abs(n.z); return normalize(n); }
 void view(vec2 id, float w, float lod, inout vec4 A, inout vec4 B, inout vec3 Ns, inout float D) { if (w < 0.004) return; vec3 d = dirOf(id), X = normalize(cross(vec3(0, 1, 0), d)), Y = cross(d, X); float hh = vGm.z * length(d.xz) + vGm.y * abs(d.y), t = gT; freed(vPt + vV * t); vec3 p = gP; vec2 q; vec4 b;
   for (int k = 0; k < 2; k++) { q = clamp(vec2(dot(p, X) / vGm.y, dot(p, Y) / hh), -0.985, 0.985); b = textureLod(tImpB, vec3((id + q * 0.5 + 0.5) / ${VIEWS.toFixed(1)}, vF.z), lod); float a = textureLod(tImpA, vec3((id + q * 0.5 + 0.5) / ${VIEWS.toFixed(1)}, vF.z), lod).a; float z = (a > 0.02 ? b.z / a * 2.0 - 1.0 : 0.0) * vGm.w; t += (z - dot(p, d)) / max(dot(gV, d), 0.35) * step(0.02, a) * 0.8; freed(vPt + vV * t); p = gP; }
@@ -395,7 +404,7 @@ vec4 look3(out vec4 B, out vec3 Ns, out float D, out float lod) { begin(); freed
 `;
 export const IMP_F = 'flat in vec4 vF;\n' + IMP_COMMON + GLOW + /* glsl */`
 void main() { float n = dn(uFrameNo); if (faded(n)) discard; vec4 B; vec3 N; float D, lod; vec4 A = look3(B, N, D, lod); n = de(uFrameNo, 0.0); if (thin(A.a) <= mix(0.5, n, 0.8) || shorn(D / A.a)) discard; float k = 1.0 / A.a; vec3 c = A.rgb * k; c *= c; float ao = min(B.w * k * SKY, 1.0); N = normalize(vec3(N.x * vCs.x + N.z * vCs.y, N.y, -N.x * vCs.y + N.z * vCs.x));
-  c *= vec3(1.0 + 0.26 * vHu.x, 1.0 + 0.13 * vHu.x, 1.0 - 0.12 * vHu.x) * vHu.y; gl_FragDepth = projectionMatrix[3].w > 0.5 ? gl_FragCoord.z + D * k * vF2.w * projectionMatrix[2].z /* the picture from above for the bounced light has no perspective */ : projectionMatrix[3].z / max(1.0 / gl_FragCoord.w - D * k * vF2.w, 0.05) - projectionMatrix[2].z; if (vPt.y < vG2.y) writeG(c, N, 0.85, 0.0, 0.0, 0.0, ao); else writeG(inner(c, ao), N, fract(vG2.w), floor(vG2.w) + 0.95, 1.0, through(vG2.x * against(dot(normalize(uCam - vWorld), uLightDir)) * (0.35 + 0.65 * ao), c.g), ao); }`;
+  c *= vec3(1.0 + 0.26 * vHu.x, 1.0 + 0.13 * vHu.x, 1.0 - 0.12 * vHu.x) * vHu.y; gl_FragDepth = projectionMatrix[3].w > 0.5 ? gl_FragCoord.z + D * k * vF2.w * projectionMatrix[2].z /* the picture from above for the bounced light has no perspective */ : projectionMatrix[3].z / max(1.0 / gl_FragCoord.w - D * k * vF2.w, 0.05) - projectionMatrix[2].z; if (vPt.y < vG2.y) { writeG(c, N, 0.85, 0.0, 0.0, 0.0, ao); return; } c *= vL.rgb; ao = pow(ao, vMany.y); writeG(inner(c, ao), N, fract(vG2.w), floor(vG2.w) + vMany.x, 1.0, through(vG2.x * against(dot(normalize(uCam - vWorld), uLightDir)) * (0.35 + 0.65 * ao), c.g), ao); }`;
 // The cascade only stores depth. A color output makes ANGLE rebuild this
 // shader on the first draw to the depth-only target, after the link finished.
 export const IMP_S = 'flat in vec4 vF;\n' + IMP_COMMON + /* glsl */`void main() { vec4 B; vec3 N; float D, lod; vec4 A = look3(B, N, D, lod); float n = dn(5.0); if (thin(A.a) < dn(0.0) || vW3.w < 0.0 && n < -vW3.w || shorn(D / A.a)) discard; gl_FragDepth = gl_FragCoord.z + (D / A.a * vF2.w - 0.15 - vF.w) * projectionMatrix[2].z; }`;

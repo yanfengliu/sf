@@ -10,6 +10,7 @@ import * as SH from '../src/world/assets/trees/shaders.js';
 import { beat } from '../src/engine/shutter.js';
 import { ONE_V } from '../src/world/assets/trees/near.glsl.js';
 import { layout } from '../src/world/assets/trees/layout.js';
+import { LEVELS, level } from '../src/world/assets/trees/levels.js';
 import { LONG, LOW, TOP, bent, shaped, swept, windy } from '../src/world/assets/trees/unlike.js';
 
 const names = Object.keys(FOLIAGE), flat = new Set(['cord', 'needle']);
@@ -102,5 +103,9 @@ for (const [n, prog] of Object.entries({ LEAF_V: SH.LEAF_V, BARK_V: SH.BARK_V, O
   const H = 9, R = 4.1, at = [[-8215, 2326], [-7600, 5000], [-1157, 2789]], L = layout(at.map(([x, z], i) => ({ x, y: 20, z, id: 'cypress', H, R, seed: 0.2 + 0.3 * i })), [{ id: 'cypress', k: 0, H: 12, R: 4, i: 0 }]); assert.equal(L.n, 3);
   for (let i = 0; i < 3; i++) { const x = L.C[i * 4], s = (L.G[i * 8 + 5] >>> 24 & 31) / 31, wide = 4 * L.D[i * L.columns.step + L.columns.sx], r = L.C[i * 4 + 3], w = bent(r / 1.05, H, wide); assert(Math.abs(w - s) < 0.03, `a tree at ${x} is bent by ${s}, its sphere says ${w}`); assert(x < -8000 ? s > 0.5 : x > -2000 ? s === 0 : s > 0.03);
     for (let y = 0; y <= 1; y += 0.1) for (let al = -1; al <= 1; al += 0.25) { const u = Math.min(1, y * H / wide / 1.4), t = u * u * (3 - 2 * u), out = Math.abs(al * wide + s * t * (TOP * y * H + LONG * wide * Math.abs(al))), up = y * H * (1 - LOW * s * t * (1 - al)) - H / 2; assert(Math.hypot(out, up) < r, `the crown at ${x} leaves its sphere`); } } }
+
+// Where a crown is drawn from fewer pieces it is given back what that costs. Every kind of leaf has been measured for it (tools/bake/trees/levels.mjs); a new kind without numbers would change its colour while one comes nearer.
+{ const far = new Set(Object.values(SPECIES).filter(S => !S.lods).map(S => S.fol)); for (const k of far) { assert(LEVELS[k]?.length === 3, `${k}: run tools/bake/trees/levels.mjs`); for (const r of LEVELS[k]) { assert.equal(r.length, 7); const [past, through, red, green, blue, spread, sky] = r; assert(past >= 0.25 && past <= 2 && through >= 0.1 && through <= 4 && Math.min(red, green, blue) >= 0.3 && Math.max(red, green, blue) <= 4 && spread > 0 && spread < 1 && sky >= 0.2 && sky <= 5, `${k}: ${r}`); } }
+  for (const k in LEVELS) assert(far.has(k), `${k} is no kind of leaf that is drawn from fewer pieces`); assert.deepEqual(level('pine', 1).slice(0, 5), [1, 1, 1, 1, 1]); assert.equal(level('pine', 3), LEVELS.pine[1]); }
 
 console.log(`${names.length} kinds of leaves: light, shine and twigs hold.` + ` ${alone} single leaves next to the lens, ${fallen} fallen ones on a street, ${kerb} of them along the kerb, ${backs} roots in a lawn.` + (rows.length ? ` Leaves over a square metre of ground: ${Object.entries(rows.reduce((o, r) => { (o[r.id] ??= []).push(r.lai); return o; }, {})).map(([id, L]) => `${id} ${(L.reduce((a, b) => a + b, 0) / L.length).toFixed(1)}`).join(', ')}` : ' No grown trees here, crowns not counted.'));
