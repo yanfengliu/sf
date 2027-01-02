@@ -3,7 +3,8 @@
 // WebGL allows that only for corners in the order of their numbers, so the numbers of the triangles are read once from the card and put to them here.
 import * as THREE from 'three';
 
-const TAG = 'uCaught', RINGS = 64, { abs, max, min } = Math; // RINGS: in so many steps the box may become smaller
+const TAG = 'uCaught', { abs, max, min } = Math;
+export const RINGS = 256; // in so many steps the box may become smaller
 export class Capture {
   constructor(r, room = 1 << 24) { Object.assign(this, { r, gl: r.getContext(), twins: new Map(), parts: new WeakMap(), room, used: 0, list: [], skipped: new Map() }); }
 
