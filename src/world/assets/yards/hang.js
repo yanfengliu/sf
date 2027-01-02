@@ -24,7 +24,7 @@ export const FIRST = [
     ['socks', 0.34, look('#D8D4C8', { more: '#8E3B34', print: 3, pitch: 0.018 })], ['socks', 0.58, look('#343842')],
     ['tee', 1.18, look('#B5483C', { sheer: 0.10 })], ['shirt', 2.02, look('#DCE6F0', { more: '#7F9CC2', print: 1, pitch: 0.011, sheer: 0.22 })], ['bee', 2.71, look('#E9B52A', { more: '#1C1916', print: 3, pitch: 0.092, sheer: 0.08 })],
     ['trousers', 3.29, look(JEANS, { sheer: 0 })], ['towel', 4.07, look('#F1E7D2', { more: '#E0684B', third: '#2E8C9A', print: 6, pitch: 0.35, sheer: 0.04 })],
-    ['laid', 5.42, look('#EDE9DF', { more: '#7D97B3', print: 1, pitch: 0.075 })], ['sheet', 8.44, look('#F2F0EA'), 7.7], ['towel2', 9.98, look('#4F9A98', { more: '#EFE9DA', print: 9, sheer: 0.03 })], ['socks', 10.50, kid('#F0EBDD', { size: 0.7, more: '#D2452F', print: 3, pitch: 0.022 })],
+    ['laid', 5.42, look('#EDE9DF', { more: '#7D97B3', print: 1, pitch: 0.075 })], ['sheet', 8.44, look('#EFEBE1', { more: '#B98E98', third: '#A3B19C', print: 4, pitch: 0.115, sheer: 0.33 }), 7.7], ['towel2', 9.98, look('#4F9A98', { more: '#EFE9DA', print: 9, sheer: 0.03 })], ['socks', 10.50, kid('#F0EBDD', { size: 0.7, more: '#D2452F', print: 3, pitch: 0.022 })],
   ] },
   { a: [-267.73, 48.24, -78.66], b: [-279.105, 48.18, -78.84], held: [HELD.WALL, HELD.RAIL], start: 14.6, gain: 0.85, pull: 230, always: true, seed: 2, load: [
     ['towel2', 0.75, look('#D9CDB8', { sheer: 0.03 })], ['small', 1.32, look('#EDEBE4', { more: '#5C7FA3', print: 3, pitch: 0.12 })], ['tee', 1.99, look('#E9E7E1')],
