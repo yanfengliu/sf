@@ -5,12 +5,15 @@ import * as THREE from 'three';
 
 const TAG = 'uCaught', { abs, max, min } = Math;
 export const RINGS = 256; // in so many steps the box may become smaller
+// Between two levels of detail both are drawn, each in its share of the pixels (fadeOf in engine/batch.js). Here only the one that shows more of itself counts, or the walls of one would lie inside the other.
+const FADE = 'float fadeOf(uint e) { return float(int(e >> 20) - 2047) / 2047.0; }';
+export const settled = s => !s.includes(FADE) ? s : s.replace(FADE, () => 'float gFade = 1.0; float fadeOf(uint e) { return gFade = float(int(e >> 20) - 2047) / 2047.0; }').replace(/\bvoid\s+main\s*\(\s*\)/g, 'void main0()') + '\nvoid main() { main0(); if (gFade < 0.5 && (gFade > 0.0 || gFade <= -0.5)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }\n';
 export class Capture {
   constructor(r, room = 1 << 24) { Object.assign(this, { r, gl: r.getContext(), twins: new Map(), parts: new WeakMap(), room, used: 0, list: [], skipped: new Map() }); }
 
   // A program of the same vertex shader that writes gl_Position down. Attributes keep their places, so what three.js has bound fits it.
   twin(P) {
-    let t = this.twins.get(P); if (t !== undefined) return t; const gl = this.gl, v = gl.getAttachedShaders(P).find(s => gl.getShaderParameter(s, gl.SHADER_TYPE) === gl.VERTEX_SHADER); let src = gl.getShaderSource(v);
+    let t = this.twins.get(P); if (t !== undefined) return t; const gl = this.gl, v = gl.getAttachedShaders(P).find(s => gl.getShaderParameter(s, gl.SHADER_TYPE) === gl.VERTEX_SHADER); let src = settled(gl.getShaderSource(v));
     const at = Math.max(src.indexOf('\n') + 1, ...[...src.matchAll(/^\s*#extension[^\n]*\n/gm)].map(m => m.index + m[0].length)); src = src.slice(0, at) + `uniform highp int ${TAG};\n` + src.slice(at).replace(/\bgl_DrawID\b/g, TAG);
     const make = (kind, s) => { const o = gl.createShader(kind); gl.shaderSource(o, s); gl.compileShader(o); return o; }, T = gl.createProgram(), a = make(gl.VERTEX_SHADER, src), b = make(gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; void main() {}'); gl.attachShader(T, a); gl.attachShader(T, b);
     for (let i = 0, n = gl.getProgramParameter(P, gl.ACTIVE_ATTRIBUTES); i < n; i++) { const { name } = gl.getActiveAttrib(P, i), l = gl.getAttribLocation(P, name); if (l >= 0) gl.bindAttribLocation(T, l, name); }

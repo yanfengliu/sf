@@ -8,9 +8,9 @@ import { Shadows } from './shadows.js';
 import { Capture } from './rays/capture.js';
 import { Photos, PHOTOS } from './rays/photos.js';
 import { TRACE, LUCK, NODE_ROW, TRI_ROW } from './rays/trace.js';
-import { ROOMS, opened, windows } from './rays/rooms.js';
+import { ROOMS, opened, restored, windows } from './rays/rooms.js';
 import { grown } from './rays/grove.js';
-import { NAMES, STRUCK, glazed } from './rays/glass.js';
+import { NAMES, STRUCK, glazed, plain } from './rays/glass.js';
 
 // Where the surface of a pixel lies, counted from the middle of the shot, and how it is turned.
 const SPOT = VIEW + GBUF + /* glsl */`
@@ -28,7 +28,7 @@ float outside(vec3 p, vec3 d, vec2 j) { vec3 e = (sign(d) * uHalf - p) / mix(d, 
 const SKY = PHOTOS + WIDE + /* glsl */`
 uniform sampler2D tEnv; vec3 envAt(vec3 d, float rough) { float el = asin(clamp(d.y, -1.0, 1.0)); return textureLod(tEnv, vec2(atan(d.z, d.x) / (2.0 * PI), el / PI + 0.5), rough * 7.0).rgb; }
 // What a ray brings home that leaves p towards d. first, face: how far it gets before it hits something, and how that is turned. sharp: for a mirror; else for light that bounces.
-// Where it hits something that no picture sees it goes on: the sun is asked for by a ray to it, everything else by one more ray thrown at random. What is there is taken for grey; in a mirror it has the hue of what stands near it. After two such places it is dark.
+// Where it hits something that no picture sees it goes on: the sun is asked for by a ray to it, everything else by one more ray thrown at random. What is there is taken for grey; in a mirror it has the hue of what stands near it, and half of its light, or what no picture sees would stand in the mirror image as a dark patch with a sharp edge. After two such places it is dark.
 vec3 brings(vec3 p, vec3 d, ivec2 q, bool sharp, out float first, out vec3 face) {
   vec3 sum = vec3(0.0), part = vec3(1.0), N = vec3(0.0, 1.0, 0.0); bool sun = false; int deep = 0; float lod = sharp ? 0.0 : dull(); first = 1e9; face = -d;
   for (int k = 0; k < 5; k++) {
@@ -36,7 +36,7 @@ vec3 brings(vec3 p, vec3 d, ivec2 q, bool sharp, out float first, out vec3 face)
     if (sun) { sun = false; if (h.tri < 0) sum += part * uSunCol * max(dot(N, uSunAt), 0.0) / PI * outside(p, uSunAt, vec2(0.0)); continue; }
     if (h.tri < 0) { vec4 b = beyond(p, d, uReach * 0.8, lod); sum += part * (b.a > 0.5 ? b.rgb : envAt(vec3(d.x, max(d.y, 0.01), d.z), lod * 0.1)); break; }
     vec3 at = p + d * h.t; vec4 s = seenAt(at, h.n, lod); if (s.a > 0.95) { sum += part * s.rgb; break; } if (deep == 2) break;
-    part *= sharp && deep == 0 ? clamp(s.rgb / max(dot(s.rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-3), 0.0, 2.0) * 0.4 : vec3(0.5); deep++; lod = dull(); N = h.n; p = at + N * 0.003; d = dome(N, dice(q, 0, 1, 30 + deep)); sun = dot(N, uSunAt) > 0.0;
+    if (sharp && deep == 0) { sum += part * s.rgb * 0.5; part *= 0.5; } part *= sharp && deep == 0 ? clamp(s.rgb / max(dot(s.rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-3), 0.0, 2.0) * 0.4 : vec3(0.5); deep++; lod = dull(); N = h.n; p = at + N * 0.003; d = dome(N, dice(q, 0, 1, 30 + deep)); sun = dot(N, uSunAt) > 0.0;
   }
   return sum; }
 `;
@@ -109,7 +109,9 @@ export class Rays {
   }
   size() { const { w, h } = this.e; if (this.w === w && this.h === h) return; for (const t of this.all ?? []) t.dispose(); this.w = w; this.h = h; const N = { filter: THREE.NearestFilter }; this.sun = rt(w, h, { type: THREE.UnsignedByteType, ...N }); this.light = [rt(w, h, N), rt(w, h, N)]; this.shine = rt(w, h, N); this.all = [this.sun, ...this.light, this.shine]; this.t.sun.value = this.sun.texture; this.t.light.value = this.light[0].texture; this.t.shine.value = this.shine.texture; }
   // Rooms, panes and the windows rays are aimed at, as they are now: on its way a shot may come upon some that were not there before. Resolves when the card has the changed shaders ready; drawn with one any earlier the page would stand still for minutes, for some take it half a minute each. light: the tables of the rooms (sf.inside.light).
-  async fit(light) { const e = this.e; this.windows(windows(light, e.camera.position)); for (const n of [...opened(e, true, this), ...glazed(e, this, true)]) this.changed.add(n); if (this.fresh.size) { const L = [...this.fresh]; this.fresh.clear(); await compiled(e.r, ...L); } }
+  async fit(light) { const e = this.e; this.windows(windows(light, e.camera.position)); for (const n of [...opened(e, true, this), ...glazed(e, this, true)]) this.changed.add(n); if (this.fresh.size) { const L = [...this.fresh]; this.fresh.clear(); await compiled(e.r, ...L); await this.mend(L); } }
+  // What does not work with rays in it keeps the picture it had: a pane that is drawn as before is better than a hole.
+  async mend(list) { const r = this.e.r, gl = r.getContext(); if (gl.isContextLost()) return; const bad = []; for (const m of list) { const p = r.properties.get(m).currentProgram?.program; if (!p || gl.getProgramParameter(p, gl.LINK_STATUS)) continue; console.error(`[rays] ${m.name} does not take rays and is drawn as before: ${(gl.getProgramInfoLog(p) ?? '').trim().split('\n')[0].slice(0, 160)}`); if (restored(m, true) || plain(m, true)) bad.push(m); } if (bad.length) await compiled(r, ...bad); }
   unfit() { if (!this.changed.size) return; opened(this.e, false); glazed(this.e, this, false); this.changed.clear(); this.fresh.clear(); }
   async ready() { this.size(); const L = this.lit(); await linked(this.e.r, ...Object.values(this.pass), ...L.slice(2)); await linked(this.e.r, L[1]).catch(err => { console.error('[sf] rays: water keeps its old mirror images', err.message.slice(0, 900)); L[1] = this.e.pLight.parts[1]; }); }
   // A pass in tiles: Windows takes the card away from whoever asks for more than about two seconds at once.
