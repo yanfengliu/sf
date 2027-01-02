@@ -5,7 +5,7 @@ import { LINE, WIDE } from './block.js'; import { SHARE_FRAG, overlay, quads } f
 
 const HUNG = 12, REACH = 260, ROWS = 192; // pieces of a line that hangs; metres to which lines are drawn; rows of the table
 // Colours by number: black cable, white cable, yellow gas pipe, grey conduit, galvanized wire, rope, black iron. The last number is metal in tenths and roughness.
-const COL = ['vec4(0.020, 0.020, 0.021, 0.6)', 'vec4(0.55, 0.54, 0.51, 0.55)', 'vec4(0.36, 0.23, 0.045, 0.6)', 'vec4(0.24, 0.245, 0.24, 3.45)', 'vec4(0.30, 0.31, 0.31, 5.4)', 'vec4(0.40, 0.34, 0.24, 0.9)', 'vec4(0.05, 0.045, 0.042, 1.7)'];
+const COL = ['vec4(0.020, 0.020, 0.021, 0.6)', 'vec4(0.55, 0.54, 0.51, 0.55)', 'vec4(0.36, 0.23, 0.045, 0.6)', 'vec4(0.24, 0.245, 0.24, 3.45)', 'vec4(0.30, 0.31, 0.31, 5.4)', 'vec4(0.40, 0.34, 0.24, 0.9)', 'vec4(0.05, 0.045, 0.042, 1.7)', 'vec4(0.30, 0.285, 0.255, 0.75)'];
 const GET = /* glsl */`${DRAW_ID} uniform highp sampler2D tLine; uniform float uZoom, uPxW, uFar; const vec4 COL[${COL.length}] = vec4[${COL.length}](${COL.join(', ')});
 // One end (0, 1) of one piece of line k. -> place, the way it runs, radius, colour, how far it is there
 void line(int end, out vec3 p, out vec3 dir, out float r, out vec4 col, out float on) {
