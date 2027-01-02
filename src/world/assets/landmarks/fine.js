@@ -23,7 +23,7 @@
 //        soot       dirt in hollows and below what sticks out. A corner is a hollow as far as its `ao` is below 1 (Geo.use(colour, { ao })); undersides count by themselves
 //        grow       what settles and grows on everything that faces the sky: dust, then soot-black and grey-green
 //        lichen     rings and crusts of lichen, mostly on the north side and on top
-//        foot       [height above the sea, metres]: splashes, scuffs and damp that come up so far from the ground
+//        foot       [height above the sea, metres]: splashes, scuffs and damp that come up so far from the ground; they fade out again within twice that distance below it
 //
 // What is smaller than a pixel fades into its mean, so that a wall keeps its tone while one walks up to it. Places are counted in whole numbers a metre (n3), from a corner that moves with the lens in steps of 256 m: so nothing swims, and the numbers stay exact to a thirtieth of a millimetre.
 // The numbers are packed in fine.numbers.js, which every helper that builds a landmark loads; the program below comes only when somebody stands near one.
@@ -82,9 +82,9 @@ void fine(vec4 F, vec4 G, vec4 H, vec4 J, vec4 M, int id, float seed, vec2 fw, f
   // ---- weather, the same for all: dirt in hollows, what lies and grows on top, lichen, splashes from the ground
   if (G.x > 0.0) { float o = sat(G.x * (1.5 * smoothstep(0.05, 0.75, low + 0.30 * (n2 - 0.5) + 0.2 * (n4 - 0.5)) + 0.55 * under * (0.5 + n1))); alb = mix(alb, alb * vec3(0.34, 0.315, 0.28) + 0.006, 0.9 * o * (0.75 + 0.5 * n4)); rough = mix(rough, 0.95, o); metal *= 1.0 - o; }
   int ledges = M.w > 0.0 && side > 0.3 && of < 3 ? 4 : 0; vec2 r = vec2(0.0); for (int i = 0; i < ledges; i++) { vec4 C = texelFetch(tSty, ivec2(2 + i / 2, id), 0); if ((i & 1) == 1) C.xy = C.zw; float a = C.x - y; if (a > 0.0 && a < C.y) r = max(r, runs(vT.x + 17.3 * float(i), a, C.y, w, seed * 0.71)); }
-  r *= M.w * smoothstep(0.35, 0.75, side); alb *= mix(vec3(1.0), mix(vec3(0.43, 0.405, 0.365), vec3(0.36, 0.43, 0.35), brass), sat(r.x * (0.8 + 0.4 * n4))); alb = mix(alb, mix(max(alb, vec3(0.56, 0.55, 0.51)), vec3(0.27, 0.40, 0.33), brass), 0.45 * sat(r.y * (1.0 + brass)));
+  r *= M.w * smoothstep(0.35, 0.75, side); alb *= mix(vec3(1.0), mix(vec3(0.43, 0.405, 0.365), vec3(0.36, 0.43, 0.35), brass), sat(r.x * (0.8 + 0.4 * n4))); alb = mix(alb, mix(max(alb, vec3(0.56, 0.55, 0.51)), vec3(0.190, 0.275, 0.215), brass), 0.45 * sat(r.y * (1.0 + brass)));
   if (G.y > 0.0 && up > 0.0) { float o = G.y * up * smoothstep(0.30, 0.66, 0.42 * n1 + 0.34 * n2 + 0.24 * n4 + 0.10); alb = mix(alb, mix(vec3(0.185, 0.180, 0.158), vec3(0.120, 0.128, 0.092), smoothstep(0.45, 0.7, n2 * 0.5 + n4 * 0.5)) * (0.7 + 0.6 * n5), 0.78 * o); rough = mix(rough, 0.96, o); metal *= 1.0 - o; }
   float a = G.z * sat(0.06 - 0.94 * N0.z + 0.55 * up) * (1.0 - under) * smoothstep(0.34, 0.66, n1); if (a > 0.02) { float c = 0.52 * n3(p * 13.0 + 3.0) + 0.48 * n3(p * 37.0), o = mix(0.22 * a, smoothstep(0.0, 0.13, c - mix(0.72, 0.46, a)), see(w, 22.0)), k = n3(p * 4.3 + 7.0); vec3 crust = k < 0.56 ? vec3(0.300, 0.305, 0.265) : k < 0.66 ? vec3(0.075, 0.078, 0.066) : vec3(0.330, 0.240, 0.105); crust = mix(vec3(0.255, 0.250, 0.205), crust, see(w, 14.0)); alb = mix(alb, crust * (0.75 + 0.5 * n5), 0.72 * o); t = mix(t, 1.0, 0.5 * o); g *= 1.0 - 0.4 * o; } // crusts in clusters where it stays damp, mostly on the north side
-  if (H.w > 0.0 && of < 3) { float z = (y - H.z) / H.w, k = z + 1.1 * (n3(vec3(p.x, p.y * 0.35, p.z) * 1.4 + 9.0) - 0.5) + 0.7 * (n2 - 0.5), o = smoothstep(1.0, -0.1, k); o *= o * side; alb *= mix(vec3(1.0), vec3(0.47, 0.44, 0.375), 0.85 * o * (0.55 + 0.9 * n4)); }
+  if (H.w > 0.0 && of < 3) { float z = (y - H.z) / H.w, k = z + 0.9 * (n3(vec3(p.x, p.y * 0.35, p.z) * 1.4 + 9.0) - 0.5) + 0.9 * (n2 - 0.5) + 0.35 * (n4 - 0.5), o = smoothstep(1.0, 0.0, k) * smoothstep(-2.2, -0.8, z) * side; alb *= mix(vec3(1.0), vec3(0.45, 0.415, 0.345), 0.85 * o * (0.5 + 0.9 * n4)); }
   alb *= t; if (taps == 3) N = normalize(N - (T * g.x + U * g.y) * sat(1.9 - px * 110.0)); rough = clamp(rough, 0.06, 1.0); }
 ${COPPER}`;
