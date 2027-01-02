@@ -7,9 +7,10 @@ import { marker } from '../regions.js';
 import { shopTable } from './shops.js';
 import { parted } from './parted.js';
 import { doorsOf } from './doors.js';
+import { slimmed } from '../town/slices.js';
 // Builds houses off the main thread, one of a few helpers. It fetches the records itself, so it can begin before the page knows them.
 // { part, of, from }: the light version of its share of all houses, then its share of those around the place where the visit starts; with from.view only of those which that view may show. { i, lod }: one house. { lives }: other numbers for the windows (lives.js).
-let recs = null, ready = null, share = [0, 0]; const file = async () => { const r = await fetch('/world/buildings.bin'); if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error('buildings.bin is missing'); const [mark, { hero }] = await Promise.all([marker(), shopTable(unpack)]); recs = (await unpack(await r.arrayBuffer()))[0].list.filter(h => !h.gone).map((h, i) => { if (hero.has(i)) h.shops = hero.get(i); return mark(h); }); };
+let recs = null, ready = null, share = [0, 0]; const file = async () => { const r = await fetch('/world/buildings.bin'); if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error('buildings.bin is missing'); const [mark, { hero }] = await Promise.all([marker(), shopTable(unpack)]); recs = (await unpack(await r.arrayBuffer()))[0].list.filter(h => !h.gone).map((h, i) => { if (hero.has(i)) h.shops = hero.get(i); return mark(slimmed(h)); }); };
 const send = (o, g) => postMessage({ ...o, g }, Object.values(g).filter(ArrayBuffer.isView).map(a => a.buffer)), one = (i, lod) => { const list = lod ? null : [], g = build(recs[i], lod, list), parts = parted(g, recs[i].a); send({ i, lod, parts, lives: !!recs[i].lives, ...(list ? { doors: doorsOf(recs[i], list) } : {}) }, g); };
 // House i has the numbers from[i] to from[i + 1] of seeds from now on. Of the light version, which is on the card already, the page gets the column they stand in, for some houses at a time: in between come the houses that somebody who walks about needs.
 async function renumber({ from, seeds }) {

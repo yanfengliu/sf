@@ -7,6 +7,7 @@ import { unpack } from '../pack.js';
 import { shopTable } from './shops.js';
 import { Away, balls } from './parted.js';
 import { doors } from './swing.js';
+import { slimmed } from '../town/slices.js';
 
 // Houses at three levels of detail. The far level of every house sits in one buffer and is always there; nearer levels are built by a few helpers as you approach.
 const LAYOUT = { position: [Float32Array, 3, false], aN: [Int8Array, 4, true], aCol: [Uint8Array, 4, false], aUv: [Int16Array, 4, false], aSd: [Uint8Array, 4, false] };
@@ -21,7 +22,7 @@ export class Houses {
   }
   // recs: the same records without those marked as gone.
   async build(engine, recs) {
-    const n = recs.length; Object.assign(this, { engine, recs, n, mat: houseMaterial(engine), level: new Uint8Array(n).fill(2), plain: new Uint8Array(n).fill(1), ball: new Float32Array(n * 4) }); recs.forEach((r, i) => this.ball.set(ballOf(r), i * 4));
+    recs.forEach(slimmed); /* the helpers do the same with theirs */ const n = recs.length; Object.assign(this, { engine, recs, n, mat: houseMaterial(engine), level: new Uint8Array(n).fill(2), plain: new Uint8Array(n).fill(1), ball: new Float32Array(n * 4) }); recs.forEach((r, i) => this.ball.set(ballOf(r), i * 4));
     const letters = Promise.all([lettersReady(), shopTable(unpack).then(({ hero }) => { for (const [i, s] of hero) if (recs[i]) recs[i].shops = s; })]), parts = (await Promise.all(this.workers.map(w => w.light))).sort((a, b) => a.from - b.from).map(p => p.g);
     // Keep the helpers' arrays separate. The merge reserves one set of buffers and
     // fills them in order, including the houses behind the opening camera.
