@@ -20,29 +20,56 @@ uniform sampler2D tShadow; uniform mat4 uShM[4]; uniform vec4 uShP[4]; uniform v
 // uShP: texel size in metres, depth range, atlas scale, validity. uShC: where in its map the middle of each cascade ought to be now
 const vec2 ATL[4] = vec2[4](vec2(0.0), vec2(0.5, 0.0), vec2(0.0, 0.5), vec2(0.5, 0.5));
 float shDepth(int c, vec2 uv) { return (1.0 - texelFetch(tShadow, ivec2((uv * 0.5 + ATL[c]) * vec2(textureSize(tShadow, 0))), 0).r) * uShP[c].y; }
-// Do the four cells round a place let the sun through to depth z, each by how near it lies? In a room one sees a hundredth of the sun, through a few gaps between leaves far away, and that is as bright as all the rest: with the same number of reads such light comes out two to three times as even as by asking one cell at a time.
-float shSoft(int c, vec2 uv, float z) { vec2 q = (uv * 0.5 + ATL[c]) * vec2(textureSize(tShadow, 0)) - 0.5, f = fract(q); ivec2 i = ivec2(floor(q)); vec4 l = step(vec4(z), (1.0 - vec4(texelFetch(tShadow, i, 0).r, texelFetch(tShadow, i + ivec2(1, 0), 0).r, texelFetch(tShadow, i + ivec2(0, 1), 0).r, texelFetch(tShadow, i + ivec2(1, 1), 0).r)) * uShP[c].y); vec2 m = mix(l.xz, l.yw, f.x); return mix(m.x, m.y, f.y); }
 // One of n places spread evenly over a disc, all of them turned by some angle. at: its cosine and sine. uLooks: which way each of them lies, see looks(). uEven: 1 while a picture is added up from many moments whose dots are evenly apart (shutter.js)
 uniform vec2 uLooks[36]; uniform float uEven, uSunWide; // uSunWide: how much wider a half-shade gets with every metre behind the edge that throws it, see BROAD
 vec2 turned(float a) { return vec2(cos(a), sin(a)); }
 vec2 vogel(int i, int n, vec2 at) { vec2 d = uLooks[i]; return sqrt((float(i) + 0.5) / float(n)) * vec2(d.x * at.x - d.y * at.y, d.x * at.y + d.y * at.x); }
+// SUN_AWAY: only for finished pictures of a film, in a program of their own (renderer.js); it takes the driver half as long again to build.
+// A ridge or a tower half a mile towards the sun lets it go within many metres, not within one: seen from there the sun is a disc as wide as that. Such things are looked for in as wide a circle, and it is counted how much of the disc they cover; whatever stands less than AWAY metres off keeps the half-shade further down. The second map is too small for that circle, it asks the third.
+// A map knows only the first thing in every line, so below the edge of a ridge, where part of the sun still looks over it, it knows nothing of the posts and walls nearby. They are asked for a little higher up, just over the ridge: awayUp, metres.
+#ifdef SUN_AWAY
+#define CLOSE_BY(d) && d > z - most
+const float AWAY = 200.0; float awayUp = 0.0, most = 1.0e9;
+float awaySun(int c, vec3 p, float phi) {
+  vec4 s = uShM[c] * vec4(p, 1.0); float tx = uShP[c].x, ext = tx * float(textureSize(tShadow, 0).x) * 0.5, R = min(2600.0 * uSunWide, 12.5) / ext, far = 0.0, n = 0.0, hid = 0.0; vec2 at = turned(phi + 2.6); awayUp = 0.0;
+  for (int i = 0; i < 14; i++) { vec2 o = vogel(i, 14, at) * R; float D = s.z - shDepth(c, s.xy + o); if (D > AWAY && length(o) * ext < D * uSunWide * 1.1 + tx) { far += D; n += 1.0; } }
+  if (n < 0.5) return 1.0;
+  for (int i = 0; i < 8; i++) { awayUp = float(i) * 1.8; if (s.z - shDepth(c, s.xy + vec2(0.0, (awayUp - 1.3 * tx) / ext)) < AWAY) break; }
+  float pen = far / n * uSunWide / ext; at = turned(phi + 3.9); for (int i = 0; i < 14; i++) hid += step(AWAY, s.z - shDepth(c, s.xy + vogel(i, 14, at) * pen)); return 1.0 - hid / 14.0;
+}
+#else
+#define CLOSE_BY(d)
+#endif
+// Do the four cells round a place let the sun through to depth z, each by how near it lies? In a room one sees a hundredth of the sun, through a few gaps between leaves far away, and that is as bright as all the rest: with the same number of reads such light comes out two to three times as even as by asking one cell at a time.
+float shSoft(int c, vec2 uv, float z) { vec2 q = (uv * 0.5 + ATL[c]) * vec2(textureSize(tShadow, 0)) - 0.5, f = fract(q); ivec2 i = ivec2(floor(q)); vec4 d = (1.0 - vec4(texelFetch(tShadow, i, 0).r, texelFetch(tShadow, i + ivec2(1, 0), 0).r, texelFetch(tShadow, i + ivec2(0, 1), 0).r, texelFetch(tShadow, i + ivec2(1, 1), 0).r)) * uShP[c].y, l = step(vec4(z), d);
+#ifdef SUN_AWAY
+  l = max(l, step(d, vec4(z - most)));
+#endif
+  vec2 m = mix(l.xz, l.yw, f.x); return mix(m.x, m.y, f.y); }
 float shadowAt(int c, vec3 wp, vec3 N, vec3 L, float noise, float softScale) {
   float tx = uShP[c].x, nl = sat(dot(N, L)); vec3 p = wp + N * tx * (1.2 + 1.6 * sqrt(1.0 - nl * nl)) + L * tx * 0.4;
-  vec4 s = uShM[c] * vec4(p, 1.0); float z = s.z, ext = tx * float(textureSize(tShadow, 0).x) * 0.5; float phi = noise * 6.2831853; vec2 at = turned(phi);
+  vec4 s = uShM[c] * vec4(p, 1.0); float z = s.z, ext = tx * float(textureSize(tShadow, 0).x) * 0.5; float phi = noise * 6.2831853, away = 1.0; vec2 at = turned(phi);
+#ifdef SUN_AWAY
+  most = 1.0e9; if (c > 0) { most = AWAY; away = awaySun(max(c, 2), p, phi); if (away <= 0.0) return 0.0; s.y = min(s.y + awayUp / ext, max(s.y, 0.985)); z -= awayUp * min(L.y / max(length(L.xz), 0.05), 1.0); } // a wall that looks at the sun comes nearer to it with every metre up
+#endif
   float bias = max(tx * 0.35 + 0.004, shSkip), sr = clamp(max(0.35, shSkip * 0.019) * softScale, tx * 2.0, 0.9) / ext, sum = 0.0, n = 0.0;
-  for (int i = 0; i < SUN_FIND; i++) { vec2 o = vogel(i, SUN_FIND, at) * sr; float d = shDepth(c, s.xy + o); if (d < z - bias && length(o) * ext < (z - d) * 0.024 * softScale + tx * 1.5) { sum += d; n += 1.0; } } // whatever is too close to spread its shade this far does not count
-  at = turned(phi + 0.8); for (int i = 0; i < 4; i++) { float d = shDepth(c, s.xy + vogel(i, 4, at) * tx * 1.2 / ext); if (d < z - bias) { sum += d; n += 1.0; } }
+  for (int i = 0; i < SUN_FIND; i++) { vec2 o = vogel(i, SUN_FIND, at) * sr; float d = shDepth(c, s.xy + o); if (d < z - bias CLOSE_BY(d) && length(o) * ext < (z - d) * 0.024 * softScale + tx * 1.5) { sum += d; n += 1.0; } } // whatever is too close to spread its shade this far does not count
+  at = turned(phi + 0.8); for (int i = 0; i < 4; i++) { float d = shDepth(c, s.xy + vogel(i, 4, at) * tx * 1.2 / ext); if (d < z - bias CLOSE_BY(d)) { sum += d; n += 1.0; } }
 #if SUN_TAPS > 20
   const bool sure = true;
 #else
   bool sure = uEven > 0.5;
 #endif
-  if (n < 0.5) { if (!sure || shSkip > 10.0) return 1.0; sum = z - 6.0; n = 1.0; } // a leaf that the search has missed still throws its shade: on people, who come near, and in a film, where nobody waits
+  if (n < 0.5) { if (!sure || shSkip > 10.0) return away; sum = z - 6.0; n = 1.0; } // a leaf that the search has missed still throws its shade: on people, who come near, and in a film, where nobody waits
   float pen = clamp((z - sum / n) * uSunWide * softScale, tx * mix(1.7, 0.9, smoothstep(0.08, 0.45, nl)) /* where the light grazes, one cell of the map covers metres of a roof: its corners would show like the teeth of a comb */, 0.9) / ext, lit = 0.0;
   at = turned(phi + 1.7); z -= bias + pen * ext * 0.25;
   if (uEven > 0.5 && pen * ext > tx * 2.5) for (int i = 0; i < SUN_TAPS; i++) lit += shSoft(c, s.xy + vogel(i, SUN_TAPS, at) * pen, z);
+#ifdef SUN_AWAY
+  else for (int i = 0; i < SUN_TAPS; i++) { float d = shDepth(c, s.xy + vogel(i, SUN_TAPS, at) * pen); lit += d < z CLOSE_BY(d) ? 0.0 : 1.0; }
+#else
   else for (int i = 0; i < SUN_TAPS; i++) lit += step(z, shDepth(c, s.xy + vogel(i, SUN_TAPS, at) * pen));
-  return lit / float(SUN_TAPS);
+#endif
+  return away * lit / float(SUN_TAPS);
 }
 float ${beyond ? 'sunBeyond' : 'sunShadow'}(vec3 wp, vec3 N, vec3 L, float noise) {
   if (uShOn < 0.5) return 1.0; float lit = 1.0, turn = uEven > 0.5 ? 1.0 : 7.31, edge = uEven > 0.5 ? fract(noise * 3.0) : noise;${beyond ? '' : ' shSkip = 0.0;'}
