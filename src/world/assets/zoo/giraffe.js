@@ -128,8 +128,8 @@ export function fineness(f, grade = 1) {
 
 // How it stands and goes (moves.js), see zebra.js
 export const POSE = { rise: RISE, nod: NOD, mid: -0.45, toe: [0.095, 0.085], stride: 1.93, first: [0.14, 0.64, 0, 0.5], duty: [0.70, 0.70, 0.67, 0.67], lift: [0.125, 0.085], wide: [0.74, 0.72], carry: 1, sink: 0.085, late: [-0.03, -0.155], stand: 57, walk: 50, nose: 0.34, bow: 0.30,
-  // lying: how far the trunk sinks, which share of it when it kneels, how far ahead it is then and in the end, how steep the neck stands, how long it takes down and up, how far each joint of the tail is turned, where the folded feet are (on the ground, from where it stood) how far hoof, pastern and the joint over them are turned and how high over the ground the knee lies
-  lie: { drop: 1.57, kneel: 0.72, on: [0.62, -0.55], neck: 76, time: [8.5, 6], tail: 0.26, fore: { at: [0.17, 0.07, -0.97], hoof: 2.1, past: 1.0, knee: [1.57, 2.90], floor: 0.08 }, hind: { at: [0.27, 0.15, -0.64], hoof: -1.4, past: -0.75, knee: -2.37 } } };
+  // lying: how far the trunk sinks, which share of it when it kneels, how far ahead it is then and in the end, how steep the neck stands, how long it takes down and up, how high over the ground its tail lies, where the folded feet are (on the ground, from where it stood) how far hoof, pastern and the joint over them are turned and how high over the ground the knee lies
+  lie: { drop: 1.57, kneel: 0.72, on: [0.62, -0.55], neck: 76, time: [8.5, 6], tail: 0.04, fore: { at: [0.17, 0.07, -0.97], hoof: 2.1, past: 1.0, knee: [1.57, 2.90], floor: 0.08 }, hind: { at: [0.27, 0.15, -0.64], hoof: -1.4, past: -0.75, knee: -2.37 } } };
 export const box = () => ({ at: [-2.4, -0.2, -2.2], h: 0.0016, depth: 12 });
 
 // ---- the coat. Colours are linear light

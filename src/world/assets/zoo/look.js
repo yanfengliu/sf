@@ -61,13 +61,17 @@ void main() {
 #ifdef STRIPES
   // stripes: dark where the slow measure vDeep.z of the body is near the middle between two whole numbers; vDeep.y: the dark share. Edges torn along the coat as above, each stripe a little wider or narrower than the next
   // The fore leg (vDeep.w) has a measure of its own: over its top they stand like roofs, farther down level. And one line along the back
-  float tear = s2 * 1.1 + s3 * 0.9 + s1 * 0.5, leg = smoothstep(0.46, 0.54, vDeep.w + 0.06 * tear), deep = 0.03; vec2 ph = vec2(vDeep.z, (vP.y + 5.5 * max(0.0, vP.y - 0.66) * abs(vP.z - 0.02)) / mix(0.040, 0.058, smoothstep(0.3, 0.8, vP.y))), aw = max(vec2(0.02), fwidth(ph) * 0.75); ph += 0.05 * sin(vP.y * 23.0 + 3.0 * sin(vP.z * 17.0)) + 0.035 * sin(vP.y * 61.0 + vP.z * 47.0);
-  vec2 id = floor(ph), wide = vDeep.y * (0.84 + 0.32 * vec2(hash12(vec2(id.x, 7.0)), hash12(vec2(id.y, 11.0)))), away = abs(fract(ph) - 0.5) + 0.10 * tear, two = mix(1.0 - smoothstep(0.5 * wide - aw, 0.5 * wide + aw, away), wide, smoothstep(0.35, 0.8, aw));
-  float on = vDeep.y < 0.01 ? 0.0 : mix(two.x, two.y, leg); on = max(on, (1.0 - smoothstep(0.009, 0.015, abs(vP.x) + 0.006 * tear)) * smoothstep(-0.12, -0.17, vP.z) * smoothstep(-0.98, -0.94, vP.z) * smoothstep(1.02, 1.08, vP.y)); vec4 mine = vec4(hash12(vec2(id.x, 3.0)), 0.5, 0.0, 0.1);
+  float tear = s2 * 1.1 + s3 * 0.9 + s1 * 0.5, leg = smoothstep(0.46, 0.54, vDeep.w + 0.06 * tear), deep = 0.03, head = 1.0 - vDeep.x; vec3 all = vec3(vDeep.z, (vP.y + 5.5 * max(0.0, vP.y - 0.66) * abs(vP.z - 0.02)) / mix(0.040, 0.058, smoothstep(0.3, 0.8, vP.y)), -19.5257 + 9.82093 * (vP.y + vP.z) - 0.10 * sin(vP.x * 20.0)), fw = fwidth(all);
+  // Where head and neck meet (head: 0 neck .. 1 head) the corners carry the measure of the head, and the one of the neck is reckoned here (measure() of zebra.js), so that the stripes of the one end at those of the other and do not run into each other
+  bool nape = head > 0.00002; if (nape) leg = 1.0 - smoothstep(0.46, 0.54, head + 0.06 * tear); vec2 ph = nape ? all.xz : all.xy, aw = max(vec2(0.02), (nape ? fw.xz : fw.xy) * 0.75); ph += 0.05 * sin(vP.y * 23.0 + 3.0 * sin(vP.z * 17.0)) + 0.035 * sin(vP.y * 61.0 + vP.z * 47.0);
+  vec2 id = floor(ph), wide = vDeep.y * (0.84 + 0.32 * vec2(hash12(vec2(id.x, 7.0)), hash12(vec2(id.y, nape ? 7.0 : 11.0)))), away = abs(fract(ph) - 0.5) + 0.10 * tear, two = mix(1.0 - smoothstep(0.5 * wide - aw, 0.5 * wide + aw, away), wide, smoothstep(0.35, 0.8, aw));
+  float on = vDeep.y < 0.01 ? 0.0 : mix(two.x, two.y, leg); on = max(on, (1.0 - smoothstep(0.009, 0.015, abs(vP.x) + 0.006 * tear)) * smoothstep(-0.12, -0.17, vP.z) * smoothstep(-0.98, -0.94, vP.z) * smoothstep(1.02, 1.08, vP.y)); vec4 mine = vec4(hash12(vec2(nape && leg > 0.5 ? id.y : id.x, 3.0)), 0.5, 0.0, 0.1);
+  #define DARKER 1.0
 #else
+  #define DARKER vDeep.x
   vec4 mine; vec3 home; float deep = patchAt(p, n, int(vS), mine, home), aa = max(0.0011, px * 0.75), much = vC.a * 1.3, on = smoothstep(-aa, aa, deep) * smoothstep(mine.z * 0.75, mine.z * 0.75 + 0.45, much);
 #endif
-  vec3 base = vC.rgb * vC.rgb, dark = uPatch * mix(uCoat.x, uCoat.y, mine.x) * vec3(1.0, mix(0.90, 1.12, mine.y), mix(0.86, 1.14, mine.y)) * vDeep.x; dark *= mix(1.08, 1.0 - uCoat.z * (0.25 + 1.3 * mine.z), smoothstep(0.0, mine.w * 0.34, deep)); float mott = vnoise(vP.yz * 21.0 + vP.x * 17.0) + 0.5 * vnoise(vP.yz * 63.0 - vP.x * 47.0) - 0.75; dark *= 1.0 + 0.22 * mott; base *= 1.0 + 0.16 * mott;
+  vec3 base = vC.rgb * vC.rgb, dark = uPatch * mix(uCoat.x, uCoat.y, mine.x) * vec3(1.0, mix(0.90, 1.12, mine.y), mix(0.86, 1.14, mine.y)) * DARKER; dark *= mix(1.08, 1.0 - uCoat.z * (0.25 + 1.3 * mine.z), smoothstep(0.0, mine.w * 0.34, deep)); float mott = vnoise(vP.yz * 21.0 + vP.x * 17.0) + 0.5 * vnoise(vP.yz * 63.0 - vP.x * 47.0) - 0.75; dark *= 1.0 + 0.22 * mott; base *= 1.0 + 0.16 * mott;
   float soil = smoothstep(0.38, 0.78, vnoise(vP.yz * 5.0 + vP.x * 4.0) * 0.6 + vnoise(vP.yz * 19.0 - vP.x * 15.0 + 9.0) * 0.4) * (0.35 + 0.65 * smoothstep(1.7, 0.3, vP.y)); base *= mix(vec3(1.0), vec3(0.84, 0.74, 0.60), soil); dark = mix(dark, vec3(0.20, 0.145, 0.095), 0.16 * soil); // dust of the meadow
   vec3 col = mix(base, dark, on * (1.0 - bare)); float hairy = 1.0 - smoothstep(0.25, 0.7, bare);
   if (hairy < 0.5) { // hoof, lips, nostrils, rims of the eyes
