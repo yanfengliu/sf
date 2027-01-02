@@ -54,7 +54,7 @@ All in `data/raw/photos/landmarks/fine-arts*`, with authors in `credits.json`. B
 
 ### Decisions
 - The concrete is "stone" with the close-up layer of `src/world/assets/landmarks/fine.js` (`AGED` in `palace.js`): dirt runs down below the cornices listed in `LEDGES` and `UPPER`, soot sits in hollows that carry a dark `ao`, lichen only on what lies flat.
-- Bushes, New Zealand flax and lilies of the Nile (`tall` in `fine-arts-garden.js`) stand only before the two colonnades. Before the rotunda the view across the water stays free, as in the photographs.
+- A thicket of the city's own shrubs (`thicket` in `trees.js`) with New Zealand flax and lilies of the Nile between them (`tall` in `fine-arts-garden.js`) stands only before the two colonnades. Before the rotunda the view across the water stays free, as in the photographs. Bushes made by hand as a shell of leaves round a body did not hold: from across the water the leaves hung in the air and the body was black.
 - Seven separate entries instead of one (rotunda, terraces, two colonnades, hall, two gardens): each keeps its own sunlight map and is drawn far or near by itself.
 - At night the stone glows amber (fourth weather value of its styles), as photographs of the lit palace show; white paint would be wrong here.
 - The sky is dimmed under the dome by hand (`indoors` in `palace-night.js`): the page's own shading does not reach that deep.
