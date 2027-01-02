@@ -11,7 +11,7 @@ const hits = (holes, s0, s1, y0, y1, m = 0.05) => holes.some(h => h.s0 < s1 + m 
 // The paint. w: { gnd, hi: as the wall has them (geo.js, wall), pen(): sets its material, col: its colour, seed, side: it faces a yard or a neighbor rather than the street, brick: a wall of old bricks }. The pieces wear the wall's own material and coordinates, so that boards, joints and grain run through them.
 export function age(F, s0, s1, yb, top, holes, w) {
   if (s1 + F.s0 > 127 || top > 127 || s1 - s0 < 0.6) return; w.pen();
-  const g = F.g, L = s1 - s0, R = rng(w.seed * 977 + Math.round(L * 91) + Math.round(top * 13)), worn = R() ** 1.6, n = F.out;
+  const g = F.g, L = s1 - s0, R = rng(w.seed * 977 + Math.round(L * 91) + Math.round(top * 13)), worn = R() ** 1.6 + (w.side ? 0.35 : 0), n = F.out; /* the sides and the back of a house wait longer for the painter than its front */
   const at = (s, y, d, c) => { g.c = c; const p = F.p(s, y, d); return g.v(p[0], p[1], p[2], n[0], n[1], n[2], s + F.s0, y, F.over(s, y, w.gnd), w.hi - y); };
   // damp that climbs out of the ground into stone, cement and plaster: darker up to a line that wanders, with a pale edge of salt where it dries
   if (w.raw) { const D = rng(w.seed * 397 + Math.round(L * 53)), soil = s => F.soil ? F.soil(s) : w.gnd, H = 0.16 + 0.40 * D(), k = 0.10 + 0.13 * D(), salt = D() < 0.6 ? 0.04 + 0.07 * D() : 0, m = Math.max(2, Math.ceil(L / 0.35)); if (D() < 0.62 && yb < Math.min(soil(s0), soil(s1)) - 0.25) { let was = null, h = H, p = 0, u = 0; for (let i = 0; i <= m; i++) {

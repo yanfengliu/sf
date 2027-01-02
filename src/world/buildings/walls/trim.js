@@ -19,8 +19,8 @@ void main() {
   float off = smoothstep(0.665 - w, 0.665 + w, k), bare = smoothstep(0.725 - w, 0.725 + w, k), rim = near * off * (1.0 - smoothstep(0.665 + w, 0.700 + w, k)); vec2 g = vec2(9.0, 21.0) * 0.51 * a.yz + vec2(47.0, 88.0) * 0.31 * b.yz + 230.0 * 0.14 * d.yz * near;
   float which = h1(seed * 31.0 + 0.2); vec3 coat = iron ? mix(vec3(0.165, 0.062, 0.040), vec3(0.150, 0.155, 0.150), step(0.5, which)) : mix(mix(vec3(0.345, 0.335, 0.295), vec3(0.150, 0.175, 0.155), step(0.45, which)), vec3(0.27, 0.205, 0.145), step(0.78, which)), grain = slope(q * vec2(5.0, 610.0)), wood = mix(vec3(0.255, 0.225, 0.190), vec3(0.120, 0.092, 0.070), smoothstep(0.35, 0.8, grain.x) * near) * (0.8 + 0.4 * b.x), rust = mix(vec3(0.075, 0.034, 0.021), vec3(0.205, 0.088, 0.038), b.x) * (0.7 + 0.6 * d.x);
   c = mix(c, coat * (0.9 + 0.2 * s3.x), off); c = mix(c, iron ? rust : wood, bare); tl += -normalize(g + 1e-5) * rim * 0.55 - vec2(0.0, grain.z) * 0.10 * bare * near * (iron ? 0.0 : 1.0); float cav = 1.0 - 0.18 * rim, rough = mix(0.46, 0.86, max(off * 0.7, bare));
-  // cracks along the board, where the paint is old
-  vec3 cr = slope(q * vec2(3.1, 74.0) + 9.0); float line = near * (1.0 - smoothstep(0.0002, 0.0006 + px, abs(cr.x - 0.5) / (length(cr.yz * vec2(3.1, 74.0)) + 4.0))) * smoothstep(0.48, 0.62, a.x + 0.25 * (old - 0.5)) * (1.0 - bare) * (iron ? 0.0 : 1.0); c *= 1.0 - 0.55 * line; cav *= 1.0 - 0.35 * line;
+  // cracks where the paint is old: they follow the grain, so a line ends where it would turn off to the side
+  vec3 cr = slope(q * vec2(3.1, 74.0) + 9.0); vec2 cg = cr.yz * vec2(3.1, 74.0); float line = near * (1.0 - smoothstep(0.0002, 0.0005 + px, abs(cr.x - 0.5) / (length(cg) + 4.0))) * smoothstep(0.93, 0.995, abs(cg.y) / (length(cg) + 0.5)) * smoothstep(0.48, 0.66, a.x + 0.45 * (old - 0.72)) * (1.0 - bare) * (iron ? 0.0 : 1.0); c *= 1.0 - 0.42 * line; cav *= 1.0 - 0.3 * line;
   // the ends of a board, and the seam where it meets the next one
   float seam = size.x > 0.25 && !iron ? near * (1.0 - smoothstep(0.0004, 0.0016 + px, min(p.x, size.x - p.x))) : 0.0; c *= 1.0 - 0.6 * seam; cav *= 1.0 - 0.4 * seam;
 

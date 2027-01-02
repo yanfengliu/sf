@@ -1,4 +1,5 @@
 // Turns one building record into geometry. build(record, lod) returns plain arrays; lod 0 is the close-up version, lod 1 the light one.
+import { pours } from './pours.js';
 import earcut from 'earcut';
 import { Face, Geo, MAT, bar, clamp, glue, inPoly, opens, rng, sweep } from './geo.js';
 import { households } from './household.js';
@@ -545,6 +546,7 @@ function make(r, lod, room) {
     const ends = [i - 1, i + 1].map(q => r.e[(q + r.e.length) % r.e.length].k === 'f'); // the street begins at its first end, at its last end
     if (lod < 2 && !near && foot === null && nf < TALL && !st.glazed && !rear?.k && (e.k !== 'p' || e.nb !== undefined)) fitSide(F, { lod, L, lo, top: tf, holes: [...hs, ...doors, ...(door ? [door] : [])], seed: r.seed, col, nb: e.k === 'p' ? e.nb : undefined, bare: st.yardEnd ? st.yardEnd * (ends[0] ? -1 : 1) : 0, flats: r.un });
     if (!near && foot === null && nf < TALL && !st.glazed && !rear?.k) blind(F, { lod, L, lo, top: tf, holes: [...hs, ...doors, ...(door ? [door] : [])], seed: r.seed, col, nb: e.k === 'p' ? e.nb ?? 99 : undefined, year: r.o2?.year || r.year, skin: F.skin?.[0] ?? skinOf(F, hs, mat, col, along(i).low, Math.min(...pr.map(p => p[1]))), ends, full: st.yardEnd, level: G + fh * Math.max(0, Math.round((nf - 1) / 2)), front: st.wallCol, trim: st.trimCol, board: mat === MAT.SIDING ? boardOf(F, mat) : 0 });
+    if (lod < 2 && !near && foot === null && nf < TALL && !st.glazed && (mat === MAT.STUCCO || mat === MAT.CONCRETE) && (e.k !== 'p' || e.nb !== undefined)) pours(F, { ...(F.skin?.[0] ?? skinOf(F, hs, mat, col, along(i).low, Math.min(...pr.map(p => p[1])))), seed: r.seed, lod, mat, col, holes: [...hs, ...doors, ...(door ? [door] : [])], top: tf, foot: Math.max(along(i).low, e.k === 'p' ? e.nb : -99), G, fh, low: true, trim: st.win.trim ?? 0 });
     if (mode && (e.k !== 'p' || e.nb !== undefined)) dressFlank(F, { r, a, b, mode, extra, lod, det, lo, top: edge, holes: hs, mat, col, board: boardOf(F, mat), st, trim: st.trimCol, foot: sunk, from: e.k === 'p' ? e.nb : undefined, G, fh, nf, blank: e.k === 'p' && !aired, skin: skinOf(F, hs, mat, col, along(i).low, Math.min(...pr.map(p => p[1]))) });
     if (lod < 2 && !near && mat === MAT.BRICK && foot === null && nf < TALL && !st.glazed && !rear?.k && (e.k !== 'p' || e.nb !== undefined)) bricks.push([F, { front: false, L, lo: e.k === 'p' ? s => Math.max(e.nb, lo(s)) : lo, top: tf }]);
     if (!rear) return; const sd = r.seed & 255; for (const q of doors) leaf(F, q.s0, q.s1, q.y0, q.y1, 0, 1, st, sd, lod);
