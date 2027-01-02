@@ -40,6 +40,7 @@ The first is quick and small (960 by 540, 30 pictures a second), with twelve pic
 | `hold`, `lift` | 0 to 1: bring down what is much brighter than the middle of the picture and bring up what is much darker, the way a grader keeps the street behind a window. A room by day about 0.6 and 0.25, lit windows at dusk 0.45 and 0.15, a street 0.2 and 0.2. Above 0.8 a picture looks flat |
 | `crisp` | 0 to 1: the finest shade of the sun in the four metres round what the camera is about to pass, also for a wide lens. For washing, leaves or railings within two and a half metres of the lens; 0 is right everywhere else: two more maps are drawn with every picture meanwhile |
 | `shade` | 0.5 to 4, usually 1: how far the widest map of the sun's shade reaches, times 520 metres to every side. Farther away only solid bodies throw shade, no bridges and no wires: over water a bridge wants 2.5 to 3. Everything between 150 metres and there gets coarser edges by the same factor |
+| `mist` | 0 | 1: the fog of this shot is worked out anew at full size, with its own stream round cliffs and towers and with light that goes deep into it (`docs/work/fog.md`). Where it lies and how far it has come still follows the hour or the event `fog`. Some seconds more for every finished picture; the live city never loads it |
 | `air` | seconds of wind on top of the clock, 0 by itself | how far the high clouds and the fog have moved on. The wind blows with the clock, not with `hour`: where hours pass in seconds, give it here how much of that the sky should show. 14 seconds of wind in a second look right round a sunset; more than 45 and the clouds race |
 
 Lens, aperture, speed and the rest run smoothly from point to point and never beyond what you wrote. The path of the camera is a curve through its points.
@@ -54,6 +55,7 @@ Lens, aperture, speed and the rest run smoothly from point to point and never be
 | --- | --- |
 | `{ "t": 1, "say": "San Francisco", "place": "middle", "for": 3, "size": 1 }` | words on the picture; `place` bottom, middle or corner. `"ink": 0.7` makes them dimmer, for a night |
 | `{ "t": 0, "fog": 0.8, "over": 6 }` | fog rolls in: 0 it stays out at sea, 0.1 to 0.3 an ordinary June day, 0.5 it lies on the Golden Gate, the Richmond and the Marina, 1 only hills and towers look out of it |
+| `{ "t": 2.4, "lamps": 7.4, "over": 1.8 }` | the lamps of the city run ahead of the sun by so many degrees, while the sky stays as it is: windows of houses first, then beacons and floodlights, at 5.4 to 7.4 degrees past the height of the sun the street lamps, each at its own moment; those of the Golden Gate Bridge one after the other, from the city to Marin |
 | `{ "t": 0, "person": { "at": [x, z], "faces": 90, "does": "photo" } }` | somebody stands there and does something. `does` is a name from `DOING` in `src/world/assets/folk/reel.js` or a pose from `poses.js` beside it; `faces` in degrees, 0 north, 90 east |
 | `{ "t": 2, "person": { "walk": [[x, z], [x, z]], "pace": 1, "carry": "box" } }` | somebody walks along those points from that second on |
 
