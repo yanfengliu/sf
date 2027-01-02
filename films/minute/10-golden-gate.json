@@ -14,6 +14,6 @@
 
   },
   "shots": [
-    {"name":"Golden Gate Bridge","length":6.133333333333334,"day":268,"hour":18.68,"through":true,"events":[{"t":0,"fog":0.17,"over":0.01},{"t":2.1,"say":"© OpenStreetMap contributors","place":"bottom","for":3.5,"size":0.8}]}
+    {"name":"Golden Gate Bridge","length":6.133333333333334,"day":268,"hour":18.68,"through":true,"mist":1,"events":[{"t":0,"fog":0.25,"over":0.01},{"t":0.9,"lamps":5.1,"over":1.3},{"t":2.35,"lamps":7.4,"over":2.5},{"t":2.1,"say":"© OpenStreetMap contributors","place":"bottom","for":3.5,"size":0.8}]}
   ]
 }

@@ -8,12 +8,12 @@
   "finer": 2.5,
   "camera": [
     {"t":0,"at":[-8331,11.2,2509],"look":[-8338,7.2,2409],"lens":23,"lift":0.05,"meter":1},
-    {"t":6.625,"at":[-8322.5,8.6,2478],"look":[-8336,5.6,2378],"lens":23}
+    {"t":6.625,"at":[-8322.5,10.6,2478],"look":[-8336,7.5,2378],"lens":23}
   ],
   "cast": {
     "sea": {"kind":"sea","breaks":2.375}
   },
   "shots": [
-    {"name":"Lands End","length":6.625,"day":268,"hour":17.7,"through":true}
+    {"name":"Lands End","length":6.625,"day":268,"hour":17.7,"through":true,"mist":1,"events":[{"t":0,"fog":0.076,"over":0.01}]}
   ]
 }
