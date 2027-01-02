@@ -26,7 +26,7 @@ export const ramp = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (
 export const canopy = (s, t, k = 0) => ramp(0.24, 0.8, 0.5 * cloud(s / 5.2, t / 3.4, 11 + k) + 0.32 * cloud(s / 1.9, t / 1.5, 12 + k) + 0.18 * cloud(s / 0.8, t / 0.8, 13 + k));
 
 // ---- colours ---- albedo in even light
-const BROWN = [82, 63, 53], GREY = [89, 81, 77], PALE = [116, 110, 107], RED = [92, 64, 55], DEEP = [56, 46, 41], RUST = [86, 52, 40], MOSS = [72, 71, 60], STEEL = [80, 81, 83], out = [0, 0, 0], sum = [0, 0, 0];
+const BROWN = [98, 71, 55], GREY = [100, 86, 76], PALE = [128, 115, 106], RED = [108, 69, 54], DEEP = [64, 49, 40], RUST = [100, 58, 42], MOSS = [80, 76, 59], STEEL = [88, 84, 82], out = [0, 0, 0], sum = [0, 0, 0];
 const mix = (a, b, t) => { out[0] = a[0] + (b[0] - a[0]) * t; out[1] = a[1] + (b[1] - a[1]) * t; out[2] = a[2] + (b[2] - a[2]) * t; return out; }, pull = (b, t) => { out[0] += (b[0] - out[0]) * t; out[1] += (b[1] - out[1]) * t; out[2] += (b[2] - out[2]) * t; };
 // Patina at a place: brown where the metal is young, grey and pale where the fog has worked on it, green on the smooth sheets of the lower walls and red where they are pressed, dark where water runs. b: 0 to 1, differs from sheet to sheet; z: pressed or not. The number returned says how red the seams are.
 const TINT = {

@@ -42,6 +42,11 @@ const banks = [[-103.4, -54.25, -47.25, -57.9, 72.8, 74.5], [3.9, 43.9, -46.9, -
 // The gentle ways beside the western steps: from the landing one climbs to the promenade and one falls to the walk, ivy between them.
 const RAMPS = { up: [[-46.35, -55.3], [-34.2, -58.1], [-29.4, -58.1], [-29.4, -57.0], [-46.35, -53.5]], down: [[-46.35, -52.9], [-18.6, -49.0], [-18.6, -47.4], [-20.7, -47.4], [-46.35, -51.2]] };
 
+// A planted strip between the promenade and the kerb of the drive, where the clipped balls stand. [u from, to]
+const BEDS = [[-95.6, -7.4], [4, 40.1], [51.4, 75.8]];
+// Beside the middle steps a way falls to the mouth of a passage under the drive: its floor lies 2.8 m below the promenade.
+const DIP = [[-14.3, -58.4], [-8.1, -58.4], [-8.1, -47.45], [-17.3, -47.45], [-15.9, -50.4], [-14.9, -54]], dipY = v => 71.74 + Math.max(0, v + 56.8) * 0.0718;
+
 // The outer walk along the foot of the banks, in the north and in the south, and round the eastern end of the bowl.
 const WALK = { north: [[-103.4, -42.95], [-103.4, -47.3], [0, -47.3], [6, -47], [14, -45.9], [24, -43.9], [33, -41.9], [40, -40.7], [44, -40.3], [52, -40.2], [66, -39.9], [78, -38.9], [78, -35.2], [66, -36.1], [52, -36.3], [44, -36.9], [36, -38], [26, -40.2], [16, -42.4], [8, -43.3], [0, -43.4]], south: [[-103.4, 43.5], [-103.4, 48.5], [-46, 48.5], [0, 48.5], [8, 48.1], [20, 46.2], [30, 43.9], [42, 42.3], [52, 41.9], [66, 41.2], [78, 39.9], [78, 36.3], [66, 37.3], [52, 38], [42, 38.6], [30, 40.1], [20, 42.3], [8, 44.1], [0, 44.5]] };
 
@@ -59,15 +64,20 @@ export const concourse = {
     { name: 'Concourse, ivy beside the steps', pave: IVY, ring: lay([[-46.35, -58.1], [-46.35, -47.4], [-17.2, -47.4], [-15.6, -52], [-15, -58.1]]) },
     { name: 'Concourse, gentle way up', pave: SLAB, edge: KERB, ring: lay(RAMPS.up), y: H([[-46.35, -55.3, 73.77], [-46.35, -53.5, 73.74], [-38, -56.3, 74.12], [-29.4, -58.1, 74.5], [-29.4, -57, 74.48]]) },
     { name: 'Concourse, gentle way down', pave: SLAB, edge: KERB, ring: lay(RAMPS.down), y: H([[-46.35, -52.9, 73.73], [-46.35, -51.2, 73.68], [-32, -50.2, 73.06], [-20.7, -47.4, 72.56], [-18.6, -49, 72.52], [-18.6, -47.4, 72.5]]) },
+    ...BEDS.map(([a, b]) => ({ name: 'Concourse, bed along the drive', pave: IVY, ring: lay(box(a, b, -62.75, -64.75)) })),
+    { name: 'Concourse, bed beside the steps', pave: IVY, ring: lay(box(-7.75, -6.25, -47.6, -58.2)) }, { name: 'Concourse, bed beside the steps', pave: IVY, ring: lay(box(3.75, 5.1, -47.6, -58.2)) },
+    { name: 'Concourse, way down to the underpass', pave: SLAB, ring: lay(DIP), y: H([...DIP.map(([u, v]) => [u, v, dipY(v)]), ...[-57, -55, -52, -49].flatMap(v => [[-14.2, v, dipY(v)], [-8.2, v, dipY(v)]])]) },
     ...stairs,
   ],
   steps: flights,
   walls: [
     // edging of the raised strips towards the sand and the walks across
     ...strips.map(([a, b, v, w]) => ({ line: lay([[a, w - Math.sign(w) * 0.6], [a, v], [b, v], [b, w - Math.sign(w) * 0.6]]), top: { over: 0.045 }, thick: 0.16, pave: KERB })),
+    { line: lay([[-17.5, -47.6], [-16.1, -50.4], [-15.1, -54], [-14.45, -58.55], [-7.95, -58.55], [-7.95, -47.6]]), top: [72.6, 73.05, 73.7, 74.95, 74.95, 72.62], thick: 0.24, pave: KERB, cap: { high: 0.07, out: 0.03 } }, // round the way down to the passage
     // cheeks of the broad steps: they follow the bank
     ...STAIRS.flatMap(({ u: [a, b], flights: [lo, hi] }) => [a - 0.18, b + 0.18].map(u => ({ line: lay([[u, lo[0]], [u, lo[1]], [u, hi[0]], [u, hi[1]]]), top: [lo[2] + 0.34, lo[3] + 0.3, hi[2] + 0.3, hi[3] + 0.3], thick: 0.34, pave: KERB, cap: { high: 0.07, out: 0.03 } }))),
   ],
-  drop: [{ ring: lay(box(-106, 77.8, -58, 59.4)), what: ['paths', 'steps', 'lots'] }, { ring: lay(box(-112.8, 88, -62.6, -57.9)), what: ['paths'] }, { ring: lay(box(-112.8, 87, 59.3, 62.8)), what: ['paths'] }],
+  // the walls of the way down are in `walls`
+  drop: [{ ring: lay(box(-106, 77.8, -58, 59.4)), what: ['paths', 'steps', 'lots'] }, { ring: lay(box(-112.8, 88, -63.4, -57.9)), what: ['paths', 'steps', 'lots'] }, { ring: lay(box(-112.8, 87, 59.3, 63.6)), what: ['paths', 'steps', 'lots'] }],
 };
 export { back };
