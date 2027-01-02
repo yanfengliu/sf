@@ -4,7 +4,7 @@ import { back, spot } from './concourse.plan.js';
 // Heights and edges: laser points of 2023, in which every flight and edging stands out to the centimetre; outlines: the same and the aerial picture of 2022; what things are made of: photographs from the museum's tower and from the bowl (notes.md). Axes: concourse.plan.js.
 const lay = P => P.map(([u, v]) => spot(u, v)), H = P => P.map(([u, v, y]) => [...spot(u, v), y]), box = (u0, u1, v0, v1) => [[u0, v0], [u0, v1], [u1, v1], [u1, v0]];
 const arc = (u, v, r, a, b, n = 12) => Array.from({ length: n + 1 }, (_, i) => { const w = (a + (b - a) * i / n) * Math.PI / 180; return [u + r * Math.cos(w), v + r * Math.sin(w)]; });
-const ALONG = 131.8, TAR = { stone: 'asphalt', colour: '#6d6a66' }, SAND = { stone: 'gravel', colour: '#a08a68' }, KERB = { stone: 'concrete', colour: '#8b8478', size: 0 }, SLAB = { stone: 'concrete', colour: '#8f887b', other: '#898275', share: 0.4, vary: 0.25, size: [1.52, 1.52], joint: 0.01, grout: '#67635a', bond: 'stack', turn: ALONG }, IVY = { stone: 'mulch', colour: '#3f3424' };
+const ALONG = 131.8, TAR = { stone: 'asphalt', colour: '#6d6a66' }, SAND = { stone: 'gravel', colour: '#a08a68' }, KERB = { stone: 'concrete', colour: '#8b8478', other: '#7c7568', share: 0.35, vary: 0.35, size: [1.22, 0.62], joint: 0.012, grout: '#4b463d', bond: 'stack', turn: ALONG }, SLAB = { stone: 'concrete', colour: '#8f887b', other: '#898275', share: 0.4, vary: 0.25, size: [1.52, 1.52], joint: 0.01, grout: '#67635a', bond: 'stack', turn: ALONG }, IVY = { stone: 'mulch', colour: '#3f3424' };
 
 // Plazas round the three fountains: middle, radius of the basin with its rim, radius of the asphalt.
 export const POOLS = [{ at: [-0.8, 0.1], basin: 10.9, plaza: 19.2 }, { at: [-50, 0], basin: 4.5, plaza: 10.2 }, { at: [48, 0], basin: 4.5, plaza: 10.2 }];
@@ -22,7 +22,7 @@ const sand = [['west', -102.6, -53.3, -34.1, -1.9, [WEST]], ['middle', -46.6, -4
 const lawns = [[2.9, 44.7, -4.2, -36.5, [BIG, EAST]], [51.6, 77.6, -4.2, -35.4, [EAST]], [2.9, 44.7, 4.2, 38.6, [BIG, EAST]], [51.6, 77.6, 4.2, 36.2, [EAST]]];
 // Raised strips of lawn, 0.4 m above the sand, held by a low edging: one pair on each long side.
 const strips = [[-103, -53.1, -34.2, -42.9], [-46.95, -4.4, -34.2, -42.9], [-103, -53.1, 35.4, 43.4], [-46.95, -4.4, 35.4, 43.4]];
-const stripY = ([a, b, v, w]) => { const s = Math.sign(v), m = (a + b) / 2, low = a > -50; return H([[a, v], [m, v], [b, v], [a, v + s * 4], [m, v + s * 4], [b, v + s * 4], [a, w], [m, w], [b, w]].map(([u, q], i) => [u, q, [72.46, 72.68, 72.77][i / 3 | 0] + (low ? -0.05 - 0.28 * (u - a) / (b - a) : 0) + (s > 0 ? -0.02 : 0)])); };
+const stripY = ([a, b, v, w]) => { const s = Math.sign(v), m = (a + b) / 2, low = a > -50; return H([[a, v], [m, v], [b, v], [a, v + s * 4], [m, v + s * 4], [b, v + s * 4], [a, w], [m, w], [b, w]].map(([u, q], i) => [u, q, [72.46, 72.68, 72.755 + SOD][i / 3 | 0] + (low ? -0.05 - 0.28 * (u - a) / (b - a) : 0) + (s > 0 ? -0.02 : 0)])); };
 
 // The broad steps: u of both sides; flights from the walk to the promenade [v at the foot, v at the head, height below, height above, risers] with the landings between them.
 export const STAIRS = [
@@ -35,8 +35,13 @@ export const STAIRS = [
 const PROM = { north: [-58.1, -62.2], south: [59.6, 62.9] };
 const stairs = STAIRS.flatMap(({ u: [a, b], flights: [lo, hi] }, i) => { const s = Math.sign(lo[0]), m = (a + b) / 2, top = i === 2 ? null : [hi[1], s * 62.2];
   return [{ name: 'Concourse, landing of the broad steps', pave: SLAB, edge: KERB, ring: lay(box(a, b, lo[1], hi[0])), y: H([[a, lo[1], lo[3]], [b, lo[1], lo[3]], [a, hi[0], hi[2]], [b, hi[0], hi[2]], [m, (lo[1] + hi[0]) / 2, (lo[3] + hi[2]) / 2]]) }, ...(top ? [{ name: 'Concourse, head of the broad steps', pave: SLAB, ring: lay(box(a, b, top[0], top[0] + s * 0.9)) }] : [])]; });
+// The ground under a flight lies just below its steps, and the walk runs level up to the lowest of them.
+const under = STAIRS.flatMap(({ u: [a, b], flights }) => { const s = Math.sign(flights[0][0]), [v, , y] = flights[0], e = v - s * 2.3; return [{ name: 'Concourse, before the broad steps', pave: TAR, ring: lay(box(a - 0.35, b + 0.35, e, v)), y: H([[a, v, y], [b, v, y], [a, e, y - 0.02], [b, e, y - 0.02]]), melt: { line: lay([[a - 0.35, e], [b + 0.35, e]]), wide: 1.5 } },
+  ...flights.map(([v0, v1, y0, y1, n]) => { const h = (y1 - y0) / n; return { name: 'Concourse, under the broad steps', pave: SLAB, ring: lay(box(a, b, v0, v1)), y: H([[a, v0, y0 - 0.05], [b, v0, y0 - 0.05], [a, v1, y1 - h - 0.05], [b, v1, y1 - h - 0.05]]) }; })]; });
 const flights = STAIRS.flatMap(({ u: [a, b], flights }) => flights.map(([v0, v1, y0, y1, n]) => ({ line: [spot((a + b) / 2, v0), spot((a + b) / 2, v1)], wide: b - a, foot: y0, head: y1, n, stone: 'concrete', colour: '#8f887b' })));
 
+// The turf ends a hand's breadth of roots higher than the asphalt, and no spade cuts it quite straight: a side of a ring along v from u = a to b, with its small bends.
+const SOD = 0.035, turf = (a, b, v, n = Math.round(Math.abs(b - a) / 0.8)) => Array.from({ length: n + 1 }, (_, i) => { const u = a + (b - a) * i / n; return [u, v + (i && i < n ? 0.016 * Math.sin(u * 2.9 + v) + 0.013 * Math.sin(u * 7.1 + 2 * v) : 0)]; });
 // Banks between the walk and the promenade: lawn, falling evenly. [u from, to, v of the foot, v of the head, heights]
 const banks = [[-103.4, -54.25, -47.25, -57.9, 72.8, 74.5], [3.9, 43.9, -46.9, -57.7, 72.6, 74.5], [-103.4, -54.25, 48.5, 59.3, 72.7, 74.6], [4.8, 33.4, 48.2, 59.3, 72.55, 74.5]];
 // The gentle ways beside the western steps: from the landing one climbs to the promenade and one falls to the walk, ivy between them.
@@ -59,20 +64,20 @@ export const concourse = {
     ...POOLS.map(({ at: [u, v], plaza }) => ({ name: 'Concourse, round a fountain', pave: TAR, ring: lay(arc(u, v, plaza, 0, 360 * 47 / 48, 47)) })),
     ...sand.map(([n, a, b, v, w, cuts]) => ({ name: `Concourse, sand in the ${n}`, pave: SAND, ring: lay(block(a, b, v, w, cuts)) })),
     ...lawns.map(([a, b, v, w, cuts]) => ({ name: 'Concourse, lawn under the trees', pave: 'lawn', ring: lay(block(a, b, v, w, cuts)) })),
-    ...strips.map(s => ({ name: 'Concourse, raised lawn', pave: 'lawn', edge: KERB, ring: lay(box(s[0], s[1], s[2], s[3])), y: stripY(s) })),
-    ...banks.map(([a, b, v, w, y0, y1]) => ({ name: 'Concourse, bank', pave: 'lawn', ring: lay(box(a, b, v, w)) })),
-    { name: 'Concourse, ivy beside the steps', pave: IVY, ring: lay([[-46.35, -58.1], [-46.35, -47.4], [-17.2, -47.4], [-15.6, -52], [-15, -58.1]]) },
+    ...strips.map(s => ({ name: 'Concourse, raised lawn', pave: 'lawn', edge: { stone: 'soil' }, ring: lay([[s[0], s[2]], ...turf(s[0], s[1], s[3]), [s[1], s[2]]]), y: stripY(s) })),
+    ...banks.map(([a, b, v, w, y0, y1]) => ({ name: 'Concourse, bank', pave: 'lawn', edge: { stone: 'soil' }, up: SOD, ring: lay([...turf(a, b, v), [b, w], [a, w]]) })),
+    { name: 'Concourse, ivy beside the steps', pave: IVY, ring: lay([[-46.35, -58.1], [-46.35, -47.4], [-17.2, -47.4], [-15.6, -52], [-15, -58.1]]), y: H([-46.35, -31, -15].flatMap(u => [[-47.4, 72.6], [-50, 73.01], [-52.8, 73.55], [-55.4, 74.05], [-58.1, 74.5]].map(([v, y]) => [u, v, y - 0.004 * (u + 46)]))) },
     { name: 'Concourse, gentle way up', pave: SLAB, edge: KERB, ring: lay(RAMPS.up), y: H([[-46.35, -55.3, 73.77], [-46.35, -53.5, 73.74], [-38, -56.3, 74.12], [-29.4, -58.1, 74.5], [-29.4, -57, 74.48]]) },
     { name: 'Concourse, gentle way down', pave: SLAB, edge: KERB, ring: lay(RAMPS.down), y: H([[-46.35, -52.9, 73.73], [-46.35, -51.2, 73.68], [-32, -50.2, 73.06], [-20.7, -47.4, 72.56], [-18.6, -49, 72.52], [-18.6, -47.4, 72.5]]) },
     ...BEDS.map(([a, b]) => ({ name: 'Concourse, bed along the drive', pave: IVY, ring: lay(box(a, b, -62.75, -64.75)) })),
     { name: 'Concourse, bed beside the steps', pave: IVY, ring: lay(box(-7.75, -6.25, -47.6, -58.2)) }, { name: 'Concourse, bed beside the steps', pave: IVY, ring: lay(box(3.75, 5.1, -47.6, -58.2)) },
     { name: 'Concourse, way down to the underpass', pave: SLAB, ring: lay(DIP), y: H([...DIP.map(([u, v]) => [u, v, dipY(v)]), ...[-57, -55, -52, -49].flatMap(v => [[-14.2, v, dipY(v)], [-8.2, v, dipY(v)]])]) },
-    ...stairs,
+    ...under, ...stairs,
   ],
   steps: flights,
   walls: [
     // edging of the raised strips towards the sand and the walks across
-    ...strips.map(([a, b, v, w]) => ({ line: lay([[a, w - Math.sign(w) * 0.6], [a, v], [b, v], [b, w - Math.sign(w) * 0.6]]), top: { over: 0.045 }, thick: 0.16, pave: KERB })),
+    ...strips.map(([a, b, v, w]) => ({ line: lay([[a, w], [a, v], [b, v], [b, w]]), top: { over: 0.045 }, thick: 0.16, pave: KERB })),
     { line: lay([[-17.5, -47.6], [-16.1, -50.4], [-15.1, -54], [-14.45, -58.55], [-7.95, -58.55], [-7.95, -47.6]]), top: [72.6, 73.05, 73.7, 74.95, 74.95, 72.62], thick: 0.24, pave: KERB, cap: { high: 0.07, out: 0.03 } }, // round the way down to the passage
     // cheeks of the broad steps: they follow the bank
     ...STAIRS.flatMap(({ u: [a, b], flights: [lo, hi] }) => [a - 0.18, b + 0.18].map(u => ({ line: lay([[u, lo[0]], [u, lo[1]], [u, hi[0]], [u, hi[1]]]), top: [lo[2] + 0.34, lo[3] + 0.3, hi[2] + 0.3, hi[3] + 0.3], thick: 0.34, pave: KERB, cap: { high: 0.07, out: 0.03 } }))),
