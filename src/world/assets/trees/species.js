@@ -1,5 +1,6 @@
 // How each species grows. Every entry lists individuals (seed, size, habit); `grow(species, index)` builds one. Pure data and arithmetic, so it runs in workers.
 import { Skel, UP, outline, clumpsIn, dress, finish } from './grow.js';
+import { old } from './old/grow.js';
 import { rng, mix, add, sub, mul, norm, dirOf, len, clamp, sat, smooth, cross, orth, rotAbout, noise, dot } from './util.js';
 
 const TAU = Math.PI * 2;
@@ -195,5 +196,7 @@ export const SPECIES = {
     { seed: 101, H: 8.0, R: 3.9, dbh: 0.44, split: 1.8, rings: [3, 6], hem: 1.0 }, { seed: 104, H: 11.8, R: 5.8, dbh: 0.74, split: 2.3, rings: [4, 8], hem: 1.2, size: 1.18, spread: 1.05, longest: 6.2, big: 1.4, tip: 0.012 }], build: weeping },
   mayten: { fol: 'mayten', bark: 'olive', dense: 2.8, soft: 0.3, wind: [0.6, 0.6], rough: 0.5, ind: [
     { seed: 111, H: 5.2, R: 2.3, dbh: 0.20, split: 1.6, rings: [3, 5], hem: 1.0, size: 0.86, spread: 0.60, longest: 2.8, tip: 0.007 }, { seed: 114, H: 7.8, R: 3.4, dbh: 0.38, split: 1.9, rings: [4, 7], hem: 1.1, spread: 0.76, longest: 3.8, big: 1.2 }], build: weeping },
+  // The old planes of the Music Concourse, arms traced from the laser scan (old/bones.js). old: next to the lens their wood has a mesh of its own.
+  oldpollard: { fol: 'plane', bark: 'plane', dense: 3.5, wind: [0.9, 1.0], bent: true, old: true, ind: [{ seed: 71, arms: 'A', dbh: 0.47 }, { seed: 83, arms: 'C', dbh: 0.54 }, { seed: 97, arms: 'D', dbh: 0.50 }, { seed: 59, arms: 'E', dbh: 0.50 }], build: old },
 };
 export function grow(id, k) { const s = SPECIES[id], o = s.ind[k]; return s.build(o.seed, o); }
