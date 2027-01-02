@@ -172,11 +172,21 @@ A film that plays live sees single leaves half as far again. One that is recorde
 
 Two things had to be given back to leaves of a few pixels, or a crown changed where its cards turn into leaves. A blade is bent and throws its glint in one place; as a flat leaf of six pixels all of it flashed white, so its roughness rises. And the shade between leaves is found a second time in the depth of the picture, which a flat card does not have: crowns in the shade were half as light as with cards, until `small` in `ONE_F` gave them half as much sky again.
 
-With the lens one metre from a crown they cost a visitor 0.5 to 0.7 ms a picture in most kinds and up to 1.75 ms in the densest (brush box, seen from below; fig 0.3 to 1.7 ms), measured in the city at 2560 by 1440 on the card this is built on; from some metres on nothing. They take about 1.3 MB on the card.
+With the lens one metre from a crown they cost a visitor 0.5 to 0.7 ms a picture in most kinds and up to 1.75 ms in the densest (brush box, seen from below; fig 0.3 to 1.7 ms), measured in the city at 2560 by 1440 on the card this is built on; from some metres on nothing. That crowns differ and that their pieces are chosen more finely costs nothing that can be measured: Steiner Street's trees alone, twice before and after, took 1.86 to 1.90 ms from afar and 3.5 to 4.0 ms close by, both ways. They take about 1.3 MB on the card.
 
 ### No two alike
 
 Each kind has one to five models, and a row of one kind showed it: every crown had the same outline. `unlike.js` gives every tree a shape of its own without a second model. `odd()` is a slow wave that pulls the crown out of the shape of its model, by up to a fifth of its radius (`MUCH`, less for redwood, juniper and yew, nothing for palms, pollarded planes and the parrots' poplar); the same wave moves wood, twigs and leaves, so nothing comes apart, the foot stays where it is, and nothing reaches beyond the radius the laser has measured. `bare()` leaves out the shoots in some pockets, many in one tree and hardly any in the next: there the sky is seen through the crown as a shape. Both are asked for single leaves, cards, bark, shadows and the pictures of whole trees far off, which are looked up through the same wave, so a tree keeps its outline at every distance. How much a kind takes goes to the card in the fraction of a number the table of models had already (`M0.y`), so no file has changed.
+
+### Bent by the wind from the sea
+
+Near the open coast the west wind has shaped the trees, and a rule does it for all of them (`unlike.js`). `windy()` tells from the distance to the shore how strong it is: 1 at the edge of the cliff, 0.7 at the wood above the Sutro Baths, 0.45 in the zoo, 0.4 at the Legion of Honor, nothing from two kilometres on, so that the town stays as it was. `COAST` is the line of the shore from Fort Funston to the Golden Gate.
+
+`shaped()`: out there most cypresses and pines are the individual the wind has made, flat on top, in layers, on a bare stem, whatever their height. `swept()`: how far a tree gives way. Low ones are pressed down and lean by up to two fifths of their height, tall ones of a wood hold one another and are only cut slantwise; gum trees give way less, redwoods hardly, palms not at all, and a street or a house next to a tree takes two thirds of the wind away. `blown()` then bends what `odd()` has made of the model: the top moves inland, the side of the wind becomes short and low, the other one long. Wood, twigs, single leaves, shadows and the pictures of far trees all go through it, so nothing comes apart.
+
+It takes five bits in the row of a tree and no memory. The sphere round a tree (`layout.js`) holds the bent crown, and near.js reads from it how far the crown has moved. `crowntest.mjs` checks both.
+
+What grows on the crest above the baths stands in `regions/lands-end/trees.js`, after a photograph: cypress with a few pines, no gum trees, low scrub at the edge and one slant from there. Marin has no wind yet: its woods stand upright.
 
 ### Needles and scales
 

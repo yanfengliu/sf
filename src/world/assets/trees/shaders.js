@@ -4,7 +4,7 @@ import { BOX, LOFT } from './grow.js';
 import { DRAW_ID } from '../../../engine/batch.js';
 import { ANGLES, GAPS, NEAR, RISE, SOFT, STEP } from './clear.js';
 import { ROWS } from './table.js';
-import { ODD } from './unlike.js';
+import { LEE, LONG, ODD, TOP } from './unlike.js';
 
 export const VIEWS = 6, TILE = 96; // impostor: VIEWS x VIEWS directions over the upper hemisphere, TILE pixels each
 
@@ -14,10 +14,10 @@ vec4 knife(uvec2 c, int i) { uint b = i == 0 ? c.x : i == 1 ? c.x >> 21 | c.y <<
 `;
 // How a tree is found in the table: photographed (CAPTURE), or out of the list of a Group (engine/batch.js). Single leaves next to the lens have a list of their own (near.glsl.js).
 const LISTED = /* glsl */`#ifdef CAPTURE
-in vec4 aI0, aI1, aI2; const float lopped = 0.0; const uvec2 cutB = uvec2(0u); void treeIn() {}
+in vec4 aI0, aI1, aI2; const float lopped = 0.0, bent = 0.0; const uvec2 cutB = uvec2(0u); void treeIn() {}
 #else
-${DRAW_ID} ${ROWS} vec4 aI0, aI1, aI2; float lopped = 0.0; uvec2 cutB; // lopped: height up to which a street tree has been pruned
-void treeIn() { uint e = listed(); rows(int(e & 0xFFFFFu)); aI0 = placed(); aI1 = vec4(float(drawn() >> 20), stretch(), fadeOf(e)); aI2 = vec4(shade(), chance(), 0.0); lopped = cleared(); cutB = rowB.zw; }
+${DRAW_ID} ${ROWS} vec4 aI0, aI1, aI2; float lopped = 0.0, bent = 0.0; uvec2 cutB; // lopped: height up to which a street tree has been pruned
+void treeIn() { uint e = listed(); rows(int(e & 0xFFFFFu)); aI0 = placed(); aI1 = vec4(float(drawn() >> 20), stretch(), fadeOf(e)); aI2 = vec4(shade(), chance(), 0.0); lopped = cleared(); bent = swept(); cutB = rowB.zw; }
 #endif
 `;
 export const common = tree => /* glsl */`
@@ -88,7 +88,7 @@ export const SHOOT = /* glsl */`uvec4 a = texelFetch(tShoot, ivec2((s & 511) * 2
   vec3 link = vec3(unpackSnorm2x16(b.x), unpackSnorm2x16(b.y).x) * 4.0; float lr = unpackUnorm2x16(b.y).y * 0.08; vec4 d = vec4(b.z & 255u, b.z >> 8 & 255u, b.z >> 16 & 255u, b.z >> 24) / 255.0; int var = int(b.w >> 16 & 255u); float rnd = float(b.w >> 24) / 255.0;
   vec2 cs = vec2(cos(aI0.w), sin(aI0.w)); vec3 sc = vec3(aI1.y, aI1.z, aI1.y); float ls = sqrt(0.5 * (aI1.y + aI1.z)); ss *= ls; link += sp;
 #ifndef CAPTURE
-  float odd_ = fract(M0.y); bool lost = odd_ > 0.0 && bare(sp, M5.w, odd_, aI2.z); if (odd_ > 0.0) { sp = odd(sp, M5.w, odd_, aI2.z); link = odd(link, M5.w, odd_, aI2.z); } // no two trees of a kind are alike
+  float odd_ = fract(M0.y); bool lost = odd_ > 0.0 && bare(sp, M5.w, odd_, aI2.z); if (odd_ > 0.0) { vec2 l_ = bent > 0.0 ? lee(bent, aI2.z, cs) : vec2(0.0); float up_ = sc.y / sc.x; sp = blown(odd(sp, M5.w, odd_, aI2.z), M5.w, l_, up_); link = blown(odd(link, M5.w, odd_, aI2.z), M5.w, l_, up_); } // no two trees of a kind are alike
 #else
   bool lost = false;
 #endif
@@ -266,7 +266,7 @@ export const BARK_V = COMMON_V + /* glsl */`
 in vec3 position; in vec4 normal; in vec2 aUv; in vec4 aData; out vec4 vD; out vec2 vB; flat out float vLayer; flat out float vFade; out vec3 vAt; flat out float vSeed; out float vCov; // vAt: the place beside the foot of the tree, in the tree's own frame and before the wind
 void main() { treeIn(); vec2 cs = vec2(cos(aI0.w), sin(aI0.w)); vec3 sc = vec3(aI1.y, aI1.z, aI1.y), at = position;
 #ifndef CAPTURE
-  { float A = fract(M(0).y); if (A > 0.0) at = odd(at, M(5).w, A, aI2.z); }
+  { float A = fract(M(0).y); if (A > 0.0) { at = odd(at, M(5).w, A, aI2.z); if (bent > 0.0) at = blown(at, M(5).w, lee(bent, aI2.z, cs), sc.y / sc.x); } }
 #endif
   vec3 w = yawed(at * sc, cs), n = normalize(yawed(normal.xyz / sc, cs)); float thin = 1.0; bool off = lopped > 0.0 && normal.w < 0.999 && normal.w * ${LOFT.toFixed(2)} * sc.y < lopped + 0.1; /* wood whose leaves all hang below the height a street tree is pruned to goes with them */
   if (off || pruned() || uGaps > 0) { vec3 in_ = n * (aData.w * 0.09 * sc.x); w -= in_; float R = M(5).w * sc.x; if (R > 0.0 && pruned()) thin = sqrt(squeezed(w, R)); if (off) { thin = 0.0; if (aData.w > 0.998) w.xz = vec2(0.0); } else if (gapped(aI0.xyz + w, mix(0.35, -0.3 - 0.7 * uGap[0].w, smoothstep(0.25, 0.7, aData.w)))) { off = true; thin = 0.0; } /* a strong limb may stay nearer to the way than leaves and twigs: cut in the middle it would hang in the air */ w += in_ * thin; } w += aI0.xyz; /* the middle of a branch moves, it stays round, and gets thinner where most of its leaves are gone */ vec4 M6 = M(6); float h = max(0.0, position.y * sc.y); vFade = aI1.w; vD = aData; vB = aUv; vLayer = M(7).w + (aUv.x < -0.5 ? 1.0 : 0.0); vAt = position * sc; vSeed = aI2.z; vCov = off ? 0.0 : 1.0;
@@ -336,7 +336,7 @@ void main() {
 export const BARK_S = DITHER + /* glsl */`void main() { if (faded(dn(5.0))) discard; }`;
 
 // ---- Impostors: one quad a tree, lit like everything else ------------------------------------------------------------------------------------------------------------
-export const IMP_V = /* glsl */`
+export const IMP_V = /* glsl */`${LEE}
 #ifdef SHADOW
 uniform float uFarS, uDeep, uDeepFar, uMinR;
 #else
@@ -370,6 +370,7 @@ void main() {
   vec2 g = (hemi(vh) * 0.5 + 0.5) * ${(VIEWS - 1).toFixed(1)}, i = min(floor(g), vec2(${(VIEWS - 2).toFixed(1)})), f = g - i; vec3 w = f.x + f.y < 1.0 ? vec3(1.0 - f.x - f.y, f.x, f.y) : vec3(f.x + f.y - 1.0, 1.0 - f.y, 1.0 - f.x); vec2 i0 = f.x + f.y < 1.0 ? i : i + 1.0, i1 = f.x + f.y < 1.0 ? i + vec2(1, 0) : i + vec2(1, 0), i2 = i + vec2(0, 1); if (f.x + f.y >= 1.0) { w = vec3(f.x + f.y - 1.0, 1.0 - f.y, 1.0 - f.x); }
   vK = vec4(i0, i1); vF.xy = i2; vF.z = float(mi); vW3 = vec4(w, t <= 0.0 ? 1.0 : -max(0.001, t)); vV = vl; vGm = G; vCs = cs; vHu = shade(); vF2 = vec4(sc.x, cleared(), chance(), sc.y);
   vec2 u = vec2(float(gl_VertexID == 1 || gl_VertexID == 2), float(gl_VertexID >= 2)) * 2.0 - 1.0; vec3 X = normalize(cross(vec3(0, 1, 0), V) + vec3(1e-5, 0, 0)), Y = cross(V, X); float hh = (G.z * length(V.xz) + G.y * abs(V.y)) * 1.0; vec3 off = X * u.x * G.y * sc.x + Y * u.y * hh * mix(sc.x, sc.y, length(V.xz));
+  float bent = swept(); if (bent > 0.0 && vG2.z > 1.0) { vec2 l = lee(bent, chance(), vec2(1.0, 0.0)) * (${TOP.toFixed(2)} * Ht); float x = dot(X.xz, l), y = dot(Y.xz, l); off += X * (0.5 * x + u.x * (0.5 * abs(x) + ${LONG.toFixed(2)} * bent * Rt)) + Y * 0.5 * (y + u.y * abs(y)); vG2.z += 2.0 * floor(bent * 31.0 + 0.5); } // room for a crown the wind has bent, and how far it is, for begin()
   vPt = vec3(off.x * cs.x - off.z * cs.y, off.y, off.x * cs.y + off.z * cs.x) / sc; vec3 wp = ctr + off + V * G.w * sc.x * 0.0; emit(wp, wp, V);
 }`;
 const IMP_COMMON = DITHER.replace('flat in float vFade;', '#define vFade vF.w\n').replace(/#ifdef CAPTURE[\s\S]*?#endif/, '') + /* glsl */`
@@ -381,7 +382,7 @@ void freed(vec3 p) { gP = p - gOdd; gV = vV; if (!gCut || vG2.z <= 0.0) return; 
   float q = 1.0 - c * v, u = min(2.0 * v / max(q + sqrt(q * q + 4.0 * (1.0 - k) * c * v), 1e-3), 3.0 * R), f = 1.0 / (1.0 + c * u); gP.xz += K.xy * (u - v); gV.xz += K.xy * (dot(gV.xz, K.xy) * (1.0 / max(1.0 + k * (f * f - 1.0), 0.02) - 1.0)); } }
 bool beyond(vec3 p) { float y = (p.y + vGm.x) * vF2.w; for (int i = 0; i < 3; i++) if (gK[i].w > 0.0 && y < gK[i].w + ${(SOFT / 2).toFixed(2)} && dot(p.xz, gK[i].xy) > gK[i].z) return true; return false; }
 // gT: where on the line of sight to begin. Seen from the front the crown bulges towards us from the plane at its back.
-void begin() { gCut = (vCut.x | vCut.y) != 0u; if (vG2.z > 1.0) { vec3 q = vPt + vec3(0.0, vGm.x, 0.0); gOdd = odd(q, vGm.y / 1.06, vG2.z - 1.0, vF2.z) - q; gOdd = odd(q - gOdd, vGm.y / 1.06, vG2.z - 1.0, vF2.z) - q + gOdd; } /* where the tree is unlike its picture, unlike.js: the way back, as far as it can be told from the middle of the crown */ if (!gCut) return; float y = (vPt.y + vGm.x) * vF2.w; for (int i = 0; i < 3; i++) { vec4 K = knife(vCut, i); K = gK[i] = vec4(inside(K.xy), K.z / vF2.x, K.w); float s = dot(vPt.xz, K.xy) - 0.6 * K.z, w = -dot(vV.xz, K.xy); if (vG2.z > 0.0 && y < K.w && s > 0.0 && w > 0.05) gT = max(gT, min(s / w, vGm.y)); } }
+void begin() { gCut = (vCut.x | vCut.y) != 0u; if (vG2.z > 1.0) { float R = vGm.y / 1.06, s = floor((vG2.z - 1.0) * 0.5), A = vG2.z - 1.0 - 2.0 * s, k = vF2.w / vF2.x; vec2 l = s > 0.0 ? lee(s / 31.0, vF2.z, vCs) : vec2(0.0); vec3 q = vPt + vec3(0.0, vGm.x, 0.0), p = q; for (int i = s > 0.0 ? 0 : 1; i < 3; i++) { gOdd = blown(odd(p, R, A, vF2.z), R, l, k) - p; p = q - gOdd; } } /* where the tree is unlike its picture, unlike.js: the way back, as far as it can be told from the middle of the crown */ if (!gCut) return; float y = (vPt.y + vGm.x) * vF2.w; for (int i = 0; i < 3; i++) { vec4 K = knife(vCut, i); K = gK[i] = vec4(inside(K.xy), K.z / vF2.x, K.w); float s = dot(vPt.xz, K.xy) - 0.6 * K.z, w = -dot(vV.xz, K.xy); if (vG2.z > 0.0 && y < K.w && s > 0.0 && w > 0.05) gT = max(gT, min(s / w, vGm.y)); } }
 // A picture of 96 pixels closes the finer holes of a crown, and taking it from three sides closes more: measured against the same tree drawn leaf by leaf in the same light, it covered a third too much and sent a fifth too little light. thin(): how much of a texel is really covered. SKY: how much more sky than the picture says.
 const float SKY = 1.3; float thin(float a) { return pow(a, 1.6); }
 vec3 dirOf(vec2 i) { vec2 e = i / ${(VIEWS - 1).toFixed(1)} * 2.0 - 1.0; vec3 n = vec3(e.x + e.y, 0.0, e.x - e.y) * 0.5; n.y = 1.0 - abs(n.x) - abs(n.z); return normalize(n); }

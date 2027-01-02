@@ -6,8 +6,8 @@ import { ROWS } from './table.js';
 export const THIN = 5, FEW = 0.12, SPARE = 1.08;
 
 // A tree and a shoot straight from the list instead of from a Group: tree | row of its model, row of its kind of leaf | shoot | first row of the table, how many
-const HERE = /* glsl */`in uvec4 aS; ${ROWS} vec4 aI0, aI1, aI2; float lopped = 0.0; uvec2 cutB;
-void treeIn() { rows(int(aS.x)); aI0 = placed(); aI1 = vec4(float(aS.y & 0xFFFFu), stretch(), 1.0); aI2 = vec4(shade(), chance(), 0.0); lopped = cleared(); cutB = rowB.zw; }
+const HERE = /* glsl */`in uvec4 aS; ${ROWS} vec4 aI0, aI1, aI2; float lopped = 0.0, bent = 0.0; uvec2 cutB;
+void treeIn() { rows(int(aS.x)); aI0 = placed(); aI1 = vec4(float(aS.y & 0xFFFFu), stretch(), 1.0); aI2 = vec4(shade(), chance(), 0.0); lopped = cleared(); bent = swept(); cutB = rowB.zw; }
 `;
 export const ONE_V = common(HERE) + QR + /* glsl */`
 uniform usampler2D tShoot; uniform sampler2D tLeaf, tKind; uniform vec2 uNear; uniform float uFilm;

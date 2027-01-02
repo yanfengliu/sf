@@ -11,6 +11,7 @@ import { across, cast, cleared, dice, facing, pick, seedAt, seedOf } from './sha
 import { PER, WIDE as ROW, pack } from './table.js';
 import { packed } from './clear.js';
 import { clamp } from './util.js';
+import { broad, shaped, swept, windy } from './unlike.js';
 export const CELL = 48, SPAN = 9, GROUP = 4, WIDE = SPAN * GROUP;
 // Offsets in D for the camera, selection, shadows and culling. The worker
 // sends them with the arrays so each reader knows the shape of its rows.
@@ -32,13 +33,13 @@ export function layout(src, models, { foot = null, bare = null } = {}) {
   const n = start[cells], rows = Math.max(1, Math.ceil(n / ROW)), D = new Float32Array(n * step), C = new Float32Array(n * 4), M = new Uint16Array(n), Y = new Uint16Array(n), G = new Uint32Array(rows * ROW * PER * 4), Gf = new Float32Array(G.buffer), next = start.slice(), one = {}; let c0 = 0;
   for (let i = 0; i < N; i++) {
     const j = c0; if (cuts) c0 += cuts[i]; if (keys[i] === 0xffffffff) continue; const t = list ? src[i] : null, x = t ? t.x : P[i * 2], z = t ? t.z : P[i * 2 + 1], s = t ? of.get(t.id) : K[i * 4], c = kinds[s], from = t ? 0 : K[i * 4 + 1], sd = t ? Math.floor((t.seed ?? i * 0.618 % 1) * 65536) : i < few ? Q[i] : i < own ? seedOf(i) : seedAt(x, z), y = t ? t.y ?? 0 : foot?.[i] ?? 0;
-    const set = c[t ? t.k ?? -1 : (from >> 2) - 1], H = (t ? t.H : Z[i * 2]) ?? (set ?? c[0]).m.H, R = (t ? t.R : Z[i * 2 + 1]) ?? (set ?? c[0]).m.R, q = set ?? pick(c, H, R, sd), m = q.m, hidden = !t && B && (from & 3) === 3 && x > B[0] && z > B[1] && x < B[2] && z < B[3];
+    const set = c[t ? t.k ?? -1 : (from >> 2) - 1], H = (t ? t.H : Z[i * 2]) ?? (set ?? c[0]).m.H, R = (t ? t.R : Z[i * 2 + 1]) ?? (set ?? c[0]).m.R, wind = windy(x, z), blown = set || !wind ? -1 : shaped(ids[s], wind, dice(sd + 1, 4)), q = set ?? (blown < 0 ? null : c.find(o => o.m.k === blown)) ?? pick(c, H, R, sd), m = q.m, hidden = !t && B && (from & 3) === 3 && x > B[0] && z > B[1] && x < B[2] && z < B[3];
     const sy = H / m.H, sx = across(m, H, R), wide = m.R * sx, yaw = t?.yaw ?? facing(q, sd), tint = hues?.[i] ?? 0, j8 = tint ? 0.4 : 1; /* its own shade from the aerial picture (tools/bake/trees/tint.mjs), a little chance besides */
     const hue = (tint ? ((tint >> 4) / 7.5 - 1) * 1.2 : 0) + (dice(sd + 1, 1) * 2 - 1) * q.v[0] * j8, value = (tint ? light[tint & 15] : 1) * (1 + (dice(sd + 1, 2) * 2 - 1) * q.v[1] * j8), seed = dice(sd + 1, 3), lopped = clean[s] && (t ? t.street : (from & 3) === 0 || bare?.[i]) ? Math.min(2.3, H * 0.45) + clean[s] - 2.3 : 0;
     const o = next[keys[i]]++, d = o * step, w = o * 4; let lo = 0, hi = 0; if (t?.cut?.length) [lo, hi] = packed(t.cut); else if (cuts?.[i]) { for (let k = 0; k < cuts[i]; k++) { const u = (j + k) * 3, b = cut[u] | cut[u + 1] << 7 | cut[u + 2] << 14; if (k === 0) lo = b; else if (k === 1) { lo = (lo | b << 21) >>> 0; hi = b >>> 11; } else hi |= b << 10; } }
-    one.x = x; one.y = y; one.z = z; one.yaw = yaw; one.sx = sx; one.sy = sy; one.hue = hue; one.value = value; one.model = m.i; one.seed = seed; one.lopped = lopped; one.hidden = hidden; one.lo = lo; one.hi = hi; pack(G, Gf, o * PER * 4, one);
+    one.x = x; one.y = y; one.z = z; one.yaw = yaw; one.sx = sx; one.sy = sy; one.hue = hue; one.value = value; one.model = m.i; one.seed = seed; one.lopped = lopped; one.hidden = hidden; const bow = one.swept = swept(m.id, wind, H, seed, t ? t.street || t.cut?.length : (from & 3) === 0 || cuts?.[i]), out = broad(wide, H, bow); one.lo = lo; one.hi = hi; pack(G, Gf, o * PER * 4, one);
     D[d + base] = y; D[d + width] = sx; D[d + height] = sy; D[d + order] = sooner(wide * H, hidden); D[d + trim] = value + 4 * Math.round(10 * lopped); D[d + inset] = Math.max(wide, H * 0.5) * 0.7;
-    M[o] = m.i; Y[o] = (Math.round(yaw / (2 * Math.PI) * 32768) & 32767) << 1 | (lo || hi ? 1 : 0); C[w] = x; C[w + 1] = y + H / 2; C[w + 2] = z; C[w + 3] = Math.sqrt(wide * wide + H * H / 4) * 1.05;
+    M[o] = m.i; Y[o] = (Math.round(yaw / (2 * Math.PI) * 32768) & 32767) << 1 | (lo || hi ? 1 : 0); C[w] = x; C[w + 1] = y + H / 2; C[w + 2] = z; C[w + 3] = Math.sqrt(out * out + H * H / 4) * 1.05;
   }
   // Within a cell the biggest come first, so the search for near ones can stop early; each cell knows the sphere around its trees.
   // Reuse one cell's worth of scratch space for the stable sort. Move all four columns together.

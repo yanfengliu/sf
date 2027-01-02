@@ -8,7 +8,7 @@ import { gMaterial } from '../../../engine/materials.js';
 import { compiled } from '../../../engine/common.js';
 import { sees } from '../../../engine/batch.js';
 import { SINGLE, WIDTH, made, single } from './single.js';
-import { unlike } from './unlike.js';
+import { LONG, LOW, TOP, bent, unlike } from './unlike.js';
 import { BOX } from './grow.js';
 import { FEW, ONE_F, ONE_S, ONE_V, SPARE, THIN } from './near.glsl.js';
 import { hex } from './util.js';
@@ -17,6 +17,7 @@ export const LEAVES = 16; // leaves (or pieces of twig) in one instance
 const TIED = new Float32Array([0, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0, -1]); // one more row for each shoot: the twig that ties it to its branch. Where that runs is a matter of the tree, see ONE_V
 const CORNERS = 8, WIDE = 512, SLACK = 0.3, BINS = 48, FILM = 3.4; // SLACK: metres a shoot may lie nearer than the processor thinks (the wind moves it)
 const FAR = { most: 320000, near: 120000, pixel: 0.027, limit: 130, flat: 11, twig: 0.0004 }; // while a film is recorded: pieces at most, of flat leaves and of those with all corners; single leaves as far as a pixel is smaller than `pixel` metres there, but no farther than `limit`; leaves shorter than `flat` pixels are flat; the twigs of a shoot as far as a pixel is smaller than `twig` metres
+const ease = t => t * t * (3 - 2 * t), rise = (y, R) => Math.min(1, y / (1.4 * R)); // the same bend as in blown(), unlike.js
 const nap = () => new Promise(ok => globalThis.requestIdleCallback ? requestIdleCallback(ok, { timeout: 500 }) : setTimeout(ok, 16));
 
 // The outline of a blade in as few corners as hold all of it: a point at the stalk, two cross rows, a point at the tip. lo, hi: where the rows are, k: how much wider than the blade.
@@ -89,10 +90,10 @@ class Crowns {
     const { D, C, M, Y } = F, { step, foot, sx: wide, sy: high } = F.columns, far = this.r + SLACK, sum = this.sum ??= new Uint32Array(BINS); let n = 0; if (up.grown < 1) up.grown = Math.min(1, up.grown + 1 / 60); if (!this.trees.length) return; sum.fill(0); for (const L of lists) { L.bins.fill(0); L.top = 0; }
     for (const i of this.trees) {
       const m = up.lib.models[M[i]], at = up.at[m.S.fol]; if (!at) continue;
-      const P = up.places(m), d = i * step, sx = D[d + wide], sy = D[d + high], y0 = D[d + foot], x0 = C[i * 4], z0 = C[i * 4 + 2], a = (Y[i] >> 1) / 32768 * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), ls = Math.sqrt(0.5 * (sx + sy)), more = (Y[i] & 1 ? 1.5 : 0) + unlike(m.id) * m.R * sx, lim = (far + more) ** 2, frac = m.S.lods?.[0].frac ?? 1, big = (m.S.lods?.[0].scale ?? 1) * ls; // more: a crown that is cut back has moved its shoots, and none is quite like its model
+      const P = up.places(m), d = i * step, sx = D[d + wide], sy = D[d + high], y0 = D[d + foot], x0 = C[i * 4], z0 = C[i * 4 + 2], a = (Y[i] >> 1) / 32768 * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), ls = Math.sqrt(0.5 * (sx + sy)), tall = 2 * (C[i * 4 + 1] - y0), wind = bent(C[i * 4 + 3] / 1.05, tall, m.R * sx), wx = wind * 0.94 * TOP * sy, wz = wind * 0.34 * TOP * sy, more = (Y[i] & 1 ? 1.5 : 0) + unlike(m.id) * m.R * sx + wind * (LONG * m.R * sx + LOW * tall), lim = (far + more) ** 2, frac = m.S.lods?.[0].frac ?? 1, big = (m.S.lods?.[0].scale ?? 1) * ls; // more: a crown that is cut back has moved its shoots, and none is quite like its model
       let from = 0; m.g.counts.forEach((count, v) => {
         const leaf = at[v]; for (let j = from, e = from + Math.ceil(count * frac); j < e; j++) {
-          const px = P[j * 4] * sx, pz = P[j * 4 + 2] * sx, x = x0 + px * c + pz * s, y = y0 + P[j * 4 + 1] * sy, z = z0 - px * s + pz * c, q = (x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2;
+          const px = P[j * 4] * sx, pz = P[j * 4 + 2] * sx, lift = wind && P[j * 4 + 1] > 0 ? P[j * 4 + 1] * ease(rise(P[j * 4 + 1], m.R)) : 0, x = x0 + px * c + pz * s + wx * lift, y = y0 + P[j * 4 + 1] * sy, z = z0 - px * s + pz * c + wz * lift, q = (x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2;
           if (q > lim || n >= this.room || sees(x, y, z, P[j * 4 + 3] * ls * 0.9 + 0.15 + more) < 0) continue; const l = this.d[n] = Math.min(far, Math.sqrt(q)); let skip = 0, rows = leaf.n, small = 0;
           if (fine) { const long = leaf.size * P[j * 4 + 3] * big / (pix * Math.max(l, 0.1)); if (long < FAR.flat) { small = 1; if (l * pix > FAR.twig * 20) skip = leaf.twigs; rows = leaf.twigs - skip + 1 + Math.min(leaf.leaves, Math.ceil(Math.min(1, Math.max(FEW, (long / THIN) ** 2)) * SPARE * leaf.leaves)); } }
           const pieces = Math.ceil(rows / LEAVES), b = Math.min(BINS - 1, Math.floor(l / far * BINS)); this.tree[n] = i; this.shoot[n] = m.rec + j; part[n * 2] = leaf.first + skip; part[n * 2 + 1] = rows | small << 31; K[n++] = leaf; sum[b] += pieces; lists[small].bins[b] += pieces;
