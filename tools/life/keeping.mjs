@@ -3,7 +3,7 @@
 //   node tools/life/keeping.mjs [--day 190]
 import fs from 'node:fs'; import path from 'node:path'; import assert from 'node:assert/strict';
 import { ROOT, args, memory } from './open.mjs'; import { lights } from './lights.mjs'; import { unpack } from '../bake/pack.mjs';
-import { sheetsNear } from '../../src/world/sheets.js'; import { Stream, PIECE } from '../../src/world/life/stream.js'; import { Kept, apart } from '../../src/world/life/kept.js'; import { keptFree, standing } from '../../src/app/film/free.js';
+import { sheetsNear } from '../../src/world/sheets.js'; import { Stream, PIECE } from '../../src/world/life/stream.js'; import { Kept, apart } from '../../src/world/life/kept.js'; import { keptFree, standing } from '../../src/app/film/free.js'; import { onRoad, shownOf, sizeOf } from '../../src/app/film/road.js'; import { Driving } from '../../src/world/life/driving.js'; import { Cabs } from '../../src/world/life/cabs.js';
 const LIFE = path.join(ROOT, 'public/world/life'), read = f => unpack(fs.readFileSync(path.join(LIFE, f))), has = f => fs.existsSync(path.join(LIFE, f)), hyp = Math.hypot;
 
 { // the measure by itself
@@ -18,6 +18,13 @@ const LIFE = path.join(ROOT, 'public/world/life'), read = f => unpack(fs.readFil
   assert.equal(got.length, 3); assert.deepEqual(got[0], { line: [[3, 4]], r: 2, until: 1006 }); assert.ok(got[1].line.at(-1)[0] <= 2.01 && got[2].line[0][0] >= 3.99 && got[2].until === 1003);
   const here = standing({ a: { kind: 'person', at: [1, '~0', 2], from: -8 }, b: { kind: 'person', walk: [[0, 0], [20, 0]], t: 0, started: 5, pace: 1 }, c: { kind: 'dogs', list: [{ dog: 'corgi', at: [7, 7] }] }, d: { kind: 'van', path: [] } }, { length: 4, until: t => 1000 + Math.max(0, t) });
   assert.deepEqual(here[0], [1, 2, 992, 1004.5]); const way = here.filter(q => q[1] === 0); assert.ok(way.length > 5 && way.every(q => q[3] - q[2] < 2.5 && q[0] > 0 && q[0] < 15)); const mid = way.reduce((a, q) => Math.abs((q[2] + q[3]) / 2 - 1002) < Math.abs((a[2] + a[3]) / 2 - 1002) ? q : a); assert.ok(Math.abs(mid[0] - 7.5) < 0.5, 'two seconds later, two and a half metres on'); assert.equal(here.filter(q => q[0] === 7).length, 1);
+}
+
+{ // a bicycle and a truck of a film: told to the page second by second, the front wheel where it is, and gone when the film is over
+  const way = w => ({ at: [3 * w, 0, 50], ahead: [1, 0, 0] }), [row] = onRoad([{ ...sizeOf('bicycle'), rail: false, path: way }], 6, { step: 0.1, before: 12 }), Y = new Driving({ wheels: true }); Y.region = () => {}; Y.live = true; Y.R = { list: [] }; Y.off = 990; Y.show([{ ...shownOf({ kind: 'bicycle', who: 'x' }), ...row, who: 5 }]);
+  let states = 0, last = null; for (let T = 0; T < 24; T += 0.1) { const o = Y.begin(T, 0, 50, null); for (const c of Y.shown) Y.plays(c, T, 0.1); if (!states && o.n) { assert.deepEqual(o.come.map(q => q.slice(0, 3)), [[0, -1, 0]]); assert.equal(o.buses[0].model, 'bicycle'); } if (o.n) { states++; const [slot, , x, z, rx, rz] = o.states; assert.equal(slot, 0); assert.ok(Math.abs(z - 50) < 1e-3 && x > rx && Math.abs(hyp(x - rx, z - rz) - Y.shown[0].wb) < 1e-3); if (last !== null) assert.ok(Math.abs(x - last - 0.3) < 0.02, `${x - last}`); last = x; } if (o.go.length) { assert.equal(o.go[0][0], 0); states = -states; break; } }
+  assert.ok(states < -170 && states > -190, `${states} states`); assert.equal(new Cabs({}, {}, Y).rider(Y.shown[0]).body, 5); assert.ok(sizeOf('stepvan').L > 8 && sizeOf('bicycle').W < 0.8 && sizeOf('van').L === 5.6);
+  Y.show([{ ...shownOf({ kind: 'ebike' }), ...row, who: 1 }]); let n = 0; for (let T = 0; T < 1; T += 0.1) { const o = Y.begin(T, 0, 50, null); for (const c of Y.shown) Y.plays(c, T, 0.1); n += o.n; } assert.ok(n >= 9); Y.show([]); assert.equal(Y.begin(2, 0, 50, null).go.length, 1, 'the page hears of it');
 }
 
 const PLACES = [
