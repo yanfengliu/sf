@@ -10,5 +10,9 @@ export const LAND = [
   // the face of the cut between the road to the bridge and the track along the water
   [[-5266, -2716], [-5250, -2712], [-5240, -2722], [-5240, -2750], [-5249, -2778], [-5252, -2830], [-5252, -2900], [-5251, -2962], [-5276, -2962], [-5276, -2760]],
 ];
+// Where people have built on it (the walk, the terrace and the house of the fog signal station, regions/headlands/lime-point.js): there the ground keeps the surveyed height, without the relief of rock.js.
+export const BUILT = [[[-5221.4, -2684.6], [-5219.6, -2685.4], [-5206.3, -2668.8], [-5202.9, -2664.2], [-5194.4, -2662], [-5191.6, -2656], [-5190, -2642], [-5187.5, -2628.5], [-5192, -2627.3], [-5196, -2634], [-5199.6, -2640], [-5204.4, -2661.6], [-5209.2, -2669]]];
+// Where sea birds sit and the rock is white with it: x, z, metres around, height from which on.
+export const PERCH = [[-5189.5, -2624.5, 6, 3.2], [-6021, -2721, 13, 3.5], [-5200, -2668, 7, 3.5]];
 // Rocks in the water that the survey has drowned in its level sheet: x, z, length, width, direction of the length in degrees from east to south, height over the sea. Measured in the aerial pictures.
 export const STACKS = [[-6021, -2721, 24, 15, 35, 6.5], [-6003, -2717, 9, 5, 10, 2.2], [-5999, -2724, 4, 3, 0, 1.2], [-5276, -2617, 11, 4.5, -8, 1.6], [-5265, -2617.5, 8, 4, 12, 1.3]];

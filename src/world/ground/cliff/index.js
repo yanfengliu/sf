@@ -12,7 +12,7 @@ import { surfMaterial, surfMesh } from './surf.js';
 import { REACH as GROWN, scrub } from './scrub.js';
 import { CELLS, FINE, LEVELS, height, inside, survey } from './survey.js';
 
-const REACH = [24, 75, 300, 650, 1600, 1e9]; // metres: how far from the eye each size of patch is used on level ground
+const REACH = [18, 52, 190, 430, 1150, 1e9]; // metres: how far from the eye each size of patch is used on level ground
 const { x0: X0, z0: Z0, w: W, h: H } = BOX, { min, max, hypot } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // The survey, worked out by a helper; where there is none the page does it itself.
@@ -30,7 +30,7 @@ export class Cliff {
   async take(d) {
     const o = await worked({ low: d.low, unit: d.unit, h: d.data.h.array, edge: d.data.edge.array, cover: d.data.cover.array }), { curve, edge, at, lo, hi, close, ours } = o; Object.assign(this, { curve, edge, at, lo, hi, close, ours, shore: o.shore, brush: o.brush });
     const mips = t => Object.assign(t, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 4, unpackAlignment: 1, needsUpdate: true }), plain = (a, w, h, f, t) => Object.assign(new THREE.DataTexture(a, w, h, f, t), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: 1, needsUpdate: true }), rgba = a => ({ value: spend(mips(new THREE.DataTexture(a, W, H, THREE.RGBAFormat, THREE.UnsignedByteType))) });
-    return { tRise: { value: dataTexture(curve, W, H, THREE.RedFormat, THREE.FloatType) }, tSkin: rgba(o.skin), tCover: rgba(o.cover), tEdge: { value: Object.assign(plain(edge, W / 2, H / 2, THREE.RedFormat, THREE.ByteType), { internalFormat: 'R8_SNORM' }) }, tNear: { value: plain(o.near, W / 8, H / 8, THREE.RedFormat, THREE.UnsignedByteType) }, uReach: { value: REACH } };
+    return { tRise: { value: plain(curve, W, H, THREE.RedFormat, THREE.FloatType) }, tSkin: rgba(o.skin), tCover: rgba(o.cover), tEdge: { value: Object.assign(plain(edge, W / 2, H / 2, THREE.RedFormat, THREE.ByteType), { internalFormat: 'R8_SNORM' }) }, tNear: { value: plain(o.near, W / 8, H / 8, THREE.RedFormat, THREE.UnsignedByteType) }, uReach: { value: REACH } };
   }
   build(mat) {
     const I = new Uint16Array(CELLS * CELLS * 6); let e = 0; for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) { const p = j * (CELLS + 1) + i, d = p + CELLS + 1; if ((i ^ j) & 1) I.set([p, d, p + 1, p + 1, d, d + 1], e); else I.set([p, d, d + 1, p, d + 1, p + 1], e); e += 6; } const geo = new THREE.BufferGeometry(); geo.setIndex(new THREE.BufferAttribute(I, 1));
@@ -42,8 +42,10 @@ export class Cliff {
       if (l) { const r = REACH[l - 1] * zoom * close[i], dx = max(X - eye.x, 0, eye.x - X - s), dz = max(Z - eye.z, 0, eye.z - Z - s), dy = max(a - eye.y, 0, eye.y - b); if (dx * dx + dy * dy + dz * dz < r * r) { for (let k = 0; k < 4; k++) visit(l - 1, x * 2 + (k & 1), z * 2 + (k >> 1)); return; } } G.put(0, l << 16 | z << 9 | x, 1); };
     const s = FINE << LEVELS - 1; for (let z = 0; z < H / s; z++) for (let x = 0; x < W / s; x++) visit(LEVELS - 1, x, z); G.end();
   }
-  main(cam) { const t = frame.uTime.value, dt = clamp(t - (this.then ?? t), 0, 0.1); this.then = t; if (this.shown < 1) this.shown = min(1, this.shown + dt / TURN); else if (!this.growing) this.grow(); else if (this.wood && this.wood.reach < GROWN) this.wood.reach = min(GROWN, this.wood.reach + dt * (60 + this.wood.reach)); this.uShow.value = this.shown; aim(cam); this.zoom = clamp(Math.tan(25 * Math.PI / 180) / Math.tan(cam.fov * Math.PI / 360), 1, 4); this.fill(this.view, cam.position, this.zoom); }
-  shadow(cam, eye) { const n = this.engine.shadows.cams.indexOf(cam), G = this.casts[max(n, 0)]; this.casts.forEach(g => { g.visible = false; }); aim(cam); this.fill(G, eye, this.zoom || 1); }
+  main(cam) { const t = frame.uTime.value, dt = clamp(t - (this.then ?? t), 0, 0.1); this.then = t; if (this.shown < 1) this.shown = min(1, this.shown + dt / TURN); else if (!this.growing) this.grow(); else if (this.wood && this.wood.reach < GROWN) this.wood.reach = min(GROWN, this.wood.reach + dt * (60 + this.wood.reach)); this.uShow.value = this.shown; if (this.away(cam)) { this.view.visible = false; return; } this.zoom = clamp(Math.tan(25 * Math.PI / 180) / Math.tan(cam.fov * Math.PI / 360), 1, 4); this.fill(this.view, cam.position, this.zoom); }
+  shadow(cam, eye) { const n = this.engine.shadows.cams.indexOf(cam), G = this.casts[max(n, 0)]; for (const g of this.casts) g.visible = false; if (!this.away(cam)) this.fill(G, eye, this.zoom || 1); }
+  // Is none of it in the picture? Most of the city never sees these cliffs.
+  away(cam) { aim(cam); return sees(X0 + W / 2, 70, Z0 + H / 2, hypot(W, H, 200) / 2) < 0; }
   // Metres from the outline, more than nothing inside. -99 outside the box.
   inside(x, z) { return inside(this.edge, x, z); }
   // Height of the ground for somebody who walks here, null where it is not ours.

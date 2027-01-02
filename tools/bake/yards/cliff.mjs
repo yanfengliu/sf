@@ -3,7 +3,7 @@
 // Shape: the laser survey of 2018, flown at low tide, so the rocks that the sea covers now and then are in it (data/work/raster: dem_E1 every metre, dem_gate every two). Under the sea, where it ends, the ground goes on falling.
 // Cover: the aerial pictures of 2022, by day and in the infrared. They were taken in the morning with the sun in the east south east; its light and shade are taken out of them, for this coast lies in the afternoon sun.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import sharp from 'sharp';
-import { pack } from '../pack.mjs'; import { BOX, LAND, SEA, STACKS } from '../../../src/world/ground/cliff/place.js';
+import { pack } from '../pack.mjs'; import { BOX, BUILT, LAND, SEA, STACKS } from '../../../src/world/ground/cliff/place.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..'), RASTER = path.join(ROOT, 'data/work/raster'), { x0: X0, z0: Z0, w: W, h: H } = BOX, N = W * H, { min, max, hypot, sqrt, exp, round, floor, sin, cos, PI } = Math;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, ease = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, pic = process.argv.includes('--pic') ? process.argv[process.argv.indexOf('--pic') + 1] : null;
 
@@ -28,6 +28,7 @@ for (const [x, z, l, b, turn, top] of STACKS) { const c = cos(turn * PI / 180), 
 
 // ---- metres from the outline of this ground, more than nothing inside it
 const ring = new Float32Array(N).fill(-99); for (const P of LAND) for (let k = 0; k < H; k++) for (let i = 0; i < W; i++) { const x = X0 + i + 0.5, z = Z0 + k + 0.5; let inside = false, d = 1e9; for (let a = 0, b = P.length - 1; a < P.length; b = a++) { const [ax, az] = P[a], [bx, bz] = P[b]; if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside; const ux = bx - ax, uz = bz - az, t = clamp(((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz), 0, 1); d = min(d, hypot(x - ax - ux * t, z - az - uz * t)); } const o = k * W + i; ring[o] = max(ring[o], inside ? d : -d); }
+for (const P of BUILT) for (let k = 0; k < H; k++) for (let i = 0; i < W; i++) { const o = k * W + i, x = X0 + i + 0.5, z = Z0 + k + 0.5; if (ring[o] < 0.4 || P.every(p => hypot(p[0] - x, p[1] - z) > 40)) continue; let inside = false, d = 1e9; for (let a = 0, b = P.length - 1; a < P.length; b = a++) { const [ax, az] = P[a], [bx, bz] = P[b]; if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside; const ux = bx - ax, uz = bz - az, t = clamp(((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz), 0, 1); d = min(d, hypot(x - ax - ux * t, z - az - uz * t)); } ring[o] = min(ring[o], 0.4 + 5.5 * (inside ? 0 : d)); } // level where something is built, all rock again a good metre beside it
 
 // ---- the pictures, averaged over each metre, in linear light
 const lin = Float32Array.from({ length: 256 }, (_, v) => v <= 10 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
@@ -42,6 +43,8 @@ for (let k = 0; k < H; k++) for (let i = 0; i < W; i++) { const o = k * W + i, l
 const trust = new Float32Array(N); for (let o = 0; o < N; o++) trust[o] = h[o] < 1.2 ? 0 : 0.02 + ease(0.12, 0.45, sunny[o]); for (let k = 0; k < H; k++) for (let i = 0; i < W; i++) { const x = X0 + i, z = Z0 + k; if (x > -5302 && x < -5226 + (z + 2976) * 0.02) trust[k * W + i] = 0.001; }
 // How dark or light a spot is against the nine metres around it, and how red against green: both hold whatever the light was. The colours themselves are those of the rocks and plants there (rock.js), not of that morning.
 const L = R.map((v, o) => (0.3 * v + 0.55 * G[o] + 0.15 * B[o]) / light[o]), near = blur(L, 0.6, trust), wide9 = blur(L, 9, trust), much = blur(trust, 1.2), tone = near.map((v, o) => 0.5 + 0.5 * clamp(Math.log2(v / max(wide9[o], 1e-4)), -1, 1) * ease(0.05, 0.4, much[o])), red = blur(R, 1.1, trust), grn = blur(G, 1.1, trust), blu = blur(B, 1.1, trust), warm = red.map((v, o) => v / max(grn[o], 1e-4));
+// Under the roadway no picture shows the ground: red brown, as photographs from the water have it. The rock of Lime Point is rusty, most of all at its tip and on the side towards the strait
+for (let k = 0; k < H; k++) for (let i = 0; i < W; i++) { const o = k * W + i, x = X0 + i, z = Z0 + k; if (trust[o] === 0.001) warm[o] = 1.15; if (x > -5224 && z > -2684) { const t = ease(-5225, -5214, x) * ease(-2686, -2674, z), west = ease(3, -3, (x + 5202) - (z + 2653) * 0.25); warm[o] += (1.14 + 0.26 * max(west, ease(-2640, -2630, z)) + 0.10 * sin(x * 0.9 + 2 * sin(z * 0.4)) * sin(z * 0.7 + x * 0.3) - warm[o]) * t; } }
 
 // ---- what grows. Leaves are bright in the infrared; old brush is grey, but it is dark and grainy and stands on slopes that are not too steep
 const green = blur(leaf, 1.3, trust), steep = new Float32Array(N), calm = blur(h, 5), rugged = new Float32Array(N); { const [sx, sz] = slopes(blur(h, 2)); for (let o = 0; o < N; o++) steep[o] = hypot(sx[o], sz[o]); for (let o = 0; o < N; o++) rugged[o] = Math.abs(h[o] - calm[o]); } const crag = blur(rugged, 2.2);
