@@ -76,7 +76,7 @@ Drawn at rest: x to the right as seen from the drive, z towards the drive, 0 on 
 
 **Guesses.** East side below the balustrade (plain brick with shallow arches: only the scan shows it), north front, everything behind doors and windows, louvres and bell in the bell tower (left empty).
 
-**Weak.** Doors without panels in relief; the wreath over the side door has garlands instead of its two cherubs; windows without their pictures; the capitals of the drum's strips are plain blocks except on the three gabled fronts. 238,000 triangles near by, close to the limit.
+**Weak.** Doors without panels in relief; the wreath over the side door has garlands instead of its two cherubs; windows without their pictures; the capitals of the drum's strips are plain blocks except on the three gabled fronts. 242,000 triangles near by, close to the limit of 250,000: its bases, capitals and balusters are the `light` ones of `kit.js`; whoever refines those shared parts runs `tools/landmark.mjs richmond` for the whole region.
 
 ## Temple Emanu-El (-3528, 1590), 1926
 
