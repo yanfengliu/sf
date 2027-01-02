@@ -5,8 +5,8 @@ const { abs } = Math, copy = S => ({ L: S.L.slice(), R: S.R.slice() });
 function gainOf(before, after) { const g = new Float32Array(LEN); let k = 1; for (let i = 0; i < LEN; i++) { const a = before.L[i], b = before.R[i]; if (abs(a) > abs(b) ? abs(a) > 1e-5 : abs(b) > 1e-5) k = abs(a) > abs(b) ? after.L[i] / a : after.R[i] / b; g[i] = k; } return g; }
 const apply = (S, g) => { for (const x of [S.L, S.R]) for (let i = 0; i < LEN; i++) x[i] *= g[i]; return S; };
 export const COLOUR = [['hp', 27, 0, 0.7], ['low', 90, 0.5], ['peak', 300, -0.6, 0.8], ['peak', 1100, -1.4, 0.6], ['peak', 4800, 1.2, 0.8], ['high', 9000, 1]];
-// The whole by bars, in decibels: the court of the Legion is quieter, so that the bridge can be wide
-const WAY = [[1, 0], [27.9, 0], [28, -2.2], [29, -1.8], [29.9, -0.4], [30, 0.3], [33, 0.3]];
+// The whole by bars, in decibels: the high-rise, the zoo and the court of the Legion step back, so that what follows can arrive; the drop out of the window and the landing of the wave stand above what was before them
+const WAY = [[1, 0], [6.5, 0], [7, 1], [8, 0.8], [9, 0], [11.9, 0], [12, -1.8], [13.7, -1.6], [14, 0.2], [16.9, 0], [17, -1], [19.9, -0.8], [20, 0.2], [21.8, 0], [22, -1.5], [22.9, 0], [23, 1.4], [24, 0.8], [25, 0.5], [27.9, 0.2], [28, -2.4], [29, -2], [29.9, -0.4], [30, 1], [33, 1]];
 export function master(stems, { loud = LOUD, top = TOP } = {}) {
   const names = Object.keys(stems), sum = () => { const S = stereo(); for (const k of names) mixIn(S, stems[k]); return S; }; for (const k of names) { eq(stems[k], ...COLOUR); let j = 1; for (let i = 0; i < LEN; i++) { const b = 1 + i / BAR; while (b >= WAY[j][0]) j++; const [a, p] = WAY[j - 1], [c, q] = WAY[j], g = 10 ** ((p + (q - p) * (b - a) / (c - a)) / 20); stems[k].L[i] *= g; stems[k].R[i] *= g; } }
   const end = secs(1.1); for (const k of names) for (const x of [stems[k].L, stems[k].R]) { for (let i = LEN - end; i < LEN; i++) x[i] *= 1 - ease((i - LEN + end) / (end - secs(0.02))); } // gone at 60.0

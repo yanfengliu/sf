@@ -1,20 +1,37 @@
 // The strings, twice: a section of players as on the records of the seventies, for runs, stabs and the high line; and the string machine of the same years, for the cushion below.
-import { RATE, SIX, LEN, TAU, clamp, dice, ease, eq, hz, secs, stereo } from '../core.mjs';
+import { RATE, SIX, LEN, TAU, clamp, dice, ease, eq, fold, hz, modes, put, secs, stereo } from '../core.mjs';
 const { max, min, sin, cos, exp, floor, ceil, PI, sqrt, abs } = Math;
 
 // One round of a saw with as many overtones as there is room for below 15 kHz
 const TABLES = new Map(), SIZE = 4096; function saw(f, roof = 15000) { const h = max(1, floor(roof / f)); let t = TABLES.get(h); if (!t) { t = new Float32Array(SIZE + 1); for (let k = 1; k <= h; k++) { const a = 1 / k * (1 - 0.6 * (k / (h + 1)) ** 2), w = TAU * k / SIZE; for (let i = 0; i <= SIZE; i++) t[i] += a * sin(w * i); } for (let i = 0; i <= SIZE; i++) t[i] *= 0.55; TABLES.set(h, t); } return t; }
 
-// A group of players on one note. Each has a fiddle slightly off, a hand that sways at its own pace, a place on the stage, and comes in a hair before or after the others.
-// o: len (sixteenths), short: a bow that bounces, from: a semitone distance to slide from, swell: how much it grows until its end
-export function section(out, at, m, v, o = {}) {
-  const many = o.many ?? 8, len = (o.len ?? 4) * SIX / RATE, f = hz(m), t = saw(f), rise = o.short ? 0.016 : o.rise ?? 0.06, gone = o.short ? 0.07 : 0.11, { L, R } = out;
-  for (let p = 0; p < many; p++) { const d = dice(`s${m}.${at}.${p}`), q = dice(`player${p}`), own = q.gauss() * 4.5 + d.gauss() * 2, rate = 5.3 + 0.9 * q(), sway = (o.short ? 4 : 11 + 4 * q()), ph = q() * TAU, late = q.gauss() * 0.007 + d.gauss() * 0.003, i0 = at + secs(late), n = secs(len + gone), pan = clamp(((p + 0.5) / many * 2 - 1) * 0.85), a = (pan + 1) * PI / 4, l = cos(a), r = sin(a), g = v / sqrt(many) * 0.42; let x = d() * SIZE;
-    for (let i = 0; i < n;) { const e = min(n, i + 32), s = i / RATE, env = (1 - exp(-s / rise * 2.2)) * (s > len ? exp(-(s - len) / gone * 3.2) : 1) * (o.short ? exp(-s / 0.35) : 1) * (1 + (o.swell ?? 0) * min(1, s / len)), c = own + sway * ease((s - 0.1) / 0.22) * sin(TAU * rate * s + ph) + (o.from ?? 0) * 100 * (1 - ease(s / 0.09)), w = f * 2 ** (c / 1200) / RATE * SIZE, gl = g * env * l, gr = g * env * r; for (; i < e; i++) { const k = x | 0, y = t[k] + (t[k + 1] - t[k]) * (x - k), j = i0 + i; if (j >= 0 && j < L.length) { L[j] += y * gl; R[j] += y * gr; } x += w; if (x >= SIZE) x -= SIZE; } } }
-  return out;
+// ---- fourteen players. Each keeps one fiddle, one chair and one way of playing through the whole song; that they never quite agree is what makes a section of them.
+const MANY = 14, CHAIRS = Array.from({ length: MANY }, (_, p) => { const d = dice(`player${p}`); return { pan: ((p + 0.5) / MANY * 2 - 1) * 0.88, off: d.gauss() * 3.2, rate: d.between(5.1, 6.3), sway: d.between(11, 21), late: d.gauss() * 0.006, wait: d.between(0.07, 0.2), hair: d.between(0.75, 1.3), edge: d.between(0.25, 0.75), phase: d() * TAU }; });
+const SPREAD = Array.from({ length: MANY }, (_, i) => i).sort((p, q) => (p * 0.618034) % 1 - (q * 0.618034) % 1); // any few of them next to each other in this list sit all over the stage
+// How strongly a violin answers over the frequencies, in decibels: the air in the box at 276 hertz, the body as a whole at 455 and 541, a hollow, the hill between 2 and 3 thousand where the bridge itself swings, then down
+const ANSWER = [[150, -32], [230, -14], [276, 1], [340, -8], [405, -4], [455, 3], [541, 4], [660, -3], [900, -2], [1200, -6], [1600, -5], [2000, -2], [2500, 2], [3100, 1], [3800, -4], [5000, -9], [7000, -15], [10000, -24], [15000, -38]];
+const answer = f => { for (let i = 1; i < ANSWER.length; i++) if (f < ANSWER[i][0]) { const [a, p] = ANSWER[i - 1], [b, q] = ANSWER[i]; return p + (q - p) * max(0, Math.log(f / a) / Math.log(b / a)); } return -60; };
+// What one fiddle makes of a click at its bridge: 190 tones of wood, each fiddle its own. A swaying finger drives every overtone up and down these hills, and each at its own pace: that is the life in the sound of a violin
+function wood(p) { const d = dice(`fiddle${p}`), n = secs(0.2), M = [[276, 14], [405, 26], [455, 34], [541, 36]].map(([f, q]) => [f * d.near(1, 0.03), q]); for (let f = 640; f < 13500; f += d.between(16, 86) * (1 + f / 20000)) M.push([f, d.between(24, 54)]); const x = modes(new Float32Array(n), M.map(([f, q]) => { const t = 2.2 * q / f; return [f, 10 ** ((answer(f) + clamp(4.5 * d.gauss(), -12, 7)) / 20) / t * d.sign() * 0.001, t, d() * TAU]; })); let e = 0; for (const v of x) e += v * v; const g = 1 / sqrt(e); for (let i = 0; i < n; i++) x[i] *= g * (i < 6 ? i / 6 : 1); return x; }
+const HAIR = (() => { const d = dice('hair'), x = new Float32Array(1 << 19); let p = 0; for (let i = 0; i < x.length; i++) { const w = d() * 2 - 1; x[i] = (w - 0.55 * p) * 1.1; p = w; } return x; })();
+// One player, one note, into the player's own track. short: a stroke that leaves the string at once; slur: the bow goes on, only the finger changes; rise: seconds; swell: how much it grows until its end; fall: semitones it slides down at the end
+function bow(y, at, m, v, p, o) {
+  const P = CHAIRS[p], d = dice(`n${m}.${at}.${p}`), f = hz(m), t = saw(f, 15000), u = saw(f, 3400), len = (o.len ?? 4) * SIX / RATE + (o.slur ? 0.012 : 0), short = o.short && !o.slur, rise = o.slur ? 0.014 : short ? 0.011 : o.rise ?? 0.06, gone = short ? 0.085 : o.slur ? 0.03 : 0.12, i0 = at + secs(P.late * (o.slur ? 1.3 : short ? 0.7 : 1.5) + d.gauss() * (short ? 0.003 : 0.005)), n = secs(len + gone), off = P.off + d.gauss() * (short || o.slur ? 5 : 2.5), sway = short || o.slur ? 0 : P.sway * d.between(0.8, 1.2), rate = P.rate * d.near(1, 0.04), scoop = short ? 14 : o.slur ? 0 : 9, drift = d.between(0.5, 1.1), q = d() * TAU;
+  let x = d() * SIZE, h = Math.floor(d() * (HAIR.length - n - 8)); if (h < 0) h = 0;
+  for (let i = 0; i < n;) {
+    const e = min(n, i + 32), s = i / RATE, over = s > len ? exp(-(s - len) / gone * 3.4) : 1, env = (1 - exp(-s / rise * 2.2)) * over * (short ? exp(-s / 0.3) : 1) * (1 + (o.swell ?? 0) * min(1, s / len)) * (1 + 0.07 * sin(TAU * drift * s + q)), k = sway * ease((s - P.wait) / 0.22) * (1 + 0.25 * sin(TAU * 0.6 * s + q)), c = off - scoop * exp(-s / 0.028) + k * sin(TAU * rate * s + P.phase + 0.5 * sin(TAU * 0.9 * s + q)) - (o.fall ?? 0) * 100 * ease((s - len + 0.13) / 0.2), w = f * 2 ** (c / 1200) / RATE * SIZE;
+    const b = clamp(P.edge * (0.45 + 0.75 * v * min(1.3, env))), g = v * env, air = g * (o.slur ? 0.05 : 0.055 + (short ? 0.34 : 0.2) * exp(-s / (short ? 0.02 : 0.045))) * P.hair;
+    for (; i < e; i++) { const j = i0 + i, a = x | 0, r = x - a, z = u[a] + (u[a + 1] - u[a]) * r, l = t[a] + (t[a + 1] - t[a]) * r; if (j >= 0 && j < y.length) y[j] += (z + (l - z) * b) * g + HAIR[h + i] * air * (0.45 + 1.4 * exp(-x * (9 / SIZE))); x += w; if (x >= SIZE) x -= SIZE; }
+  }
 }
-// The wooden bodies and the hair on the string
-export const fiddles = S => eq(S, ['hp', 190], ['peak', 290, 3, 1.4], ['peak', 480, 2.5, 1.5], ['peak', 1050, 1.5, 1.4], ['peak', 1700, -3, 1.2], ['peak', 2700, 3, 1.1], ['lp', 7800, 0, 0.6]);
+// The whole section. notes: [{ at, m, v, few: how many players, … }]; who begins together shares the players out, the upper voice gets most of them
+export function section(notes) {
+  const Y = CHAIRS.map(() => null), free = CHAIRS.map(() => -1e9), out = stereo(), L = [...notes].sort((a, b) => a.bar - b.bar || a.pos - b.pos || b.m - a.m), SHARE = { 1: [14], 2: [8, 6], 3: [6, 4, 4], 4: [5, 3, 3, 3] };
+  for (let i = 0; i < L.length;) { let e = i; while (e < L.length && L[e].bar === L[i].bar && L[e].pos === L[i].pos) e++; const G = L.slice(i, e), S = SHARE[G.length]; G.forEach((n, k) => { const many = n.few ?? S[k], who = SPREAD.filter(p => free[p] <= n.at + 900).slice(0, many); for (const p of who) { free[p] = n.at + n.len * SIX; bow(Y[p] ??= new Float32Array(LEN), n.at, n.m, n.v / sqrt(who.length) * 0.5, p, n); } }); i = e; }
+  Y.forEach((y, p) => { if (y) put(out, fold(y, wood(p), 0, LEN), 0, 1, CHAIRS[p].pan); }); return out;
+}
+// The engineer's hand on the section
+export const fiddles = S => eq(S, ['hp', 200], ['peak', 420, -1.5, 1], ['peak', 3000, -1, 0.8], ['high', 6500, 2]);
 
 // The string machine: one saw per key, an octave above it the same, and three delay lines that wander slowly and quickly, a third of a turn apart. That, and nothing else, made the sound.
 export function keys(y, at, m, v, { len = 16, rise = 0.22, gone = 0.35, upper = 0.5 } = {}) { const n = secs(len * SIX / RATE + gone), hold = len * SIX / RATE; for (const [k, g] of [[1, 1], [2, upper]]) { const f = hz(m) * k, t = saw(f, 11000), w = f / RATE * SIZE; let x = (at * w) % SIZE; if (x < 0) x += SIZE; for (let i = 0; i < n && at + i < y.length; i++) { const s = i / RATE, env = s < hold ? 1 - exp(-s / rise * 2.3) : (1 - exp(-hold / rise * 2.3)) * exp(-(s - hold) / gone * 4), j = x | 0; y[at + i] += (t[j] + (t[j + 1] - t[j]) * (x - j)) * env * g * v * 0.2; x += w; if (x >= SIZE) x -= SIZE; } } return y; }
