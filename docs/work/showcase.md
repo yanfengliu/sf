@@ -1,16 +1,47 @@
-# The showcase film: one minute of San Francisco
+# The showcase films
 
-Ten calm shots, exactly 60.0 seconds, 3840x2160, 60 pictures a second, cut to the bars of an upbeat song. Every shot is a film file of its own in `films/minute/`. `node tools/film/minute.mjs` makes, prints, checks and lists them, and `tools/filmtest.mjs` keeps the rules below. How films work is in [film.md](film.md), song and sounds are in [sound.md](sound.md), the light worked out with rays is in [rays.md](rays.md).
+On 1 January 2027 the owner settled on two videos. The first is one unbroken flight of 70 seconds and is being made now. The second shows the places that this flight cannot reach. How films work is in [film.md](film.md), sounds are in [sound.md](sound.md), the light worked out with rays is in [rays.md](rays.md).
 
 ## What the owner asked for
 
 - 30 December 2026: "a 1 min video showcasing the city, with extraordinary details in every single frame", passing through cars and people's homes.
 - On the way: "the camera movement to be smooth. We should give people time to comprehend what is happening." "Just a normal speed video, no birds, just the camera flying through the city." No zoom, no slow motion, no laugh. "When going through the trolley it should be confident and straightforward." "It is a good idea to start inside an apartment and moving out to the city, but the actions inside the apartment seem suddenly triggered when the camera is close." "For that particular apartment, make chinese people live in it." "The cloth physics need to be perfect." "grandma shouldnt be aware of the camera." "All the buildings visible in the final video have extremely high quality realism and visual presentation."
 - 1 January 2027: "dont fly over chinatown. Pick something else." "Legion of honor, de young, palace of fine arts fountain, SF zoo, downtown highrise, seaside park, etc." "The film should be strictly 1 min, and the camera flight path should always be smooth and stable." "4k rendering this time." "Need ray tracing." "Also fix texture everywhere and make it look realistic." "The video should be paired with a song and synced to its beats and pockets if possible, without looking jerky." "Song should be upbeat."
+- The same day, about the first of two videos: "No it needs to be one continuous shot." "If you want to transition you should fly the camera there smoothly." "Joe Hisaishi, ask me why, from 2:13 to 3:23." "So make the video 70 seconds." "You are flying right through palace of fine arts. Camera should not collide with anything." "Ok maybe we need 2 videos, just focus on the first one for now." "Let's get the 70s video really good."
 
-The places lie up to ten kilometres apart, so one unbroken flight cannot reach them all calmly within a minute. Hence ten shots with clean cuts.
+## First video: San Francisco in one breath
 
-## Ten shots
+One shot of exactly 70.0 seconds at the city's own speed through one lens of 23 mm, on Friday, 25 September 2026, the day of the Mid-Autumn Festival. The light runs from 16:42 to sunset at 18:43. `tools/film/one.mjs` holds the whole way as rows of places and writes `films/one.json`; with `--table` it prints place, speed and turning for every second.
+
+| Second | What one sees |
+| --- | --- |
+| 0 | the living room of a flat on Lombard Street, its family busy with the evening of the festival |
+| 5 | hall and kitchen, where the grandmother pours tea |
+| 9 | out of the raised kitchen window, through the yard with its washing, up over the roofs |
+| 16 | over Russian Hill |
+| 24 | straight through the cable car at Hyde and Lombard Street |
+| 28 | down over the crooked street |
+| 32 | one wide curve over North Beach, with Coit Tower, the Pyramid and the bay |
+| 37 | the wharf and Alcatraz |
+| 45 | high along the waterfront into the evening sun |
+| 55 | the lagoon of the Palace of Fine Arts, then through the open arches of its rotunda |
+| 64 | Crissy Field |
+| 68 | gliding towards the Golden Gate Bridge |
+
+- The speed follows from what is near: so many times as many metres a second as there are metres to the nearest thing, but never more than 1.9 times the height above the city. It gathers and loses speed evenly. The camera turns by at most 15 degrees a second and only once each way.
+- Nothing is touched. `node tools/film/look.mjs room films/one.json` flies the way and measures at every moment what is nearest in all directions. Narrowest are the kitchen window (66 by 54 cm, the lens passes through its middle) and the cable car. No version goes out before that check is clean.
+- `node tools/film/flow.mjs film.mp4` goes through a finished recording and names every jump, flash and every wavering of the brightness.
+- The lens keeps out of the fog. In the first rough version it flew through its wisps, and the whole picture flickered.
+- Rays are worth their time in the flat: half in the living room, whole in the kitchen. In the rotunda they make the picture worse.
+- The music is the owner's own copy of a recording. It lies beside the project and never goes into Git, and a film with it may be shown in public only with a licence. The credit "© OpenStreetMap contributors" stands near the end.
+
+A rough version takes eight minutes: `record({ quick: true })`, 960x540, 30 pictures a second, one moment a picture. Or watch it live with `?film=one&level=prototype` and P.
+
+## Second video, later: places one flight cannot reach
+
+Zoo, de Young, Legion of Honor and a downtown high-rise lie up to ten kilometres apart, so they need cuts. Ten calm shots of exactly 60.0 seconds were planned, built and tried for that before the owner asked for one unbroken flight. Every shot is a film file of its own in `films/minute/`. `node tools/film/minute.mjs` makes, prints, checks and lists them, and `tools/filmtest.mjs` keeps the rules below. The first two and the eighth have their place in the first video now.
+
+### Ten shots
 
 | | Bars | Seconds | Shot | Time of day |
 | --- | --- | --- | --- | --- |
@@ -27,7 +58,7 @@ The places lie up to ten kilometres apart, so one unbroken flight cannot reach t
 
 All of it is Friday, 25 September 2026, the day of the Mid-Autumn Festival. Each place has the hour that suits it, so the clock jumps at the cuts.
 
-## Rules for every shot
+### Rules for every shot
 
 - One even movement and one lens that never changes. It turns by at most 8 degrees a second, never leans, and is pushed or held back so gently that nobody feels it (`LIMIT` in `tools/film/minute.mjs`).
 - The city's own speed. Nothing begins when the lens arrives: whoever does something was busy before the cut and goes on after it. Nobody looks at the lens.
@@ -36,29 +67,29 @@ All of it is Friday, 25 September 2026, the day of the Mid-Autumn Festival. Each
 - Nothing is a film set: every house, tree, wall and animal stays in the city for every visitor. Only some of the people belong to the film.
 - Nobody of the city is seen twice, and nobody stands in the way of the lens (`kind: 'free'` in the cast).
 
-## How a shot is printed
+### How a shot is printed
 
 `PRINT` in `tools/film/minute.mjs` holds brightness and contrast of every shot. Out of doors a shot is exposed for a grey card held into the sun and not for what happens to be in the picture, so that walls in the sun keep their colour. The flat is exposed from room to room as the eye gets used to it, by half a stop from the living room to the kitchen. The Palace and the bridge stand against the light and are metered as a camera would.
 
-## Frames things agree on
+### Frames things agree on
 
 - **The flat** is house 77 (lot 0500020A, three floors up over Lombard Street). In through the living-room window with its middle at (-293.13, 47.29, -62.91), 0.85 by 0.74 m clear; out through the kitchen window with its middle at (-281.41, 47.20, -70.45), lower sash up, 0.71 by 0.64 m clear. The way is in `tools/film/minute/home.mjs`, who is at home in `tools/film/family.mjs`.
 - **The Powell car**: origin at half length on top of the rails, -z ahead. The camera crosses on `THROUGH.west` of `src/world/assets/cars/through.js`; least air 20 cm at the middle posts, 37 cm to the lever's knob. The car rolls to its stop at a quarter of the lens's pace, and the lens keeps one line, one height and 4.25 m/s (`tools/film/minute/cable.mjs`).
 - **The gap in the crown** behind the house (`kind: 'gap'`): no leaf comes nearer to the lens than 2.2 m while it rises out of the yard.
 - The other eight ways are proposals of whoever built the place, taken in with `minute.mjs take`.
 
-## How it is recorded
+### How it is recorded
 
 1. `node tools/film/minute.mjs check`, then a round of stills of all ten shots at full size.
 2. A draft of the whole minute with the song goes to the owner.
 3. The final recording from a frozen copy of the city, so that no change of the code falls into it: every shot by itself, its light measured first, 3840x2160, 60 pictures a second.
 4. `tools/film/join.mjs` joins the ten pieces picture by picture, `tools/film/sound.mjs` adds song and sounds.
 
-## Versions before this one
+### Versions before this one
 
 "As the Parrot Flies", one take through one day with slow motion, macro and long lenses (30 and 31 December), a calmer cut of it, and one unbroken flight at normal speed, first 60 seconds, then three and a half minutes long (1 January). The owner turned them down or asked for something else; what was good in them, the flat and the cable car, lives on in shots 1 and 2. Their plans and tools are in Git up to commit 613f467e.
 
-## For the owner to decide
+### For the owner to decide
 
 - Protected works of art in the city (Cupid's Span, the murals, Goldsworthy's Spire, the figures of Yoda and of ballplayers) are left out or stand as shapes of our own. None of them is in the film.
 - Before anybody else sees the film: the credit line has to stay in, and the timetables behind the traffic are "for analysis purposes only", which needs a look first.

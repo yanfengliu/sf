@@ -1,6 +1,6 @@
-// Goes through every picture of a finished film and names what an eye would stumble over: a picture that stands twice, a jump, a flash, a place that flickers.
+// Goes through every picture of a finished film and names what an eye would stumble over: a picture that stands twice, a jump, a flash, a place that flickers, brightness that wavers.
 //   node tools/film/flow.mjs film.mp4 [cuts in seconds, by comma]     without cuts it finds them by itself
-// Every picture is made small (192 by 108) and compared with the one before it. Within a shot the change from picture to picture runs smoothly; what is more than three times or less than a fifth of its neighbours' is named with its second.
+// Every picture is made small (192 by 108) and compared with the one before it. Within a shot the change from picture to picture runs smoothly; what is more than three times or less than a fifth of its neighbours' is named with its second. Brightness wavers where the whole picture turns lighter and darker again, or the other way round, within a second: a lens in the wisps of a fog, something dark that passes right before it.
 import fs from 'node:fs'; import { chromium } from 'playwright'; import { piece } from './join.mjs';
 
 const [,, file, given] = process.argv; if (!file) { console.log('node tools/film/flow.mjs film.mp4 [cuts]'); process.exit(1); }
@@ -15,9 +15,11 @@ const br = await chromium.launch({ channel: 'chromium', headless: true, args: ['
   R = await pg.evaluate(async () => { await dec.flush(); return out; });
 } finally { await br.close(); }
 const mid = a => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0, s = i => (i / p.fps).toFixed(3), cuts = given ? given.split(',').map(t => Math.round(+t * p.fps)) : R.map((r, i) => i).filter(i => i > 2 && R[i][1] > 12 && R[i][1] > 6 * Math.max(.3, mid(R.slice(Math.max(1, i - 8), i).map(r => r[1]))));
-console.log(`${R.length} pictures, ${(R.length / p.fps).toFixed(3)} s, cuts at ${cuts.map(s).join(' ')}`); let n = 0; const ends = [0, ...cuts, R.length];
+console.log(`${R.length} pictures, ${(R.length / p.fps).toFixed(3)} s, cuts at ${cuts.map(s).join(' ')}`); let n = 0; const ends = [0, ...cuts, R.length], WAVER = 5; // of 255
 for (let c = 0; c + 1 < ends.length; c++) { const a = ends[c], b = ends[c + 1]; let worst = 0;
   for (let i = a + 1; i < b; i++) { const near = []; for (let k = Math.max(a + 1, i - 6); k <= Math.min(b - 1, i + 6); k++) if (k !== i) near.push(k); const [, d, m] = R[i], md = mid(near.map(k => R[k][1])), mm = mid(near.map(k => R[k][2])), step = Math.abs(R[i][0] - R[i - 1][0]), ms = mid(near.map(k => Math.abs(R[k][0] - R[k - 1][0]))); worst = Math.max(worst, d / Math.max(.05, md));
     const what = d < md / 5 && md > .15 ? 'stands twice' : d > 3 * md && d > .5 ? 'jumps' : m > 3.5 * mm && m > 6 ? 'flashes somewhere' : step > 4 * ms + .25 ? 'changes its brightness' : ''; if (what) { n++; if (n < 40) console.log(`  ${s(i)} s ${what}: ${d.toFixed(2)} beside ${md.toFixed(2)}, in one place ${m.toFixed(1)} beside ${mm.toFixed(1)}, brightness ${R[i - 1][0].toFixed(1)} to ${R[i][0].toFixed(1)}`); } }
+  const H = Math.round(p.fps * .45), B = i => R[i][0], bump = i => { let l = 0, r = 0, u = 0, v = 0; for (let k = Math.max(a, i - H); k <= Math.min(b - 1, i + H); k++) { const e = B(i) - B(k); if (k < i) { l = Math.max(l, e); u = Math.max(u, -e); } else { r = Math.max(r, e); v = Math.max(v, -e); } } return Math.max(Math.min(l, r), Math.min(u, v)); };
+  for (let i = a + 1, skip = 0; i < b - 1; i++) { if (i < skip) continue; let top = i; if (bump(i) < WAVER) continue; for (let k = i; k < Math.min(b - 1, i + H); k++) if (bump(k) > bump(top)) top = k; n++; skip = top + H; if (n < 40) console.log(`  ${s(top)} s wavers: brightness ${B(Math.max(a, top - H)).toFixed(1)}, ${B(top).toFixed(1)}, ${B(Math.min(b - 1, top + H)).toFixed(1)} within ${(2 * H / p.fps).toFixed(1)} s`); }
   console.log(`shot ${c + 1}: ${b - a} pictures, change ${mid(R.slice(a + 1, b).map(r => r[1])).toFixed(2)} a picture, at most ${worst.toFixed(1)} times its neighbours'`); }
 console.log(n ? `${n} to look at` : 'nothing to stumble over'); process.exit(n ? 2 : 0);
