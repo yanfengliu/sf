@@ -13,7 +13,7 @@ export const TRUCKS = {
     driver: [0, -0.52, 1.335, -1.50, 0], seats: [], stands: [], lamps: { front: [[0.726, 1.270, -3.330, 0.09]], rear: [[1.066, 1.545, 4.596, 0.05], [1.066, 1.395, 4.596, 0.05]] } },
   // rear loader on three axles: low cab ahead of the front axle, body of 25 cubic yards, tailgate with its hopper
   // the sedan of the car fleet as a cab: yellow, two of them white
-  taxi: { family: 'work', kind: 'small', label: 'Taxi', length: 4.86, width: 1.83, height: 1.58, radius: 0.334, paint: [[0.90, 0.72, 0.045], [0.88, 0.73, 0.07], [0.91, 0.69, 0.03], [0.86, 0.86, 0.84]],
+  taxi: { family: 'work', kind: 'small', label: 'Taxi', length: 4.86, width: 1.83, height: 1.58, radius: 0.334, paint: [[0.87, 0.63, 0.07], [0.85, 0.64, 0.11], [0.88, 0.605, 0.05], [0.86, 0.86, 0.84]],
     sections: [{ guides: [-1.39, 1.39], ends: [-2.35, 2.51], wheels: [...wheels(-1.39, 0.334, 0.7752, true), ...wheels(1.39, 0.334, 0.7752, true).map(w => ({ ...w, front: false }))] }],
     doors: [1, -1].flatMap(g => [[-0.24, 1.02], [0.70, 0.72]].map(([z, width]) => ({ section: 0, side: g, z, width, leaves: [] }))),
     driver: [0, -0.37, 0.505, -0.23, 0], seats: [[0, 0.37, 0.505, -0.23, 0], [0, 0.36, 0.535, 0.58, 0], [0, -0.36, 0.535, 0.58, 0]], stands: [], lamps: { front: [[0.580, 0.698, -2.214, 0.025], [0.666, 0.706, -2.155, 0.025]], rear: [[0.759, 0.874, 2.298, 0.090], [0.472, 0.887, 2.416, 0.066]] } },
