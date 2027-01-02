@@ -50,7 +50,7 @@ export function beads(s) {
 }
 // How far the rings on the water have come that go out from where it falls in: rounds of three waves, and a slow clock of its own for what drifts.
 export const wavesAt = s => [part(s.clock * 23), part(s.clock * 15.5), part(s.clock * 9.3), s.clock % 4096];
-// The seconds a film asks for: [from, to] as it is, a single second of the older films (coffee ran there for four seconds from it) as a span around it, null as null.
-export const span = U => U === null || U === undefined ? null : Array.isArray(U) ? [+U[0], +U[1]] : [U - 3, U + 14];
+// The seconds a film asks for, [from, to], as numbers; null as null.
+export const span = U => U === null || U === undefined ? null : [+U[0], +U[1]];
 export const same = (a, b) => a === b || !!a && !!b && a[0] === b[0] && a[1] === b[1];
 export { G, KETTLE, LID, PERIOD, POT, REST, TABLE, TIMES, teaAt, turn };

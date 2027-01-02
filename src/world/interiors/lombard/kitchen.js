@@ -1,4 +1,4 @@
-// The kitchen of the flat: what stands, lies and hangs in it. node tools/film/flight.mjs flies in through the hall door and out at the window over the butcher's table.
+// The kitchen of the flat: what stands, lies and hangs in it. The first shot of the film of one minute (films/minute/01-home.json) comes in through the hall door and goes out at the window over the butcher's table.
 import { M } from '../looks.js';
 import { cooked } from './marks.js';
 import { KITCHEN } from './plan.js';

@@ -12,7 +12,7 @@ const t0 = performance.now(), W = [997, 1014], all = (c, w = W) => { const s = s
 }
 { // when the water runs, and that it does not falter in between
   const flow = t => streamAt(t, W).now.flow; assert.ok(flow(996.9) < 0.02 && flow(1014.5) < 0.02, `water before or after: ${flow(996.9)}, ${flow(1014.5)}`); let least = 1; for (let t = 998; t <= 1013; t += 0.01) least = Math.min(least, flow(t)); assert.ok(least > 0.98, `it falters to ${least.toFixed(2)}`);
-  assert.deepEqual(span([1, 2]), [1, 2]); assert.deepEqual(span(1003), [1000, 1017]); assert.equal(span(null), null); assert.ok(same(null, null) && same([1, 2], [1, 2]) && !same(null, [1, 2]) && !same([1, 2], [1, 3]));
+  assert.deepEqual(span([1, 2]), [1, 2]); assert.equal(span(null), null); assert.ok(same(null, null) && same([1, 2], [1, 2]) && !same(null, [1, 2]) && !same([1, 2], [1, 3]));
 }
 let step = 0, size = 0, level = 0, most = 0, wide = 0, over = 1, thick = 0;
 for (const [when, from, n] of [[W, 996.9, 9000], [W, 1005, 6000], [W, 1009.8, 6000], [W, 1013.4, 20000], [null, TIMES.run[0] - 0.1, 9000], [null, TIMES.run[1] - 0.6, 24000], [null, PERIOD - 0.1, 4000]]) { // no jumps

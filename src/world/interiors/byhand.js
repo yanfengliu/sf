@@ -6,7 +6,7 @@ import { M, pack } from './looks.js';
 import { LOMBARD } from './lombard/index.js';
 
 // A brick house on the west side of Grant Avenue between Clay and Sacramento: three shops, and flats above them behind the windows of the street, as in most houses of Chinatown. The files know only the shops and leave the storeys above to offices.
-// Three of the rooms towards the street are arranged for a film that looks in from outside: a small kitchen at the top left, where a child does its schoolwork; four people at cards in the middle on the right; below, somebody asleep before the television and somebody who folds linen at the right window.
+// Three of the rooms towards the street are arranged to be looked into from outside: a small kitchen at the top left, where a child does its schoolwork; four people at cards in the middle on the right; below, somebody asleep before the television and somebody who folds linen at the right window.
 const GRANT = {
   known: { units: 3, kind: 'homes' },
   furnish(L) {
