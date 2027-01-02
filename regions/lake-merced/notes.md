@@ -30,6 +30,8 @@ Cracks in wood drawn as bands of a noise are as wide as the noise is flat and lo
 
 A bough that only touches the trunk looks glued on. It needs a collar, the trunk needs a swelling above and below it, and a limb that ends must go on in a thinner one or break off with splinters.
 
+The bough that carries the trunk on (`before` in `zoo/savanna/wood.js`) takes over its frame, grain, roundness and number of sides and finds its own shape over the next metre and a half; with a start of its own a ring shows right round the trunk.
+
 Where the bank of a pool stands up like a wall the meadow leaves the bank to the ground of the city, else its triangles show as a saw.
 
 Wet mud with one even gloss looks like plastic: only hollows and prints hold water and shine, the rest is dark and dull.
