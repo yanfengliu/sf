@@ -101,7 +101,7 @@ float filmOn(vec3 o, vec3 n, float dirt, float px, float id) {
 vec4 marksOn(vec3 o, vec3 n, vec4 car, float px, out vec3 bump) {
   vec4 m = vec4(0.0); bump = vec3(0.0); float a = fract(car.y * 17.3 + car.z), b = fract(car.y * 41.7 + car.w), c = fract(car.z * 29.1 + car.w), d = fract(car.w * 53.3 + car.y);
   if (n.y > 0.35 && a < 0.28) { vec2 g = o.xz / 0.105, k = floor(g); float h = hash12(k + car.x * 91.0); float many = 0.05 + 0.5 * smoothstep(0.16, 0.0, abs(o.z + 0.9)) * step(o.y, 1.15); if (h < many) { float t = hash12(k + 7.1) * 6.2832, s = hash12(k + 3.3); vec2 q = (fract(g) - 0.5 - 0.22 * (vec2(s, fract(s * 7.0)) - 0.5)) * 0.105; q = mat2(cos(t), sin(t), -sin(t), cos(t)) * q; float w = 0.0075 + 0.006 * fract(s * 13.0), l = 0.020 + 0.016 * fract(s * 5.0), e = abs(q.x) - w * sqrt(max(0.0, 1.0 - q.y * q.y / (l * l))) * (1.0 - 0.35 * q.y / l); float in_ = (1.0 - smoothstep(-px, px, e)) * step(abs(q.y), l); vec3 tone = mix(vec3(0.17, 0.095, 0.035), vec3(0.26, 0.20, 0.055), fract(s * 23.0)); m = vec4(tone * (0.75 + 0.5 * smoothstep(0.0, 0.002, abs(q.x))), in_ * seen(0.03, px)); } } // dry leaves, most in the corner under the windscreen
-  if (n.y > 0.25 && b < 0.24) { vec2 g = o.xz / 0.43 + car.zw * 7.0, k = floor(g); float h = hash12(k + 17.0); if (h < 0.22) { vec2 q = (fract(g) - 0.25 - 0.5 * vec2(hash12(k + 1.0), hash12(k + 2.0))) * 0.43; float r = length(q) + 0.012 * (vnoise(q * 190.0 + k) - 0.5) + 0.006 * (vnoise(q * 520.0) - 0.5), R = 0.009 + 0.015 * fract(h * 37.0), in_ = 1.0 - smoothstep(R - px, R + px, r); if (in_ > m.a) m = vec4(mix(vec3(0.60, 0.60, 0.56), vec3(0.12, 0.115, 0.09), smoothstep(R * 0.55, R * 0.25, r)), in_ * 0.92 * seen(0.03, px)); } } // birds
+  if (n.y > 0.25 && b < 0.24) { vec2 g = o.xz / 0.43 + car.zw * 7.0, k = floor(g); float h = hash12(k + 17.0); if (h < 0.22) { vec2 q = (fract(g) - 0.25 - 0.5 * vec2(hash12(k + 1.0), hash12(k + 2.0))) * 0.43; float R = 0.008 + 0.012 * fract(h * 37.0), w = 0.0055 * (vnoise(q * 105.0 + k) - 0.5) + 0.0018 * (vnoise(q * 420.0) - 0.5), r = min(length(q * vec2(1.0, 0.76)), length(q - R * vec2(1.15, 0.9)) + 0.62 * R) + w, in_ = 1.0 - smoothstep(R - px, R + px, r); if (in_ > m.a) m = vec4(mix(vec3(0.56, 0.56, 0.52) * (0.86 + 0.28 * vnoise(q * 300.0)), vec3(0.15, 0.145, 0.10), 0.85 * smoothstep(R * 0.55, R * 0.20, length(q + R * vec2(0.22, -0.15)) + w)), in_ * 0.92 * seen(0.03, px)); } } // birds: a blot with a drop beside it
   if (c < 0.16 && px < 0.006) { float y = o.y - (0.42 + 0.16 * d), z = abs(o.z) - 1.75; if (abs(y) < 0.10 && z > 0.0 && (o.x > 0.0) == (d > 0.4)) { float s = vnoise(vec2((o.z + o.x) * 5.0, o.y * 260.0 + car.x * 90.0)), t = vnoise(vec2((o.z - o.x) * 9.0, o.y * 90.0)), in_ = smoothstep(0.66, 0.74, s) * smoothstep(0.45, 0.60, t) * smoothstep(0.10, 0.04, abs(y)) * smoothstep(0.0, 0.25, z); if (in_ > m.a) m = vec4(vec3(0.48, 0.48, 0.47), in_ * 0.8); } } // somebody else's bumper
   if (d < 0.11 && abs(n.x) > 0.7) { vec2 q = vec2(o.z - (car.x - 0.5) * 2.2, o.y - 0.56 - 0.2 * car.y); if ((o.x > 0.0) == (c > 0.5)) { float r = 0.055 + 0.05 * car.z; bump = vec3(0.0, q.y, q.x) * exp(-dot(q, q) / (r * r)) * 1.5; } } // a dent of a door
   return m; }
@@ -132,8 +132,9 @@ void main() {
       c = mix(c, vec3(0.060, 0.046, 0.034), 0.25 * brake + 0.45 * brake * (1.0 - out_)); rough = mix(max(rough, 0.30), 0.75, 0.6 * brake); c = mix(c, DUST, 0.10 * dirt); if (kind == ${KIND.PAINT}) { metal = max(metal, 0.45); flag = ${FLAG.PAINT}.0; oaux = 0.35 + 0.5 * brake; } }
   } else if (kind == ${KIND.PAINT}) {
     flag = ${FLAG.PAINT}.0; float film = filmOn(o, n, dirt, px, id), dull = 0.0;
-    if (vCol.a > 0.5) { // the paint of the body: metallic or not, each car a shade of its own
-      float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b)); bool white = lo > 0.50, flat_ = white ? vCar.w < 0.65 : vCar.w < (hi < 0.02 ? 0.45 : hi - lo > 0.12 ? 0.35 : 0.08);
+    float open = 1.0; if (vCol.a > 0.5) { // the paint of the body: metallic or not, each car a shade of its own. Half a tint: the sheet turns into a gap or into the bowl of a handle
+      open = sat((vCol.a - 0.5) * 2.0); vec3 own = lin(vTint);
+      float hi = max(own.r, max(own.g, own.b)), lo = min(own.r, min(own.g, own.b)); bool white = lo > 0.50, flat_ = white ? vCar.w < 0.65 : vCar.w < (hi < 0.02 ? 0.45 : hi - lo > 0.12 ? 0.35 : 0.08);
       c *= 0.90 + 0.18 * vCar.z; metal = flat_ ? 0.0 : white ? 0.18 : 0.60; rough = flat_ ? 0.55 : 0.40;
       if (px < 0.0022 && !flat_) c *= 1.0 + 0.5 * seen(0.0020, px) * (hash12(floor(vec2(o.x + o.y * 0.37, o.z + o.y * 0.71) * 2600.0)) - 0.5); // flakes, from very near only
       // Old cars: the varnish on roof and hood has gone milky in the sun, in patches
@@ -142,7 +143,7 @@ void main() {
     } else { rough = max(rough, 0.25); film *= 0.8; }
     vec3 bent; vec4 mark = marksOn(o, n, vCar, px, bent); N = normalize(N + vTurn * bent); c = mix(c, mark.rgb, mark.a); film = max(film, mark.a); c = mix(c, DUST, film * 0.80 * (1.0 - mark.a)); metal *= 1.0 - film; rough = mix(rough, 0.8, film); dull = max(dull, film * 1.15);
     // A rolled edge mirrors the other side of its gap, not the sky; and where a pixel holds a whole bend, no single image
-    ao *= 1.0 - 0.55 * edge; c *= 1.0 - 0.60 * edge; /* and lies in the shade of the panel beside it */ dull = max(dull, 0.85 * edge); dull = max(dull, 0.8 * smoothstep(0.35, 1.2, turn));
+    ao *= (1.0 - 0.55 * edge) * (0.45 + 0.55 * open); c *= (1.0 - 0.60 * edge) * (0.65 + 0.35 * open); /* and lies in the shade of the panel beside it */ dull = max(dull, max(0.85 * edge, 1.0 - open)); dull = max(dull, 0.8 * smoothstep(0.35, 1.2, turn));
     oaux = -1.0 - sat(dull);
   } else if (kind == ${KIND.GLASS}) { flag = ${FLAG.GLASS}.0; rough = 0.05; c = mix(c, DUST, 0.10 * dirt); ao = 1.0; }
   else if (kind == ${KIND.LIGHT}) { oaux = aux * 24.0; rough = 0.3; }

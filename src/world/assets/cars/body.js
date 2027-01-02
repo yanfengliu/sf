@@ -7,17 +7,17 @@ export const M = {
   chrome: mat({ color: '#d4d6d8', rough: 0.12, metal: 1 }), satin: mat({ color: '#a9abad', rough: 0.35, metal: 0.9 }), glass: mat({ color: '#c0d8cc', kind: 'GLASS', rough: 0.04 }), privacy: mat({ color: '#2a3a34', kind: 'GLASS', rough: 0.04 }), lens: mat({ color: '#ffffff', kind: 'GLASS', rough: 0.04 }), pane: mat({ color: '#2b3335', kind: 'GLASS', rough: 0.04 }),
 };
 Object.assign(E, { BELT: 9, SCREEN: 10, DITCH: 11, SEAM: 12, BOWL: 13 });
-const G0 = 0.0044; // half a shut line plus the rolled edge
+const G0 = 0.0038; // half a shut line plus the rolled edge
 const EDGE = { [E.GAP]: G0, [E.FINE]: G0, [E.SEAM]: 0.0032, [E.ARCH]: 0.004, [E.WIN]: 0.003, [E.BELT]: 0.003, [E.SCREEN]: 0.003, [E.LAMP]: 0.0024, [E.HOLE]: 0.004, [E.UNDER]: 0.008, [E.DITCH]: 0.012, [E.BOWL]: 0.005 };
-const P = -1, K = M.dark, B = M.black, R = M.rubber;
+const P = -1, L = -2, K = M.dark, B = M.black, R = M.rubber;
 export const STYLE = {
-  [E.GAP]: [[0.0016, -0.001, 0.7, 0.7, P], [0.0022, -0.006, 1, 0.1, K], [0.0098, -0.0105, 0.2, 1, K]],
-  [E.SEAM]: [[0.0014, -0.0009, 0.7, 0.7, P], [0.002, -0.005, 1, 0.1, K], [0.0068, -0.006, 0.2, 1, K]],
+  [E.GAP]: [[0.0016, -0.001, 0.7, 0.7, L], [0.0022, -0.006, 1, 0.1, K], [0.0098, -0.0105, 0.2, 1, K]],
+  [E.SEAM]: [[0.0014, -0.0009, 0.7, 0.7, L], [0.002, -0.005, 1, 0.1, K], [0.0068, -0.006, 0.2, 1, K]],
   [E.ARCH]: [[0.003, -0.0015, 0.7, 0.7, P], [0.004, -0.006, 1, 0, P], [0.004, -0.03, 1, 0, P]],
   [E.WIN]: [[0.002, -0.001, 0.7, 0.7, P], [0.003, -0.0035, 1, 0, B], [0.0045, -0.0015, 0, 1, R], [0.0135, -0.0035, 0.5, 0.8, R], [0.0145, -0.054, 1, 0, B]],
   [E.BELT]: [[0.002, -0.001, 0.7, 0.7, P], [0.003, 0.001, -0.4, 0.9, R], [0.0145, 0.0022, 0.3, 0.9, R], [0.0165, -0.006, 1, 0.1, R], [0.0165, -0.054, 1, 0, B]],
   [E.SCREEN]: [[0.002, -0.001, 0.7, 0.7, P], [0.003, -0.0035, 1, 0, B], [0.0085, -0.0038, 0.2, 1, R], [0.0095, -0.03, 1, 0, B]],
-  [E.LAMP]: [[0.0014, -0.0009, 0.7, 0.7, P], [0.002, -0.014, 1, 0, K]],
+  [E.LAMP]: [[0.0014, -0.0009, 0.7, 0.7, L], [0.002, -0.014, 1, 0, K]],
   [E.HOLE]: [[0.0026, -0.0014, 0.7, 0.7, P], [0.004, -0.007, 1, 0, P], [0.004, -0.045, 1, 0, K]],
   [E.UNDER]: [[0.005, -0.003, 0.7, 0.7, P], [0.008, -0.012, 1, 0, P], [0.008, -0.07, 1, 0, K]],
   [E.SOFT]: [[0.004, -0.0007, 0, 1, P]],
@@ -78,6 +78,8 @@ export class Shape {
     const edge3 = this.edge3 = [...fore.reverse(), ...back.slice(1)], edge = this.edge = edge3.map(p => { const q = wr.inv(p[0], p[1], p[2]); return [q[0], q[1]]; }), span = (l, a, b, k = 0) => l.filter(p => p[k] >= a && p[k] <= b);
     // Height of the 45 degree line round the car: rows of the mesh gather here, where the surface turns over.
     const cr = a => { const tb = wr.tb.at(a); let l = tb - 0.22, h = tb + wr.rho.at(a) * 1.35; for (let i = 0; i < 9; i++) { const m = (l + h) / 2, q = wr.at(a, m); if (q[4] > 0.69 || !sk.ok) h = m; else l = m; } return (l + h) / 2; }; const n = 120, h = (wr.a3 - wr.a0) / (n - 1), S = []; for (let i = -1; i <= n; i++) S.push(cr(Math.max(wr.a0, Math.min(wr.a3, wr.a0 + i * h)))); this.crown = new Tab(t => { const u = Math.max(0, Math.min(n + 1, (t - wr.a0) / h + 1)), i = Math.min(n, Math.floor(u)), f = u - i; return S[i] * (1 - f) + S[i + 1] * f; }, wr.a0, wr.a3, 200);
+    // Where the crown comes down to the upper character line, as on the wings, the line runs out before it gets into the round of the shoulder: the cells of the mesh cannot follow both, and what the paint mirrors there came out in teeth.
+    const F = sk.side.folds[0]; if (F && !F.ends) { const A = F.A; F.A = new Tab(s => { const q = Math.max(0, Math.min(1, (this.crown.at(Math.max(wr.s1, Math.min(wr.s2, s))) - F.c.at(s) - 0.06) / 0.1)); return A.at(s) * q * q * (3 - 2 * q); }, A.t0, A.t0 + (A.n - 1) / A.ih, 150); F.ends = true; }
     // Windscreen opening, in its own chart.
     const across = (x1, y) => { const l = [[-0.6, 0]]; for (let i = 0; i <= 14; i++) { const x = i / 14 * x1, q = sk.fromFront(x, y(x)), r = sc.inv(q[0], q[1], q[2]); l.push([r[0], r[1]]); } l[0][1] = l[1][1]; const e = l.at(-1), f = l.at(-2); l.push([1.4, e[1] + (e[1] - f[1]) / (e[0] - f[0]) * (1.4 - e[0])]); return l; };
     const base = across(o.W / 2 - 0.05, x => g.base + (g.rise ?? 0) * (x / 0.75) ** 2), head = across(0.52, x => g.top - (g.drop ?? 0.03) * (x / 0.55) ** 2), pil = this.move(shift(span(edge, cowl - 0.1, g.end ?? 2.6), g.pillar), wr, sc).filter(p => p[1] > -0.5 && p[1] < 2.2), pe = pil.at(-1);

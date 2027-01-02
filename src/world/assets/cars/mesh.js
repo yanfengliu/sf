@@ -7,8 +7,9 @@ import { KIND } from '../../kit.js';
 const MATS = [], byKey = new Map();
 export function mat({ color = '#888888', rough = 0.6, metal = 0, kind = 'PLAIN', aux = 0, tint = 0 }) {
   const key = [color, rough, metal, kind, aux, tint].join(); let id = byKey.get(key); if (id !== undefined) return id; const n = parseInt(color.slice(1), 16);
-  id = MATS.length; MATS.push({ c: [(n >> 16) & 255, (n >> 8) & 255, n & 255, Math.round(tint * 255)], m: [Math.round(rough * 255), Math.round(metal * 255), KIND[kind], Math.round(aux * 255)] }); byKey.set(key, id); return id;
+  id = MATS.length; MATS.push({ c: [(n >> 16) & 255, (n >> 8) & 255, n & 255, Math.round(tint * 255)], m: [Math.round(rough * 255), Math.round(metal * 255), KIND[kind], Math.round(aux * 255)], own: { rough, metal, kind, aux, tint } }); byKey.set(key, id); return id;
 }
+const sunk = new Map(), inGap = id => { let k = sunk.get(id); if (k === undefined) { const o = MATS[id].own; sunk.set(id, k = o.tint === 1 ? mat({ ...o, color: '#000000', tint: 0.5 }) : id); } return k; }; // the same paint where it turns into a gap: half a tint says so, as in the bowls of handles (handle.js)
 
 export class Buf {
   constructor(nv = 8192, ni = 32768) { this.nv = 0; this.ni = 0; this.P = new Float32Array(nv * 3); this.N = new Float32Array(nv * 3); this.M = new Uint8Array(nv); this.I = new Uint32Array(ni); this.D = []; this.W = []; this.round = null; /* a wheel: its radius and half its width */ this.m = 0; }
@@ -167,14 +168,14 @@ export function fill(buf, surf, loops, grid, L2 = 0) {
   const R = []; for (let l = 0; l < LS.length - 1; l++) { const a = LS[l], n = LS[l + 1] - a, id = new Int32Array(n), f = new Uint8Array(n); for (let k = 0; k < n; k++) { id[k] = vid[a + k]; f[k] = RF[a + k]; } R.push({ id, f, flip }); } return R;
 }
 
-// Dress the edges of a filled panel. `styles[flag]` is a list of rows [outwards, along normal, normal's outward part, normal's upward part, material or -1].
+// Dress the edges of a filled panel. `styles[flag]` is a list of rows [outwards, along normal, normal's outward part, normal's upward part, material or -1 for that of the panel, -2 for the same in the shade of a gap].
 const _b = new Float64Array(3);
 function outward(buf, r, i, o = _b) { // unit vector in the surface, square to the edge, pointing away from the panel
   const n = r.id.length, P = buf.P, N = buf.N, c = r.id[i] * 3; let a = i, b = i, k = 0; do { a = (a + n - 1) % n; k++; } while (k < 3 && Math.abs(P[r.id[a] * 3] - P[c]) + Math.abs(P[r.id[a] * 3 + 1] - P[c + 1]) + Math.abs(P[r.id[a] * 3 + 2] - P[c + 2]) < 1e-4); k = 0; do { b = (b + 1) % n; k++; } while (k < 3 && Math.abs(P[r.id[b] * 3] - P[c]) + Math.abs(P[r.id[b] * 3 + 1] - P[c + 1]) + Math.abs(P[r.id[b] * 3 + 2] - P[c + 2]) < 1e-4);
   a = r.id[a] * 3; b = r.id[b] * 3; let x0 = P[c] - P[a], y0 = P[c + 1] - P[a + 1], z0 = P[c + 2] - P[a + 2], x1 = P[b] - P[c], y1 = P[b + 1] - P[c + 1], z1 = P[b + 2] - P[c + 2]; const l0 = Math.hypot(x0, y0, z0) || 1, l1 = Math.hypot(x1, y1, z1) || 1, tx = x0 / l0 + x1 / l1, ty = y0 / l0 + y1 / l1, tz = z0 / l0 + z1 / l1, nx = N[c], ny = N[c + 1], nz = N[c + 2]; let bx = ty * nz - tz * ny, by = tz * nx - tx * nz, bz = tx * ny - ty * nx; const s = (r.flip ? -1 : 1) / (Math.hypot(bx, by, bz) || 1), co = Math.max(0.35, Math.hypot(tx, ty, tz) / 2); o[0] = bx * s; o[1] = by * s; o[2] = bz * s; return Math.min(1.6, 1 / co);
 }
 export function dress(buf, loops, styles) {
-  for (const r of loops) { const n = r.id.length, prev = { f: -1, ring: null }; let first = null, ff = -1; const make = (i, st) => { const k = outward(buf, r, i), bx = _b[0], by = _b[1], bz = _b[2], c = r.id[i] * 3, P = buf.P, N = buf.N, px = P[c], py = P[c + 1], pz = P[c + 2], nx = N[c], ny = N[c + 1], nz = N[c + 2], m0 = buf.M[r.id[i]], out = []; for (const w of st) { const a = w[0] * k, h = w[1], u = w[2], v = w[3]; buf.m = w[4] < 0 ? m0 : w[4]; const id = buf.v(px + bx * a + nx * h, py + by * a + ny * h, pz + bz * a + nz * h, bx * u + nx * v, by * u + ny * v, bz * u + nz * v); out.push(id); } return out; };
+  for (const r of loops) { const n = r.id.length, prev = { f: -1, ring: null }; let first = null, ff = -1; const make = (i, st) => { const k = outward(buf, r, i), bx = _b[0], by = _b[1], bz = _b[2], c = r.id[i] * 3, P = buf.P, N = buf.N, px = P[c], py = P[c + 1], pz = P[c + 2], nx = N[c], ny = N[c + 1], nz = N[c + 2], m0 = buf.M[r.id[i]], out = []; for (const w of st) { const a = w[0] * k, h = w[1], u = w[2], v = w[3]; buf.m = w[4] === -2 ? inGap(m0) : w[4] < 0 ? m0 : w[4]; const id = buf.v(px + bx * a + nx * h, py + by * a + ny * h, pz + bz * a + nz * h, bx * u + nx * v, by * u + ny * v, bz * u + nz * v); out.push(id); } return out; };
     for (let i = 0; i < n; i++) { const st = styles[r.f[i]]; if (!st) { prev.f = -1; continue; } const i1 = (i + 1) % n, A = prev.f === r.f[i] ? prev.ring : make(i, st); if (i === 0) { first = A; ff = r.f[0]; } const B = i1 === 0 && ff === r.f[i] && first ? first : make(i1, st); let a = r.id[i], b = r.id[i1]; for (let k = 0; k < st.length; k++) { if (!st[k][5]) { if (r.flip) buf.q(b, B[k], A[k], a); else buf.q(a, A[k], B[k], b); } a = A[k]; b = B[k]; } prev.f = r.f[i]; prev.ring = B; } }
 }
 // A ribbon that follows a boundary loop: rows are [inwards from the edge, along normal, normal's inward part, normal's upward part, material].
