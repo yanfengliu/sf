@@ -6,7 +6,7 @@ const { max, min, exp, floor, round } = Math;
 export function leads(S) {
   const { M, T, PLACES } = S, L = [[0, ['air', 'traffic'], 0]], put = (t, who, back) => { if (t !== null && t !== undefined && Number.isFinite(t) && t < T) L.push([max(0, t), who, back]); }, bed = t => put(t, ['air', 'traffic'], 0);
   if (M.flat) { put(M.flat.from - 1.5, ['home', 'pot'], 2); put(S.around(PLACES.teapot, 5, M.flat.to)[0], ['tea', 'home'], 3); put(M.flat.to + 0.4, ['leaves', 'air'], 1); const yard = yardOf(S); if (yard !== null) { put(yard - 1, ['washing', 'leaves'], 2); bed(yard + 1.6); } }
-  if (M.cab) { put(M.ring - 0.1, ['carbell', 'air'], 1); put(S.around(t => M.cab.frame(t)([0, 1.5, 0]), 22, M.cab.mid)[0], ['cable'], 3); put(S.around(t => M.cab.frame(t)([0, 1.5, 0]), 16, M.cab.mid)[1], ['street', 'leaves', 'traffic', 'air'], 0); }
+  if (M.cab) { put((S.cue.rings?.[0]?.[0] ?? M.ring) - 0.1, ['carbell', 'air'], 1); put(S.around(t => M.cab.frame(t)([0, 1.5, 0]), 22, M.cab.mid)[0], ['cable'], 3); put(S.around(t => M.cab.frame(t)([0, 1.5, 0]), 16, M.cab.mid)[1], ['street', 'leaves', 'traffic', 'air'], 0); }
   if (M.car) { put(M.car.from - 1.2, ['car'], 2); put(M.car.to + 1, ['street', 'leaves', 'traffic', 'air'], 0); }
   if (M.church !== null) { put(M.church - 3, ['church', 'air'], 4); bed(M.church + 3); } if (M.lane) { put(M.lane[0], ['street', 'cars', 'traffic'], 2); bed(M.lane[1]); }
   if (M.bridge !== null) { put(M.bridge - 2, ['traffic', 'bridge', 'air'], 0); put(hornAt(S) - 0.3, ['horns', 'air', 'shore'], 1); } if (M.dome) { put(M.dome.from - 0.5, ['dome', 'fountain'], 3); bed(M.dome.to + 0.5); } return L.sort((a, b) => a[0] - b[0]);

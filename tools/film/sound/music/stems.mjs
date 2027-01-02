@@ -70,5 +70,5 @@ const MAKE = {
 import { midi as noteOf } from './core.mjs';
 export const STEMS = Object.keys(MAKE);
 // note(name, track): how loud each voice is, for the table; then it goes into its stem
-export function make(stem, early = null) { if (EARLY[stem]) { const t = performance.now(); return { S: EARLY[stem](), voices: {}, took: performance.now() - t }; } const voices = {}, t0 = performance.now(), S = MAKE[stem]((name, X, into) => { voices[name] = { L: X.L.slice(), R: X.R.slice() }; mixIn(into, X); return into; }, early ?? (stem === 'drums' ? { hats: EARLY.hats(), cymbals: EARLY.cymbals() } : null)); return { S, voices, took: performance.now() - t0 }; }
+export function make(stem, early = null) { if (EARLY[stem]) { return { S: EARLY[stem](), voices: {} }; } const voices = {}, S = MAKE[stem]((name, X, into) => { voices[name] = { L: X.L.slice(), R: X.R.slice() }; mixIn(into, X); return into; }, early ?? (stem === 'drums' ? { hats: EARLY.hats(), cymbals: EARLY.cymbals() } : null)); return { S, voices }; }
 void T; void TAU; void hz; void log;

@@ -1,9 +1,11 @@
 // Puts sounds where their things are: how loud and how dull they arrive, which ear hears them first, what the walls throw back, how the pitch goes when they come near or go away, and the rooms that ring on.
 // The two ears sit 17.5 cm apart on the lens and turn with it, with a head between them (after Woodworth, and Brown and Duda 1998), so the picture and the sound agree on where a thing is, with headphones and with loudspeakers.
-import { RATE, STEP, TAU, clamp, mix, between, dice, curveOf } from './dsp.mjs';
+import { RATE, STEP, TAU, clamp, mix, between, dice, curveOf, ramp } from './dsp.mjs';
 const { max, min, exp, sin, cos, abs, sqrt, acos, PI, tanh, hypot, round, ceil } = Math, AIR = 343, HEAD = 0.0875, KSHADE = 1 - exp(-TAU * (AIR / HEAD * 2 / TAU) / RATE), M = new Float64Array(12);
 
 export const stereo = n => ({ L: new Float32Array(n), R: new Float32Array(n) });
+// Comes in and goes out at the ends a and b of a stretch of the film, but not where the film itself begins or ends: what sounds there was there before and goes on
+export const edges = (S, a, b, l, r = l) => t => (a <= 0 ? 1 : ramp(t, a, a + l)) * (b >= S.T - 1e-6 ? 1 : 1 - ramp(t, b - r, b));
 export const over = (out, more, g = 1) => { for (const s of ['L', 'R']) { const a = out[s], b = more[s]; for (let i = 0; i < a.length; i++) a[i] += b[i] * g; } return out; };
 // Above which frequency the air has swallowed half of the strength after d metres (ISO 9613 at 15 degrees and 70 percent)
 const clear = d => clamp(1500 / sqrt(max(d, 1) / 1000), 300, 21000);

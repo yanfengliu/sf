@@ -2,7 +2,7 @@
 //   node tools/film/sound/music.mjs <out.wav>     48 kHz, 24 bit, both sides, exactly 60 seconds
 //     --stems <folder>   drums, bass, keys, plucks, strings and effects as files of their own; added up they are the song
 //     --score            prints what is played, bar by bar       --measure   prints what it sounds like in figures       --picture <file.png> [--from 15 --to 20]
-//     --beats <file>     where the accents and the gaps are (without a name: tools/film/sound/music/beats.json)        --only drums,bass   only these stems
+//     --beats <file>     where the accents and the gaps are (without a name: tools/film/sound/music/beats.json)        --only drums,bass   only these stems       --voices <folder>   every voice by itself, before the last desk
 // The notes: music/score.mjs. Who plays how: music/feel.mjs. The faders: music/levels.mjs. What it is and why: docs/work/sound.md
 import fs from 'node:fs'; import path from 'node:path'; import { Worker } from 'node:worker_threads';
 import { master } from './music/master.mjs'; import { writeWav } from './loud.mjs'; import { LEN, RATE, stereo } from './music/core.mjs';

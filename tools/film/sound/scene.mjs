@@ -16,11 +16,11 @@ export const PLACES = {
   teapot: [-281.93, 47.02, -69.92], stove: [-281.65, 47.0, -66.2], clock: [-279.7, 47.6, -66.7], // the kitchen of the flat (src/world/interiors/lombard/kitchen.js): where hot water is poured, the soup on the range, the clock on the long wall
 };
 
-// Where car and cable car stand at a second of the city is known by the tool that wrote the film
-async function toolOf(film) { try { const q = await import('../flight.mjs'); if (['car', 'cab'].every(k => q.film.cast[k]?.t === film.cast?.[k]?.t) || !film.cast) return q; console.warn('sound: this film was not written by the flight.mjs of today; car and cable car are heard where that has them'); return q; } catch (e) { console.warn('sound: nobody can be asked where car and cable car stand:', e.message); return null; } }
+// Where the cable car stands at a second of the city is known by the tool that wrote its shot
+async function standsOf(film) { if (!film.cast?.cab) return null; try { const q = (await import('../minute/cable.mjs')).cable(); if (q.film.cast.cab.t !== film.cast.cab.t) console.warn('sound: this film was not written by the minute/cable.mjs of today; the cable car is heard where that has it'); return { cab: q.cab }; } catch (e) { console.warn('sound: nobody can be asked where the cable car stands:', e.message); return null; } }
 
 export async function sceneOf(film, given = null) {
-  const F = filmOf(film, () => 0), T = F.length, N = round(T * RATE), tool = await toolOf(film), stands = tool?.stands ?? null, cast = film.cast ?? {};
+  const F = filmOf(film, () => 0), T = F.length, N = round(T * RATE), stands = await standsOf(film), cast = film.cast ?? {}, cue = film.sound ?? {}; // cue: what the song asks of this film, in seconds of the film (minute.mjs): when the bell rings, when a foot comes down
   // ---- the lens, HZ times a second: place, right, up, ahead, focal length, seconds of the city, speed, how fast it turns to the right
   const n = Math.ceil(T * HZ) + 2, stage = w => on => stands?.[on.split('.')[0]]?.(w, F) ?? null; let C = given; if (!C) {
     C = new Float64Array(new SharedArrayBuffer(n * WIDE * 8)); let last = null; for (let i = 0; i < n; i++) { const t = min(T - 1e-6, i / HZ), q = F.at(t), w = F.world(t); let v; try { v = view(F, q, t - q.start, stage(w)); } catch { v = last ?? { at: [0, 0, 0], look: [0, 0, -1], lens: 23 }; } last = v; const d = sub(v.look, v.at), l = hypot(...d) || 1, a = d.map(c => c / l); let r = [-a[2], 0, a[0]]; const k = hypot(...r) || 1; r = r.map(c => c / k); const u = [r[1] * a[2] - r[2] * a[1], r[2] * a[0] - r[0] * a[2], r[0] * a[1] - r[1] * a[0]]; C.set([...v.at, ...r, ...u, ...a, v.lens, w], i * WIDE); }
@@ -40,15 +40,13 @@ export async function sceneOf(film, given = null) {
   const around = (p, r, t, most = 30) => { const d = u => far(typeof p === 'function' ? p(u) : p, lensAt(u)); let a = t, b = t; while (a > max(0, t - most) && d(a) < r) a -= 1 / 60; while (b < min(T, t + most) && d(b) < r) b += 1 / 60; return [max(0, a), min(T, b)]; };
   // ---- moments. All are looked for in the film; what is not in it stays null, and its sounds stay away
   const find = (f, a = 0, b = T, h = 1 / 60) => { let best = Infinity, when = null; for (let t = max(0, a); t <= min(T, b); t += h) { const v = f(t); if (v < best) { best = v; when = t; } } return { t: when, d: best }; }, pass = (p, a = 0, b = T) => find(t => far(p, lensAt(t)), a, b), M = {};
-  // the places on the way and the seconds at which the film comes by: only their names and where they lie are asked of the flight, the seconds are found in the film
-  const stops = (tool?.track?.stops ?? []).map(([t, name]) => { const q = find(u => far(tool.track.at(t), lensAt(u)), 0, T, 0.1); return [q.t, name, q.d]; }).filter(q => q[2] < 60).map(([t, name]) => [Math.round(t * 10) / 10, name]).sort((a, b) => a[0] - b[0]);
   // through a vehicle: while the lens is between its sides
   const through = (name, half) => { const o = cast[name], f = frame(name), a = o?.t - 12, b = o?.t + 15; if (!o || !f(a)) return null; const side = t => { const g = f(t); return g ? own(g, at(t)) : [99, 0, 0]; }, near = find(t => { const [x, y, z] = side(t); return abs(x) + (abs(z) > 5 || abs(y) > 4 ? 99 : 0); }, a, b, 1 / HZ); if (near.d > half) return null; const edge = s => { let t = near.t; while (t > a && t < b && abs(side(t)[0]) < half) t += s / HZ; return t; }; return { from: edge(-1), to: edge(1), mid: near.t, side, frame: f }; };
   M.car = through('car', 0.92); M.cab = through('cab', 1.15);
   { const h = cast.flat; M.flat = null; if (h?.open?.length > 1) { const L = PLACES.windows.map(p => pass(p, 0, min(T, (h.to ?? T) + 5))).sort((a, b) => a.t - b.t); if (L[0].d < 1.5 && L.at(-1).d < 1.5) M.flat = { from: L[0].t, to: L.at(-1).t, ins: at(L[0].t), out: at(L.at(-1).t) }; } } // when the lens goes through the front window, and when through the one in the kitchen
   { const q = M.flat ? pass(PLACES.tree, M.flat.to, M.flat.to + 8) : { d: 1e3 }; M.tree = q.d < PLACES.crown + 2 ? q.t : null; } // out of the kitchen close along the tree
   M.ring = M.cab ? around(t => M.cab.frame(t)([0, 1.5, 0]), 75, M.cab.from)[0] : null; // the cable car rings once, while it is still far ahead of us
-  { const q = pass(PLACES.bell); M.church = q.d < 260 ? q.t : null; } { const q = pass(PLACES.midspan); M.bridge = q.d < 900 ? q.t : null; }
+  { const q = pass(PLACES.bell); M.church = q.d < 260 ? q.t : null; } { const [A, B] = PLACES.deck, q = find(t => { const m = lensAt(t), k = clamp(dot(sub(m, A), sub(B, A)) / dot(sub(B, A), sub(B, A))); return far(away(A, B, k), m); }); M.bridge = q.d < 1000 ? q.t : null; } // as near to its roadway as the film comes
   { const [x0, z0, x1, z1] = PLACES.lane; let a = null, b = null; for (let t = 0; t < T; t += 1 / 30) { const [x, , z] = lensAt(t); if (x > x0 && x < x1 && z > z0 && z < z1 && pace(t) < 60) { a ??= t; b = t; } } M.lane = a !== null && b - a > 2 ? [a, b] : null; } // low between the houses of Chinatown
   { const round = t => { const [x, y, z] = lensAt(t); return y < 34 ? hypot(x - PLACES.rotunda[0], z - PLACES.rotunda[2]) : 1e3; }, q = find(round); M.dome = q.d < 10 ? { from: find(t => abs(round(t) - 20), q.t - 6, q.t).t, to: find(t => abs(round(t) - 20), q.t, q.t + 6).t, mid: q.t, round } : null; } // in under one arch of the rotunda and out under the opposite one
   { const q = pass(PLACES.square); M.square = q.d < 130 ? q.t : null; }
@@ -56,5 +54,5 @@ export async function sceneOf(film, given = null) {
   const inCar = t => !M.car || t < M.car.from - 1 || t > M.car.to + 1 ? 0 : ramp(abs(M.car.side(t)[0]), 1.9, 0.3), inCab = t => !M.cab || t < M.cab.from - 1.5 || t > M.cab.to + 1.5 ? 0 : ramp(abs(M.cab.side(t)[0]), 1.9, 0.7), inDome = t => !M.dome || t < M.dome.from - 3 || t > M.dome.to + 3 ? 0 : ramp(M.dome.round(t), 25, 11), inFlat = t => !M.flat || t <= M.flat.from || t >= M.flat.to ? 0 : soft(min(far(at(t), M.flat.ins), far(at(t), M.flat.out)) / 2.2);
   // what comes from outside is quieter and duller in there: [strength, cut-off in hertz]
   const veil = t => { const c = inCar(t), f = inFlat(t), k = inCab(t), d = inDome(t); return [exp(-0.6 * c - 1.2 * f - 0.12 * k - 0.5 * d), exp(mix(log(20000), log(1500), max(c * 0.75, f, d * 0.62)) - 0.45 * k)]; }; // the windows of the car stand open
-  return { film, F, T, N, HZ, table: C, cast, stands, stops, at, ahead, lensAt, city, back, lens, pace, turn, seen, frame, own, who, find, pass, around, M, inCar, inCab, inFlat, inDome, veil, PLACES };
+  return { film, F, T, N, HZ, table: C, cast, cue, stands, at, ahead, lensAt, city, back, lens, pace, turn, seen, frame, own, who, find, pass, around, M, inCar, inCab, inFlat, inDome, veil, PLACES };
 }

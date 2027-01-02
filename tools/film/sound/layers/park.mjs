@@ -1,11 +1,11 @@
 // Parks and what stands in them. The jet in the lagoon of the Palace of Fine Arts, and other fountains near the way; the rotunda, under whose dome every step rings on for three seconds. The people and the dogs on the lawns are silent: nothing in this film has a throat, because one made by a computer is heard at once.
-import { RATE, TAU, clamp, dice, white, band, low, high, scatter, wander, ramp, span, add, secs, curveOf, times } from '../dsp.mjs'; import { place, stereo, Hall } from '../space.mjs'; import { at } from '../world.mjs'; import { bubble } from './home.mjs'; import { sole } from './street.mjs';
+import { RATE, TAU, clamp, dice, white, band, low, high, scatter, wander, ramp, span, add, secs, curveOf, times } from '../dsp.mjs'; import { edges, place, stereo, Hall } from '../space.mjs'; import { at } from '../world.mjs'; import { bubble } from './home.mjs'; import { sole } from './street.mjs';
 const { sin, exp, max, min } = Math;
 
 // Water that rises in a jet and falls back: drops that strike the water by the hundred, each with its bubble, and the hiss of those that strike no water. n samples
 export function splash(n, d) { const w = wander(n, 1.6, d), v = wander(n, 0.5, d), c = k => curveOf(n, (t, i) => k * exp(0.22 * w[i] + 0.2 * v[i])), bank = Array.from({ length: 160 }, () => { const r = 0.0006 * 15 ** (d() ** 1.9); return bubble(r, 0.03, (r / 0.002) ** 0.15, 1.6); }), x = new Float32Array(n), z = white(n, d); scatter(n, c(520), d, i => add(x, bank[d.int(160)], i, 0.5 * d.between(0.2, 1) ** 1.5)); add(x, times(band(z, 1100, 0.45), c(0.50))); add(x, times(band(z, 3400, 0.5), c(0.20))); return high(x, 150, 0.6); }
 export function fountain(S) {
-  const { N, W } = S, out = stereo(N); for (const q of W.jets ?? []) { const [a, b] = S.around(q.at, q.d + 110, q.t, 14), n = secs(b - a), k = clamp(q.up / 5, 0.3, 1.2); if (n < RATE) continue; place(S, out, splash(n, dice(`jet ${q.id}`)), a, q.at, { near: 5, fall: 0.75, bend: 0, dull: 6000, gain: t => 0.50 * k * span(t, a + 2, b - 2, 2, 2) }); } return out;
+  const { N, W } = S, out = stereo(N); for (const q of W.jets ?? []) { const [a, b] = S.around(q.at, q.d + 110, q.t, 14), n = secs(b - a), k = clamp(q.up / 5, 0.3, 1.2); if (n < RATE) continue; place(S, out, splash(n, dice(`jet ${q.id}`)), a, q.at, { near: 5, fall: 0.75, bend: 0, dull: 6000, gain: (e => t => 0.50 * k * e(t))(edges(S, a, b, 2)) }); } return out;
 }
 
 // Under the dome. Two people walk about in there, before we come and after we have gone; what one hears of it is above all the stone. Water and wind from outside ring on as well. The dome is only heard from inside

@@ -27,3 +27,8 @@ export function traffic(S) {
 export function cars(S) {
   const { N, T, W } = S, out = stereo(N), lane = new Hall(N, { size: 17, time: 0.9, high: 0.4, bright: 2600, low: 0.6, wait: 0.02, seed: 71 }); for (const q of W.cars) { const d = dice(q.seed), a = max(0, q.a), b = min(T, q.a + q.P.length / 3 / SLOW), n = secs(b - a); if (n < 4800) continue; const x = vehicle(n, d, { v: q.v, big: q.kind > 0.9, quiet: q.kind < 0.2, hz: q.kind > 0.9 ? null : d.between(48, 118), pull: 0.28 }), g = 10 ** (-0.06 * max(0, 12 - q.v)); place(S, out, highpass(x, 62, 0.6), a, pathOf(q), { near: 10, fall: 1.3, bend: 0.6, top: 24, gain: t => 0.72 * g * span(t, a + 1.5, b - 1.6, 1.5, 1.6), hall: [lane, 0.10, 0.4] }); } lane.run(out, 0.6); return out;
 }
+// One car that the song has a place for (S.cue.passing: { t: when it is nearest, v: metres a second, off: metres across, back: metres behind us, to: 1 from left to right }). It goes by on the next street, behind us and out of the picture
+export function passing(S) {
+  const { N, T, cue } = S, out = stereo(N), Q = cue.passing; if (!Q) return out; const d = dice('passing'), n = N + RATE, x = vehicle(n, d, { v: Q.v, hz: 74, pull: 0.3 }), block = new Hall(N, { size: 20, time: 0.8, high: 0.4, bright: 2200, low: 0.6, wait: 0.03, seed: 77 }), m = S.lensAt(Q.t), l = Math.hypot(m[3], m[5]) || 1, r = [m[3] / l, m[5] / l], y = m[1] - at(W0(S), Q.t) + 0.5; place(S, out, highpass(x, 62, 0.6), -0.5, t => { const s = Q.to * Q.v * (t - Q.t); return [m[0] + r[0] * s + r[1] * Q.back, y, m[2] + r[1] * s - r[0] * Q.back]; }, { near: 10, fall: 1.2, bend: 0.6, top: 16, gain: 0.8, dull: 5200, hall: [block, 0.12, 0.4] }); block.run(out, 0.6); void T; return out;
+}
+const W0 = S => S.W.above;

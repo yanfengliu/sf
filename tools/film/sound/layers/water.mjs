@@ -1,5 +1,5 @@
 // The bay. In the yacht harbour the ropes knock against hollow masts, each mast with its own note and its own hurry. Along the beach of Crissy Field small waves run up and draw back. Over open water there is only a wide hush, the less of it the higher we are. And on the bridge the tyres go over the joints of its roadway, two dull knocks for each car.
-import { RATE, STEP, TAU, clamp, mix, dice, white, band, low, high, wander, points, ramp, span, add, secs, curveOf, times, ring, pluck, product, level, slope } from '../dsp.mjs'; import { place, stereo, Hall } from '../space.mjs'; import { at } from '../world.mjs'; import { behind } from './air.mjs';
+import { RATE, STEP, TAU, clamp, mix, dice, white, band, low, high, wander, points, ramp, span, add, secs, curveOf, times, ring, pluck, product, level, slope } from '../dsp.mjs'; import { edges, place, stereo, Hall } from '../space.mjs'; import { at } from '../world.mjs'; import { behind } from './air.mjs'; import { bubble } from './home.mjs';
 const { exp, max, min } = Math;
 
 export function harbour(S) {
@@ -18,6 +18,11 @@ export function shore(S) {
 
 export function bridge(S) {
   const { N, T, M, PLACES } = S, out = stereo(N); if (M.bridge === null) return out; const d = dice('joints'), [A, B] = PLACES.deck, on = k => A.map((v, i) => mix(v, B[i], k)), joints = [PLACES.tower, PLACES.tower2, PLACES.midspan].map(p => [p[0], 66, p[2]]), under = new Hall(N, { size: 30, time: 1.3, high: 0.3, bright: 1500, low: 0.9, wait: 0.03, seed: 81 }), thud = () => { const n = secs(0.2), y = ring([[74, 1, 0.10], [118, 0.9, 0.09], [187, 0.6, 0.06], [310, 0.35, 0.04]].map(([f, g, s]) => [d.near(f, 0.06), g, s, d() * TAU]), 0.2, 0.003); add(y, product(band(white(n, d), 520, 0.7), pluck(n, 0.002, 0.016)), 0, 0.8); return level(y, 1); };
-  for (const p of joints) { const [a, b] = S.around(p, 1500, S.pass(p).t, 60); for (let t = a; t < b - 0.3; t += 0.35 + d.wait(0.75)) { const g = d.between(0.35, 1), lane = d.between(-8, 8), gap = d.between(0.11, 0.17), at = [p[0] + lane, p[1], p[2]], k = 1.5 * g * span(t, a + 2, b - 2, 2, 2); for (const [dt, q] of [[0, 1], [gap, 0.8]]) place(S, out, thud(), t + dt, at, { near: 20, fall: 0.85, bend: 0, gain: k * q, dull: 2200, hall: [under, 0.25, 0.3] }); } }
+  for (const p of joints) { const [a, b] = S.around(p, 1500, S.pass(p).t, 60), e = edges(S, a, b, 2); for (let t = a; t < b - 0.3; t += 0.35 + d.wait(0.75)) { const g = d.between(0.35, 1), lane = d.between(-8, 8), gap = d.between(0.11, 0.17), at = [p[0] + lane, p[1], p[2]], k = 1.5 * g * e(t); for (const [dt, q] of [[0, 1], [gap, 0.8]]) place(S, out, thud(), t + dt, at, { near: 20, fall: 0.85, bend: 0, gain: k * q, dull: 2200, hall: [under, 0.25, 0.3] }); } }
   under.run(out, 0.6); return out;
+}
+// At the edge of a still lagoon: now and then a small wave laps against the stone, runs along it, and the water under the edge gulps. S.cue.edge: metres of the lens above the water, and which side it is on
+export function lap(S) {
+  const { N, T, cue } = S, out = stereo(N), E = cue.edge; if (!E) return out; const d = dice('lap'), bank = Array.from({ length: 40 }, () => bubble(d.between(0.0024, 0.0085), d.between(0.02, 0.12), 1, d.between(1.5, 3)));
+  for (let t = -0.8; t < T; t += d.between(0.55, 1.25)) { const n = secs(1.1), g = curveOf(n, u => exp(-(((u - 0.34) / (u < 0.34 ? 0.14 : 0.27)) ** 2))), x = times(band(slope(white(n, d), 1500), curveOf(n, u => mix(620, 1250, ramp(u, 0.1, 0.4))), 0.8), g); times(x, 0.34); for (let k = 3 + d.int(6); k > 0; k--) add(x, bank[d.int(40)], secs(d.between(0.2, 0.75)), 0.5 * d() ** 1.4); const m = S.lensAt(clamp(t, 0, T)), side = d.between(-1, 1) * 3.2 + 0.6 * E.side, on = d.between(0.5, 2.6); place(S, out, x, t, [m[0] + m[3] * side + m[9] * on, m[1] - E.up, m[2] + m[5] * side + m[11] * on], { near: 1.2, fall: 0.85, bend: 0, gain: 0.20 * d.between(0.35, 1) }); } return out;
 }
