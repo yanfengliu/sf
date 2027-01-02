@@ -22,6 +22,7 @@ export const DIALS = {
   roll: [0, false, -180, 180], // degrees, positive leans the camera to the right
   lean: [0, false, -2, 2], // how much the camera leans into the bends of its way by itself, like a bird: 1 is about 20 degrees where the way turns by 60 degrees in a second
   ev: [0, false, -8, 8], // brighter or darker, in stops
+  meter: [0, false, 0, 1], // how the picture finds its brightness. 0: as a camera does by itself, from what is in the picture. 1: as a photographer does who holds a grey card into the sun: whatever fills the picture, a wall in the sun keeps its colour, and shade is shade. Streets and buildings in the sun want 1, rooms 0
   hold: [0, false, 0, 1], // brings down what is much brighter than the middle of the picture, like the street behind the window of a room: 0.6 by day, 0.45 for lit windows at dusk
   lift: [0, false, 0, 1], // brings up what is much darker: 0.25 in a room, 0.15 at dusk
   crisp: [0, false, 0, 1], // how much of the finest maps of the sun's shade a wide picture gets for what passes within a few metres of the lens: washing, leaves, a hand. Two more maps are drawn with every picture meanwhile
@@ -126,7 +127,7 @@ const sharp = (focus, far) => { const m = v => max(0.01, typeof v === 'number' ?
 export function view(F, q, t, frames = null) {
   const D = q.dial, at = q.at(t, frames), look = q.look(t, frames, q.take ? at : null), far = hypot(look[0] - at[0], look[1] - at[1], look[2] - at[2]), focus = D.focus(t), f = D.f(t), part = D.filled(t), [, , short, long] = DIALS.lens, lens = part > 0 ? exp(log(clamp(SENSOR * max(far, 1e-3) / D.fill(t), short, long)) * part + log(D.lens(t)) * (1 - part)) : D.lens(t);
   let roll = D.roll(t); const lean = D.lean(t); if (lean) { const e = 0.2, p = q.at(t - e, frames), r = q.at(t + e, frames), a = [at[0] - p[0], at[2] - p[2]], b = [r[0] - at[0], r[2] - at[2]], m = hypot(...a) * hypot(...b); if (m > 1e-9) roll += lean * 35 * Math.tanh(atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]) / e / 1.6) * clamp(Math.sqrt(m) / e - 1, 0, 1); } // seen from above with south down, a bend to the right has a positive cross product
-  return { at, look, lens, fov: fovOf(lens, F.aspect), roll, ev: D.ev(t), hold: D.hold(t), lift: D.lift(t), crisp: D.crisp(t), shade: D.shade(t), air: D.air(t), speed: D.speed(t), hour: D.hour(t), shutter: D.shutter(t) ?? F.shutter, focus: sharp(focus, far), wide: q.shot.lensWide ?? (f > 0 ? lens / f / 1000 : 0) }; // wide: how wide the lens is open, in metres
+  return { at, look, lens, fov: fovOf(lens, F.aspect), roll, ev: D.ev(t), meter: D.meter(t), hold: D.hold(t), lift: D.lift(t), crisp: D.crisp(t), shade: D.shade(t), air: D.air(t), speed: D.speed(t), hour: D.hour(t), shutter: D.shutter(t) ?? F.shutter, focus: sharp(focus, far), wide: q.shot.lensWide ?? (f > 0 ? lens / f / 1000 : 0) }; // wide: how wide the lens is open, in metres
 }
 // The moments and places within the lens that make up one picture: evenly spread over both, and in an order that never pairs early moments with one side of the lens.
 export function spread(n) { const g = PI * (3 - Math.sqrt(5)); return Array.from({ length: n }, (_, i) => { const j = (i * 7 + 3) % n, k = gcd(7, n) === 1 ? j : (i * 5 + 2) % n, r = Math.sqrt((k + 0.5) / n); return { t: (i + 0.5) / n, x: r * Math.cos(k * g), y: r * Math.sin(k * g) }; }); }
