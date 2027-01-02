@@ -17,6 +17,7 @@ Sheets G3, H3, H4, I4. Owner: `region:marina`. Places are `x, z` in metres. Phot
 | `fine-arts.js`, `palace-drum.js`, `palace-reliefs.js`, `palace-statues.js` | rotunda, attic, dome, coffered ceiling |
 | `fine-arts-terraces.js` | walls with jars, planters and steps round the rotunda |
 | `fine-arts-north.js`, `fine-arts-south.js`, `fine-arts-arm.js` | the two colonnades; the same parts, mirrored |
+| `palace-capital.js` | the capital of the tall columns of the colonnades for everybody who stands close |
 | `palace-figures.js`, `palace-sculpt.js`, `carve.mjs` | weeping maidens, angels, warriors: modelled as height fields, `carve.mjs` shows them alone |
 | `fine-arts-hall.js` | exhibition hall |
 | `fine-arts-garden.js`, `fine-arts-lakeside.js`, `palace-shore.js` | the gardens on the rotunda's side and on Baker Street's side: boulders, gunnera, papyrus, sedges, ferns, low bushes, stakes with rope, stone desks |
@@ -49,6 +50,8 @@ All in `data/raw/photos/landmarks/fine-arts*`, with authors in `credits.json`. B
 ### Weak
 - One lone flowering plant or two stand on the edge of the lawn instead of in a bed.
 - Willows of the south lawn and of the rotunda stand in as olives until the plants session has a willow (wish 399).
+- The tall columns under the boxes have a capital of 7,400 triangles (`palace-capital.js`), drawn block by block only where a metre covers 28 pixels (within 55 m in the page, 100 m in the film); everybody farther off sees the plain one of 1,200. Each colonnade has 470,000 triangles near by because of it, more than landmarks should have.
+- Ornament of the same colour as its ground cannot be seen in flat light: the band of keys at the foot of the boxes lies on a ground half as light.
 - Gunnera, sedges and ferns are drawn as single leaves; closer than a metre their edges are straight, and the leaves of the low bushes are diamonds.
 - No swans or ducks.
 

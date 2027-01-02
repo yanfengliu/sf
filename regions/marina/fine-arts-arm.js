@@ -2,6 +2,7 @@ import { mould, shift, shade, ribbon } from '../../src/world/assets/landmarks/ki
 import { ccw } from '../../src/world/assets/landmarks/mesh.js';
 import { C, S, TAU, RAD, PAL, blank, stamp, put, row, keys, along, eggs, bead, palmette, block, fluted, flutedFace, baseline, capital, plainCapital, flatCapital, mirror } from './palace.js';
 import { set, geniusLean } from './palace-figures.js';
+import { tallCapital } from './palace-capital.js';
 import { drum, drumFar } from './palace-drum.js';
 import { floodlit, arm as night } from './palace-night.js';
 
@@ -26,7 +27,7 @@ const lift = (T, y) => { for (let i = 0; i < T.n; i++) T.P[i * 3 + 1] += y; retu
 const chest = b => ccw([at(b, -2.4, -3.24), at(b, 2.4, -3.24), at(b, 2.4, 3.24), at(b, -2.4, 3.24)]);
 
 export default side => (ctx, near) => {
-  const out = [], piece = (name, o) => { const T = blank(); out.push([name, T, o]); return T; }, G = piece('colonnade'); if (near) fine(G, piece('women, brackets, frames', { feature: 0.15 }), piece('women from afar', { until: 5.35 }), piece('small ornament', { feature: 0.055 }), piece('columns', { feature: 0.09 }), piece('columns from afar', { until: 8.9 })); else far(G);
+  const out = [], piece = (name, o) => { const T = blank(); out.push([name, T, o]); return T; }, G = piece('colonnade'); if (near) fine(G, piece('women, brackets, frames', { feature: 0.15 }), piece('women from afar', { until: 5.35 }), piece('small ornament', { feature: 0.055 }), piece('columns', { feature: 0.09 }), piece('columns from afar', { until: 8.9 }), piece); else far(G);
   for (const [name, T, o] of out) { const g = ctx.geo(); PAL(g); stamp(g, side < 0 ? flip(T) : T); floodlit(g, side < 0 ? (x, y, z, a, b, c) => night(-x, y, z, -a, b, c) : night); ctx.put(name, g, o); } lights(ctx, side);
 };
 // Mirror image in x = 0.
@@ -55,7 +56,7 @@ function box(G, D, A, O, Q) {
   const base = shift(Q, -0.25, true), field = shift(Q, -0.46, true), n = Q.length, X = convex(Q), body = blunt(field, X); G.use(C.box, K); mould(G, base, [[0, 19.65], [0, 20.36], [-0.04, 20.4]], { closed: true }); mould(G, body, [[0.11, 20.39], [0.11, 20.68], [0, 20.78], [0, 24.33]], { closed: true }); G.use(shade(C.box, 0.92), K); G.cap2(shift(base, -0.04, true), 20.4); G.use(shade(C.box, 0.8), K); G.cap2(base, 19.65, false); G.use(shade(C.flash, 0.86), K); G.cap2(body, 24.33);
   const cut = (i, d) => { const a = field[i], b = field[(i + 1) % n], l = H(b[0] - a[0], b[1] - a[1]); return d >= 0 ? [a[0] + (b[0] - a[0]) * d / l, a[1] + (b[1] - a[1]) * d / l] : [b[0] + (b[0] - a[0]) * d / l, b[1] + (b[1] - a[1]) * d / l]; }, first = X.indexOf(true);
   for (let k = 0, path = null; k < n; k++) { const i = (first + k) % n, j = (i + 1) % n; path ??= [cut(i, 0.72)]; if (!X[j]) { path.push(field[j]); continue; } path.push(cut(i, -0.72)); G.use(shade(C.box, 0.96), K); mould(G, path, [[-0.05, 23.66], [0.08, 23.74], [0.12, 23.88], [0.3, 24.06], [0.42, 24.1], [0.42, 24.31], [0.38, 24.35], [-0.1, 24.36]], { caps: true }); row(O, LEAF(), shift(path, 0.22), 23.85, 0.27); path = null; }
-  for (let i = 0; i < n; i++) { const j = (i + 1) % n; keys(O, [base[i], base[j]], 19.73, 0.56, 0.6, 0.04, C.box, { t: 0.07, ends: 0.16, side: false }); along(D, field[i], field[j], l => frame(D, X[i] ? 0.6 : 0.3, l - (X[j] ? 0.6 : 0.3), O, field[i], field[j]));
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; along(O, base[i], base[j], l => { O.use(shade(C.box, 0.52), { ...K, ao: 0.7 }); O.quad(0.1, 19.71, 0.012, l - 0.1, 19.71, 0.012, l - 0.1, 20.31, 0.012, 0.1, 20.31, 0.012); }); /* the ground lies in the shade of the keys; of one colour with them the band could not be seen */ keys(O, [base[i], base[j]], 19.73, 0.56, 0.6, 0.04, shade(C.box, 1.04), { t: 0.08, ends: 0.16, side: false }); along(D, field[i], field[j], l => frame(D, X[i] ? 0.6 : 0.3, l - (X[j] ? 0.6 : 0.3), O, field[i], field[j]));
     if (X[i]) { const a = field[(i + n - 1) % n], p = field[i], b = field[j], u = [p[0] - a[0], p[1] - a[1]], v = [p[0] - b[0], p[1] - b[1]], lu = H(...u), lv = H(...v), dx = u[0] / lu + v[0] / lv, dz = u[1] / lu + v[1] / lv, l = H(dx, dz), nx = dx / l, nz = dz / l, turn = Math.atan2(nx, nz), y = 20.4, o = { x: p[0] - nx * DEEP, y, z: p[1] - nz * DEEP, turn, col: C.box }; set(D, 'maiden', { ...o, flip: i & 1 }); A.at(o.x, y, o.z, turn); shade4(A); A.at(); } }
 }
 const memo = f => { let v; return () => v ??= f(); }, LEAF = memo(() => bead(0.2, 0.2, 0.05, shade(C.box, 0.92)));
@@ -71,16 +72,19 @@ function shade4(G) { const body = [[0.62, 0.02], [0.52, 1], [0.5, 2.3], [0.44, 3
 
 // ---- columns, walls behind them ----
 const ONEC = { r0: 0.75, r1: 0.66, y1: 15.4, h: 1.98, reach: 1.52 }, FOUR = { r0: 0.92, r1: 0.84, y1: 17, h: 2.65, reach: 1.76 };
-const shaft = (o, girl) => { const T = blank(), p = o.r0 * 1.76; T.use(shade(C.base, 0.95), K); T.box(-p, 1.6, -p, p, 3.12, p); T.use(shade(C.light, 0.9), K); T.lathe(0, 0, baseline(o.r0, 3.12, 0.94).filter((_, i) => i % 12 !== 1 && i !== 6), 14, { smooth: true }); T.use(SHAFT, SH); fluted(T, 4.06, o.y1, o.r0, o.r1, { n: 20, mid: 0, end: 0.3 }); stamp(T, lift(capital({ r: o.r1, h: o.h, reach: o.reach, col: C.light, lean: true, genius: girl ? geniusLean(o.r1, o.h) : null }), o.y1)); return T; };
+const headOf = o => lift(capital({ r: o.r1, h: o.h, reach: o.reach, col: C.light, lean: true, genius: o === FOUR ? geniusLean(o.r1, o.h) : null }), o.y1);
+const shaft = (o, head) => { const T = blank(), p = o.r0 * 1.76; T.use(shade(C.base, 0.95), K); T.box(-p, 1.6, -p, p, 3.12, p); T.use(shade(C.light, 0.9), K); T.lathe(0, 0, baseline(o.r0, 3.12, 0.94).filter((_, i) => i % 12 !== 1 && i !== 6), 14, { smooth: true }); T.use(SHAFT, SH); fluted(T, 4.06, o.y1, o.r0, o.r1, { n: 20, mid: 0, end: 0.3 }); if (head) stamp(T, head); return T; };
 const shaftFar = (o, n) => { const T = blank(), p = o.r0 * 1.7, F = { sty: S.pfaCast, rough: 0.9 }; T.use(shade(C.light, 0.86), F); T.box(-p, 1.6, -p, p, 3.3, p); const w = n > 7 ? 1.02 : 1.08; T.lathe(0, 0, [[o.r0 * 1.55, 3.3], [o.r0 * w, 4.1]], n > 7 ? n : 4); T.use(shade(SHAFT, 0.94), SH); T.lathe(0, 0, [[o.r0 * w, 4.1], [o.r1 * w, o.y1]], n, { smooth: true }); return T; };
 const places = () => { const S1 = [], S4 = []; ONE.forEach((p, i) => { const q = ONE[i + 1] && i % 4 !== 3 ? ONE[i + 1] : ONE[i - 1], a = i % 4 !== 3 ? 1 : -1, l = H(q[0] - p[0], q[1] - p[1]); S1.push([p[0], p[1], a * (q[0] - p[0]) / l, a * (q[1] - p[1]) / l]); }); for (const p of ROW) S1.push([...p, 1, 0.02]); for (const p of LINK) S1.push([...p, 0, 1]); for (const p of STUB) S1.push([p[0], p[1], 1, 0]); for (const b of BOX) for (const u of [-1.37, 1.37]) for (const v of [-2.13, 2.13]) S4.push([...at(b, u, v), b.c, b.s]); for (const e of END) for (const p of e.col) S4.push([...p, 1, 0]); return [S1, S4]; };
 // Low walls between the columns under every box.
 const PLANTER = { first: 292 }, LOWS = () => [...BOX.map((b, i) => ccw([at(b, i ? -2.62 : -1.2, -1.32), at(b, 2.62, -1.32), at(b, 2.62, 1.32), at(b, i ? -2.62 : -1.2, 1.32)])), ccw([[76.95, 10.2], [79.1, 9.65], [79.9, 12.9], [77.6, 12.9]])];
 
-function fine(G, D, A, O, N, F) {
+const CLOSE = 28; // so many pixels to a metre, and the tall columns get the capital with all its leaves, block by block
+function fine(G, D, A, O, N, F, piece) {
   beams(G, D, O); for (const b of BOX) box(G, D, A, O, chest(b)); for (const e of END) { box(G, D, A, O, e.top); core(G, D, e); }
-  const [S1, S4] = places(), a = shaft(ONEC, false), b = shaft(FOUR, true), c = shaftFar(ONEC, 9), d = shaftFar(FOUR, 9); stamp(c, lift(plainCapital({ r: ONEC.r1, h: ONEC.h, reach: ONEC.reach, col: C.light }), ONEC.y1)); stamp(d, lift(plainCapital({ r: FOUR.r1, h: FOUR.h, reach: FOUR.reach, col: C.light }), FOUR.y1));
+  const [S1, S4] = places(), a = shaft(ONEC, headOf(ONEC)), b = shaft(FOUR), rich = lift(tallCapital({ r: FOUR.r1, h: FOUR.h, reach: FOUR.reach }), FOUR.y1), lean = headOf(FOUR), blocks = [...BOX.map(() => 4), ...END.map(e => e.col.length)], c = shaftFar(ONEC, 9), d = shaftFar(FOUR, 9); stamp(c, lift(plainCapital({ r: ONEC.r1, h: ONEC.h, reach: ONEC.reach, col: C.light }), ONEC.y1)); stamp(d, lift(plainCapital({ r: FOUR.r1, h: FOUR.h, reach: FOUR.reach, col: C.light }), FOUR.y1));
   for (const [x, z, tx, tz] of S1) { put(N, a, x, 0, z, tx, tz); put(F, c, x, 0, z, tx, tz); } for (const [x, z, tx, tz] of S4) { put(N, b, x, 0, z, tx, tz); put(F, d, x, 0, z, tx, tz); }
+  let at4 = 0; blocks.forEach((n, i) => { const A = piece(`capitals ${i + 1}`, { feature: 0.8 / CLOSE }), B = piece(`capitals ${i + 1}, plain`, { feature: 0.09, until: CLOSE }); for (const [x, z, tx, tz] of S4.slice(at4, at4 += n)) { put(A, rich, x, 0, z, tx, tz); put(B, lean, x, 0, z, tx, tz); } });
   for (const L of LOWS()) { G.use(C.base, { sty: S.pfaBase, rough: 0.92 }); mould(G, L, [[-0.12, 1.6], [-0.12, 3.2], [-0.2, 3.3], [-0.2, 5.98], [-0.08, 6.1], [0, 6.2], [0, 6.56], [-0.04, 6.6]], { closed: true }); G.use(shade(C.base, 0.8), K); G.cap2(shift(L, -0.04, true), 6.6); }
   drum(G, D, O, A, 27.9, -30.2, 2.8, PLANTER);
 }
