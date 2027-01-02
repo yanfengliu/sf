@@ -27,6 +27,8 @@ export class Cliff {
   grow() { return this.growing ??= scrub(this.engine, this.brush).then(w => { this.brush = null; w.reach = 1; this.wood = w; }).catch(err => console.error('[sf] the scrub of the cliffs:', err)); }
   // Ice plant with leaves of its own, for whoever comes near enough to count them (iceplant.js).
   sow() { return this.sowing ??= import('./iceplant.js').then(({ IcePlant }) => this.plant = new IcePlant(this.engine, this.asks, ...asked(this.place), this.uPlant)).catch(err => console.error('[sf] the ice plant:', err)); }
+  // A recording takes no picture before this is there (engine.baking, src/app/film/clock.js); live it comes up by itself, a little with every picture.
+  hold(work) { const E = this.engine; if ((E.finer ?? 1) > 1) (E.baking ??= []).push(work()); }
   near(eye) { const { x0, z0, w, h } = this.box; return !!this.place.rock.ledge && eye.x > x0 - 40 && eye.x < x0 + w + 40 && eye.z > z0 - 40 && eye.z < z0 + h + 40 && eye.y < 90; }
   // For still pictures: here and whole.
   async settle(eye = this.engine.camera?.position) { if (!await this.open()) return; this.shown = 1; await this.grow(); if (this.wood) this.wood.reach = GROWN; if (eye && this.near(eye)) { await this.sow(); await this.plant?.settle(eye); } }
@@ -45,7 +47,7 @@ export class Cliff {
       if (l) { const r = REACH[l - 1] * reach * close[i], dx = max(X - eye.x, 0, eye.x - X - s), dz = max(Z - eye.z, 0, eye.z - Z - s), dy = max(a - eye.y, 0, eye.y - b); if (dx * dx + dy * dy + dz * dz < r * r) { for (let k = 0; k < 4; k++) visit(l - 1, x * 2 + (k & 1), z * 2 + (k >> 1)); return; } } G.put(0, l << 16 | z << 9 | x, 1); };
     const s = FINE << LEVELS - 1; for (let z = 0; z < H / s; z++) for (let x = 0; x < W / s; x++) visit(LEVELS - 1, x, z); G.end();
   }
-  main(cam) { this.uFilm.value = (this.engine.finer ?? 1) > 1 ? 1 : 0; const t = frame.uTime.value, dt = clamp(t - (this.then ?? t), 0, 0.1); this.then = t; if (this.shown < 1) this.shown = min(1, this.shown + dt / TURN); else if (!this.growing) this.grow(); else if (this.wood && this.wood.reach < GROWN) this.wood.reach = min(GROWN, this.wood.reach + dt * (60 + this.wood.reach)); this.uShow.value = this.shown; if (this.away(cam)) { this.view.visible = false; this.plant?.main(cam.position, 1, false); return; } this.zoom = clamp(Math.tan(25 * Math.PI / 180) / Math.tan(cam.fov * Math.PI / 360), 1, 4); const near = this.shown === 1 && !this.off && this.near(cam.position); if (near) this.sow(); this.plant?.main(cam.position, this.zoom, near); this.fill(this.view, cam.position, this.zoom); }
+  main(cam) { this.uFilm.value = (this.engine.finer ?? 1) > 1 ? 1 : 0; const t = frame.uTime.value, dt = clamp(t - (this.then ?? t), 0, 0.1); this.then = t; if (this.shown < 1) this.shown = min(1, this.shown + dt / TURN); else if (!this.growing) this.grow(); else if (this.wood && this.wood.reach < GROWN) this.wood.reach = min(GROWN, this.wood.reach + dt * (60 + this.wood.reach)); this.uShow.value = this.shown; if (this.away(cam)) { this.view.visible = false; this.plant?.main(cam.position, 1, false); return; } this.zoom = clamp(Math.tan(25 * Math.PI / 180) / Math.tan(cam.fov * Math.PI / 360), 1, 4); const near = this.shown === 1 && !this.off && this.near(cam.position); if (near && !this.sowing) { const at = cam.position.clone(), go = this.sow(); this.hold(() => go.then(() => this.plant?.settle(at))); } this.plant?.main(cam.position, this.zoom, near); this.fill(this.view, cam.position, this.zoom); }
   shadow(cam, eye) { const n = this.engine.shadows.cams.indexOf(cam), G = this.casts[max(n, 0)]; for (const g of this.casts) g.visible = false; if (this.away(cam)) { this.plant?.shadow(n, false); return; } this.fill(G, eye, this.zoom || 1); this.plant?.shadow(n, !this.off); }
   // Is none of it in the picture? Most of the city never sees these cliffs.
   away(cam) { const { x0: X0, z0: Z0, w: W, h: H } = this.box; aim(cam); return sees(X0 + W / 2, 70, Z0 + H / 2, hypot(W, H, 200) / 2) < 0; }
@@ -71,7 +73,7 @@ export class Cliffs {
   gap({ x0, z0, w, h }, eye) { return hypot(max(x0 - eye.x, 0, eye.x - x0 - w), max(z0 - eye.z, 0, eye.z - z0 - h)); }
   wanted(eye) { return this.all.filter(c => this.gap(c.box, eye) < c.place.near); }
   // Called for every picture: fetches what is near, if it may. -> those that stand whole since the last time
-  update(eye, may) { if (may) for (const c of this.wanted(eye)) c.open(); const fresh = this.all.filter(c => c.shown === 1 && !this.sunken.has(c)); for (const c of fresh) this.sunken.add(c); return fresh; }
+  update(eye, may) { if (may) for (const c of this.wanted(eye)) { if (!c.ready) c.hold(() => c.settle(eye.clone())); c.open(); } const fresh = this.all.filter(c => c.shown === 1 && !this.sunken.has(c)); for (const c of fresh) this.sunken.add(c); return fresh; }
   // Everything a sheet of streets needs to know before it is laid: the cliffs in it stand.
   async under(box) { const l = this.all.filter(c => c.touches(box)), up = await Promise.all(l.map(c => c.open())); return l.filter((c, i) => up[i]); }
   settle(eye) { return Promise.all((eye ? this.wanted(eye) : this.all).map(c => c.settle(eye))); }
