@@ -111,7 +111,7 @@ void main() {
   if (vFade < 0.999 && faded(uFrameNo)) discard;
   int kind = int(vMat.z + 0.5); float rough = vMat.x / 255.0, metal = vMat.y / 255.0, aux = vMat.w / 255.0, flag = 0.0, oaux = 0.0, ao = 1.0; vec3 N = normalize(vN), n = normalize(vObjN), o = vObj.xyz; float high = vObj.w; if (!gl_FrontFacing) { N = -N; n = -n; }
   vec3 c = lin(mix(vCol.rgb, vTint, vCol.a)); bool letter = vUv.z > -0.5; if (letter) { vec4 t = texture(tDecal, vUv.xy, uMipBias); c = mix(c, t.rgb, t.a); }
-  float id = vCar.x, dirt = dirtOf(vCar), px = length(fwidth(o)), turn = max(length(dFdx(N)), length(dFdy(N))), edge = smoothstep(160.0, 330.0, turn / max(px, 1e-5)), up = sat(n.y), down = sat(-n.y);
+  float id = vCar.x, dirt = dirtOf(vCar), px = length(fwidth(o)), turn = max(length(dFdx(N)), length(dFdy(N))), edge = smoothstep(60.0, 160.0, turn / max(px, 1e-5)), up = sat(n.y), down = sat(-n.y);
   bool wheel = vUv.z > -0.9 && vUv.z < -0.6;
   // The car shades its own lower half: half of what a door sees is the road beside it, and close to the sill that lies in the dark.
   ao = (1.0 - 0.46 * smoothstep(0.80, 0.10, high) * sat(0.65 - n.y)) * (1.0 - 0.55 * smoothstep(0.2, 0.9, down) * smoothstep(0.55, 0.15, high));
@@ -237,7 +237,8 @@ export function carPane(engine, { instanced = true, moving = false } = {}) {
   const k = `${instanced}${moving}`, all = engine.carPanes ??= {}; if (all[k]) return all[k]; const H = engine.hooks, near = 'NEARBY';
   return all[k] = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: 'car glass', side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation, defines: { ...(instanced ? { INSTANCED: 1 } : {}), ...(moving ? { MOVING: 1 } : {}) },
     uniforms: { ...engine.view, ...engine.skyU, ...engine.sky.haze, ...engine.shadows.uniforms, ...engine.ambient, ...H.uniforms, ...engine.nearby, tEnv: { value: engine.sky.env.texture }, uPrevModel: { value: new THREE.Matrix4() }, uTint: { value: new THREE.Vector4(1, 1, 1, 1) }, tCopy: { value: null }, tList: { value: null } },
-    vertexShader: (instanced ? EXT : '') + PANE_VERT, fragmentShader: `#ifdef ${near}\n#define STACKED // sixteen pictures are all a shader may ask, see bounce.js\n#endif\n#define SUN_FIND 6\n#define SUN_TAPS 8\n` + COMMON + VIEW + SKY_SAMPLE + AERIAL + EITHER + SHLIGHT + H.lightDefs + PANE_FRAG.replace('@AMBIENT@', () => H.lightAmbient) });
+    vertexShader: (instanced ? EXT : '') + PANE_VERT, fragmentShader: `#ifdef ${near}\n#define STACKED // sixteen pictures are all a shader may ask, see bounce.js\n#endif\n#define SUN_FIND 6\n#define SUN_TAPS 8\n` + COMMON + VIEW + SKY_SAMPLE + AERIAL + EITHER + SHLIGHT + `\n#ifdef RAYED // rays bring three pictures of their own and see the houses themselves: what none of them finds is sky\nvec4 mirror(vec3 p, vec3 n, vec3 d, float far, float ns) { return vec4(0.0); }\n#else\n${H.lightDefs}\n#endif\n` + PANE_FRAG.replace('@AMBIENT@', () => `\n#ifndef RAYED\n${H.lightAmbient}\n#endif\n`),
+    onBeforeCompile: s => { if (s.fragmentShader.includes(' struck(')) s.fragmentShader = '#define RAYED\n' + s.fragmentShader; } }); // engine/rays/glass.js has changed the text
 }
 
 // The glass of a model with the box round its wheels in front of it. o: its entry in specs.js. Who draws this needs carPane(), for any other glass the box would be a pane too.
