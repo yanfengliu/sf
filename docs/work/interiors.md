@@ -48,7 +48,7 @@ Every building gets floors, homes, rooms, stairs, doors, furniture and places to
 
 A window has a share `k` to which it is open: 0 shut, 1 as far as it goes. The lower sash of a sash window is up behind the upper one, a slider is half aside, a casement stands out 70 degrees, the outer panes of a three-part window go up. The helpers build the room that way (`windowIn` in solids.js): there is no pane, no bar and no curtain in the opening, one can fly through it, and more daylight comes in. Panes that moved keep their place in the pattern of dust and waves (`glassOf` in panes.js). Blinds and rollers are drawn up, nets and drapes move in the draught.
 
-What hangs in a window of a home without a hand of its own follows the painted pane in front of it, by the same numbers (`drapeOf`, `rollerDown`, `slatsOf`, `netHalf` in `../buildings/within.js`). From nine metres on a curtain is one flat sheet, marked by -1 in the last number of its corners, and the shader draws the folds (`VEIL` in `material.js`). The real glass is in `panes.js`: it knows the tint of its opening and mirrors the jamb of its own window.
+What hangs in a window of a home without a hand of its own follows the painted pane in front of it, by the same numbers (`drapeOf`, `rollerDown`, `slatsOf`, `netHalf` in `../buildings/within.js`). From nine metres on a curtain is one flat sheet, marked by -1 in the last number of its corners, and the shader draws the folds (`VEIL` in `material.js`). The real glass is in `panes.js`: it knows the tint of its opening and mirrors the jamb of its own window. Where a wall ends in the middle of a window, each room closes the window half way to the part of the next room, or to its end where no other room has a part in it (`past` in walls.js): a board in the colour of the sash with the glass running on before it.
 
 The floors of an office tower (more than seven storeys, more than 700 m² each) are open: two or three halls on a side, with rows of desks at the posts of the front (`office()` in `plan.js`).
 
@@ -194,6 +194,7 @@ Every tool here also works on the rest of the city: `CITY=331:7` in front of the
 - `check-airing.mjs`: windows opened and shut while the camera comes and goes, in every order of events: in the end the room stands as was said last.
 - `check-tea.mjs`, `check-pour.mjs`, `check-steam.mjs`: the pour is the same for the same second, has no jumps and nothing falls beside the pot; water runs in every second a film names, whatever comes first; steam costs nothing in a picture it is not in, and its block of air goes back to the graphics card.
 - `check-sieve.mjs`: the sun through one and two layers of net, added up from 8 to 128 moments, comes out as bright as the cloth says.
+- `check-slits.mjs [house …]`: no window shows a strip with nothing behind it (796, or t31703 for a house of the town; about fifteen seconds a house).
 - `check-roof.mjs [house …]`: no corner of a room stands above the roof over it, in houses made by hand (Steiner Street; about ten seconds a house).
 - `check-nets.mjs`, `check-near.mjs`: the fine net takes the place of the net it was made for and of no other; what only a lens close by can see is made only for a lens.
 - `check-bricks.mjs`: the tower stands until it is touched, no brick sinks into another by more than 3 mm, no jumps, everything stays clear of the wall and below the lens.
