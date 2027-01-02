@@ -1,8 +1,8 @@
 // Who lives in the meadow: what each of them is like, and what it does from morning to evening, by the places of regions/lake-merced/zoo/places.js. No three.js, so that tools/zootest.mjs can walk through a whole day.
 export const BEASTS = {
-  A: { kind: 'giraffe', seed: 7, size: 2.75 / 2.70, near: 2.36, grades: [1.6, 3, 6, 12], look: { patch: [0.30, 0.096, 0.030], coat: [0.78, 1.14, 0.30, 0.0085] } }, // a grown female: 4.4 m
-  B: { kind: 'giraffe', seed: 23, size: 2.05 / 2.70, grades: [3, 6, 12], shape: { young: 1, neck: 1.36, head: 1.10, bulk: 0.94 }, look: { patch: [0.41, 0.155, 0.054], coat: [0.86, 1.12, 0.14, 0.0085] } }, // born last year: 3.2 m, paler
-  C: { kind: 'giraffe', seed: 41, size: 3.1 / 2.70, near: 2.56, grades: [3, 6, 12], shape: { male: 1, bulk: 1.06, neck: 1.52, head: 1.02 }, look: { patch: [0.195, 0.058, 0.021], coat: [0.74, 1.12, 0.42, 0.0085] } }, // the bull: 5.1 m, dark with age
+  A: { kind: 'giraffe', seed: 7, size: 2.75 / 2.70, near: 2.36, grades: [1.6, 3, 6, 12], look: { patch: [0.30, 0.096, 0.030], coat: [0.78, 1.14, 0.30, 0.0062] } }, // a grown female: 4.4 m
+  B: { kind: 'giraffe', seed: 23, size: 2.05 / 2.70, grades: [3, 6, 12], shape: { young: 1, neck: 1.36, head: 1.10, bulk: 0.94 }, look: { patch: [0.41, 0.155, 0.054], coat: [0.86, 1.12, 0.14, 0.0062] } }, // born last year: 3.2 m, paler
+  C: { kind: 'giraffe', seed: 41, size: 3.1 / 2.70, near: 2.56, grades: [3, 6, 12], shape: { male: 1, bulk: 1.06, neck: 1.52, head: 1.02 }, look: { patch: [0.195, 0.058, 0.021], coat: [0.74, 1.12, 0.42, 0.0062] } }, // the bull: 5.1 m, dark with age
 };
 export const FAR = { 1.6: 7.5, 3: 22, 6: 60, 12: 1e9 }; // as far as which a grade of detail is used (m)
 const rad = Math.PI / 180, ahead = (a, l) => [Math.sin(a) * l, -Math.cos(a) * l];

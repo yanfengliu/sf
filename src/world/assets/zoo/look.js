@@ -38,21 +38,24 @@ void fur(vec3 col, vec3 N, vec3 T, float rough, float thin, float lift, float sh
 // A seed of a patch: [place, how far it may grow], [way out of the skin, half the line], [shade, hue, chance, size], then its neighbours.
 // uCoat: darkest and lightest share of the patches, how much darker their middle is, how torn their edge. uPatch: their colour
 export const SKIN_FRAG = LIE + /* glsl */`
-in vec3 vRel, vP, vNr, vTr, vT; in vec4 vV, vC, vDeep; flat in uint vS; uniform highp sampler2D tSeeds; uniform mat3 uTurn; uniform vec3 uPatch; uniform vec4 uCoat;
+in vec3 vRel, vP, vNr, vTr, vT; in vec4 vV, vC, vDeep; flat in uint vS; uniform highp sampler2D tSeeds; uniform mat3 uTurn; uniform vec3 uPatch; uniform vec4 uCoat; uniform float uHere;
 vec4 S(int k, int i) { return texelFetch(tSeeds, ivec2(i, k), 0); }
 // How deep inside its patch a place lies (m), less than nought on the lines. mine: shade, hue, chance, size of the patch; home: where it grew from
 float patchAt(vec3 p, vec3 n, int k, out vec4 mine, out vec3 home) {
-  vec3 P[17]; float D[17], L[17]; int id[17], near = 0, count = 1; id[0] = k; vec4 next[4]; for (int i = 0; i < 4; i++) next[i] = S(k, 3 + i);
-  for (int i = 0; i < 17; i++) { int j = i == 0 ? k : int(next[(i - 1) >> 2][(i - 1) & 3]); if (j < 0) break; vec4 a = S(j, 0), b = S(j, 1); vec3 d = p - a.xyz; float t = (1.0 - dot(n, b.xyz)) * a.w * 0.6; P[i] = a.xyz; L[i] = b.w; D[i] = dot(d, d) + t * t; id[i] = j; count = i + 1; if (D[i] < D[near]) near = i; }
-  mine = S(id[near], 2); home = P[near]; float size = mine.w, K = 1.0 / (0.050 * size), sum = 0.0;
-  for (int i = 0; i < count; i++) { if (i == near) continue; float l = distance(P[i], P[near]), pair = hash12(vec2(id[i] + id[near], id[i] * id[near] % 4093)), w = 0.5 * (L[i] + L[near]) * (0.56 + 0.72 * pair); if (pair > 0.93) w *= mix(0.25, 1.0, smoothstep(-0.9, 0.5, sin(dot(p, vec3(13.0, 19.0, 16.0)) + pair * 60.0))); /* some lines run out */ sum += exp(-K * ((D[i] - D[near]) / (2.0 * l) - w)); }
+  // of the seeds all around only those are asked for more that can be the nearest (first loop) or whose line can be felt here (second): the picture is the same, for half the reading
+  vec4 P[17]; float D[17], L[17]; int id[17], near = 0, count = 1; id[0] = k; vec4 next[4]; for (int i = 0; i < 4; i++) next[i] = S(k, 3 + i);
+  for (int i = 0; i < 17; i++) { int j = i == 0 ? k : int(next[(i - 1) >> 2][(i - 1) & 3]); if (j < 0) break; vec4 a = S(j, 0); vec3 d = p - a.xyz; P[i] = a; D[i] = dot(d, d); L[i] = -1.0; id[i] = j; count = i + 1; if (i == 0 || D[i] < D[near]) { vec4 b = S(j, 1); float t = (1.0 - dot(n, b.xyz)) * a.w * 0.6; L[i] = b.w; D[i] += t * t; if (D[i] < D[near]) near = i; } }
+  mine = S(id[near], 2); home = P[near].xyz; float size = mine.w, K = 1.0 / (0.050 * size), sum = 0.0;
+  for (int i = 0; i < count; i++) { if (i == near) continue; float l = distance(P[i].xyz, home); if ((D[i] - D[near]) / (2.0 * l) > 0.017 + 9.0 / K) continue; if (L[i] < 0.0) { vec4 b = S(id[i], 1); float t = (1.0 - dot(n, b.xyz)) * P[i].w * 0.6; L[i] = b.w; D[i] += t * t; }
+    float pair = hash12(vec2(id[i] + id[near], id[i] * id[near] % 4093)), w = 0.5 * (L[i] + L[near]) * (0.56 + 0.72 * pair); if (pair > 0.93) w *= mix(0.25, 1.0, smoothstep(-0.9, 0.5, sin(dot(p, vec3(13.0, 19.0, 16.0)) + pair * 60.0))); /* some lines run out */ sum += exp(-K * ((D[i] - D[near]) / (2.0 * l) - w)); }
   return -log(max(sum, 1e-20)) / K;
 }
 void main() {
+  if (uHere < 1.0 && fract(hash12(gl_FragCoord.xy) + 0.618034 * uFrameNo) > uHere) discard; // has just grown: comes into view dot by dot
   vec3 N = normalize(vN), n = normalize(vNr), t = normalize(vTr - n * dot(vTr, n)), b = cross(n, t), T = normalize(vT); float px = 0.5 * (length(dFdx(vP)) + length(dFdy(vP))), bare = vV.w, wet = vV.z, ao = vV.x, r1 = hash12(gl_FragCoord.xy + 17.0 * uFrameNo), r2 = hash12(gl_FragCoord.yx + 31.0 * uFrameNo + 5.0);
   // strands: a fine grain along the way the coat lies, measured from the middle of a small cube of space so that it bends with the skin; where two cubes meet their strands stand mixed, so that no seam shows
   float pick = vnoise3(vP * 800.0); vec3 cube = floor(vP * 13.0 + (fract(pick * vec3(3.0, 17.3, 41.7)) - 0.5) * 0.62), from = vP - (cube + 0.5) / 13.0; vec2 g = vec2(dot(from, b), dot(from, t)) + 3.7 * vec2(hash12(cube.xy + cube.z * 7.0), hash12(cube.yz + cube.x * 5.0 + 3.0)); float see1 = 1.0 - smoothstep(0.35, 1.0, px * 900.0), see2 = 1.0 - smoothstep(0.35, 1.0, px * 330.0), see3 = 1.0 - smoothstep(0.35, 1.0, px * 110.0), see4 = 1.0 - smoothstep(0.35, 1.1, px * 190.0);
-  float s1 = (vnoise(g * vec2(1500.0, 95.0)) - 0.5) * see1, s2 = (vnoise(g * vec2(520.0, 42.0) + 7.0) - 0.5) * see2, s3 = (vnoise(g * vec2(160.0, 24.0) + 19.0) - 0.5) * see3, s4 = (vnoise(g * vec2(300.0, 34.0) + 41.0) - 0.5) * see4, grain = s1 * 0.38 + s2 * 0.46 + s4 * 0.62 + s3 * 0.34;
+  float s1 = see1 > 0.0 ? (vnoise(g * vec2(1500.0, 95.0)) - 0.5) * see1 : 0.0, s2 = see2 > 0.0 ? (vnoise(g * vec2(520.0, 42.0) + 7.0) - 0.5) * see2 : 0.0, s3 = see3 > 0.0 ? (vnoise(g * vec2(160.0, 24.0) + 19.0) - 0.5) * see3 : 0.0, s4 = see4 > 0.0 ? (vnoise(g * vec2(300.0, 34.0) + 41.0) - 0.5) * see4 : 0.0, grain = s1 * 0.42 + s2 * 0.48 + s4 * mix(0.62, 0.40, see1) + s3 * mix(0.34, 0.18, see2); // close by the single hairs carry it, farther away the tufts
   // the patch: a hair has the colour of the place it grows from, so edges are torn along the coat; and no edge is straight
   vec3 p = vP - t * (0.0045 + uCoat.w * (s1 * 0.8 + s2 * 1.1 + s3)); p += 0.0050 * sin(vP.yzx * 43.0 + 2.6 * sin(vP.zxy * 19.0)) + 0.0021 * sin(vP.zxy * 127.0 + 2.0 * sin(vP.yzx * 61.0)); 
 #ifdef STRIPES
@@ -98,16 +101,16 @@ void main() {
   r += S * (side * half_); vec3 N = normalize(uTurn * rot(m, G.xyz)); N = normalize(mix(N, normalize(V - X * dot(V, X)), 0.45)); send(r, uTurnWas * carry(o, p) + uFromWas + S * (side * half_), N);
 }`;
 export const HAIR_FRAG = LIE + /* glsl */`
-in vec3 vRel, vCol, vT; in vec4 vHair; in float vAo;
-void main() { float r1 = fract(hash12(gl_FragCoord.xy + vHair.z * 91.0) + 0.618034 * uFrameNo); if (r1 > vHair.y * 1.15) discard; vec3 N = normalize(vN), T = normalize(vT); fur(vCol * (1.0 - 0.3 * vHair.x * vHair.x), N, T, 0.42, 0.6, 0.9 * vHair.w, vHair.z, vAo); }`;
+in vec3 vRel, vCol, vT; in vec4 vHair; in float vAo; uniform float uHere;
+void main() { float r1 = fract(hash12(gl_FragCoord.xy + vHair.z * 91.0) + 0.618034 * uFrameNo); if (r1 > vHair.y * 1.15 * uHere) discard; vec3 N = normalize(vN), T = normalize(vT); fur(vCol * (1.0 - 0.3 * vHair.x * vHair.x), N, T, 0.42, 0.6, 0.9 * vHair.w, vHair.z, vAo); }`;
 
 // ---- the eye. vE: place on the ball in the frame of the eye: z the way it looks, y up
 export const EYE_VERT = PLACE + /* glsl */`
 in vec3 position; uniform vec3 uBall, uOut, uUp; uniform float uBig; uniform uint uBone; out vec3 vE, vI; uniform vec4 uLid;
 void main() { vec3 Z = uOut, X = normalize(cross(uUp, Z)), Y = cross(Z, X); mat3 A = mat3(X, Y, Z); mat2x4 m = bone(uBone, 0), o = bone(uBone, 1); float bulge = 1.0 + 0.075 * smoothstep(0.72, 0.97, position.z); vec3 p = uBall + A * (position * uBig * bulge); vec3 r = uTurn * carry(m, p) + uFrom; vE = position; mat3 R = mat3(uTurn * rot(m, X), uTurn * rot(m, Y), uTurn * rot(m, Z)); vI = normalize(r) * R; send(r, uTurnWas * carry(o, p) + uFromWas, R * normalize(position)); }`;
 export const EYE_FRAG = /* glsl */`
-in vec3 vRel, vE, vI; uniform vec3 uIris; uniform vec4 uLid; uniform mat3 uTurn;
-void main() { float r1 = hash12(gl_FragCoord.xy + 17.0 * uFrameNo), r2 = hash12(gl_FragCoord.yx + 31.0 * uFrameNo + 5.0); vec3 p = normalize(vE), I = normalize(vI), W = normalize(vN); float clear = smoothstep(0.66, 0.78, p.z);
+in vec3 vRel, vE, vI; uniform vec3 uIris; uniform vec4 uLid; uniform mat3 uTurn; uniform float uHere;
+void main() { if (uHere < 1.0 && fract(hash12(gl_FragCoord.xy) + 0.618034 * uFrameNo) > uHere) discard; float r1 = hash12(gl_FragCoord.xy + 17.0 * uFrameNo), r2 = hash12(gl_FragCoord.yx + 31.0 * uFrameNo + 5.0); vec3 p = normalize(vE), I = normalize(vI), W = normalize(vN); float clear = smoothstep(0.66, 0.78, p.z);
   vec3 R = refract(I, normalize(mix(p, normalize(p - vec3(0.0, 0.0, 0.28)), clear)), 1.0 / 1.336); float d = (0.70 - p.z) / min(R.z, -0.05); vec2 q = p.xy + R.xy * d; float rr = length(q / vec2(0.70, 0.66)), pupil = length(q / vec2(0.40, 0.21)), a = atan(q.y, q.x), rays = vnoise(vec2(a * 15.0, rr * 2.0)) * 0.6 + vnoise(vec2(a * 41.0, rr * 4.0)) * 0.4;
   vec3 col = uIris * (0.55 + 0.9 * rays) * mix(1.5, 0.6, smoothstep(0.45, 1.0, rr)); col = mix(vec3(0.0022, 0.0020, 0.0026), col, smoothstep(0.93, 1.07, pupil)); col = mix(col, vec3(0.010, 0.007, 0.006), smoothstep(0.9, 1.04, rr)); col = mix(vec3(0.045, 0.027, 0.020), col, clear);
   float top = uLid.x - atan(p.y, max(p.z, 0.05)), low = atan(p.y, max(p.z, 0.05)) + uLid.y, shade = mix(0.14, 1.0, smoothstep(-0.05, 0.26, top)) * mix(0.5, 1.0, smoothstep(-0.05, 0.16, low)); vec2 oe = octEnc(W) * 0.5 + 0.5; uvec2 en = uvec2(clamp(oe * 255.0 + vec2(r1, r2), 0.0, 255.0));

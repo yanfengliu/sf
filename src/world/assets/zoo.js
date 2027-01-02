@@ -15,7 +15,7 @@ export async function savanna(sf, places, { ground = (x, z) => sf.groundAt(x, z)
   const fine = [], close = async q => { q.coming = true; const { b, B, g } = q, d = await grown({ kind: B.kind, seed: B.seed, shape: B.shape, grades: [g], hairs: 0, seeds: b.d.seeds.slice() }); if (!all.gone) b.more(d.levels[0], FAR[g]); q.there = true; }, wanted = q => !!sf.film || q.b.state && q.b.far(eye) < 2.2 * FAR[q.g] * Math.max(1, e.finer ?? 1);
   all.ready = Promise.all(wish.map(async ({ q, B, o }) => { const [d, far] = await one(B); if (all.gone) return; const b = new Beast(e, { ...d }, far, (r, d) => life(r, d, o, ground), B.look); b.who = q.who ?? q.kind; list.push(b); await b.open(); const g = B.grades?.find(g => g < FINE); if (g) { const q = { b, B, g }; fine.push(q); if (wanted(q)) await close(q); } })).then(() => all);
   all.update = () => { for (const q of fine) if (!q.coming && wanted(q)) close(q).catch(err => { q.there = true; console.warn('[sf] the zoo', err); }); };
-  all.missing = () => fine.filter(q => !q.there && (q.coming || wanted(q))).length; /* what a film still waits for */ await all.ready; return all;
+  all.missing = () => { if (sf.film) for (const b of list) b.here = 1; /* nobody comes into view softly in a film */ return fine.filter(q => !q.there && (q.coming || wanted(q))).length; }; /* what a film still waits for */ await all.ready; return all;
 }
 
 export async function stage(sf, engine) { return (await import('./zoo/stage.js')).stage(sf, engine, grown); }
