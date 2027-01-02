@@ -1,0 +1,19 @@
+{
+  "name": "de Young Museum",
+  "fps": 60,
+  "size": [3840,2160],
+  "samples": 32,
+  "shutter": 180,
+  "grade": {"ev":-0.12,"colour":1.05,"cool":0.6,"steady":0.55},
+  "finer": 2.5,
+  "camera": [
+    {"t":0,"at":[-4274.947,73.95,3468.597],"look":[-4288.14,84,3352.421],"lens":26},
+    {"t":4.75,"at":[-4274.051,74.16,3462.698],"look":[-4288.14,84,3352.421]}
+  ],
+  "cast": {
+
+  },
+  "shots": [
+    {"name":"de Young Museum","length":4.75,"day":268,"hour":17,"through":true}
+  ]
+}
