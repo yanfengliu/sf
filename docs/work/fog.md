@@ -47,6 +47,8 @@ The sky of this model was a little green close to the horizon in the last hour o
 
 The sun is half a degree wide, so the shade of a hill has a soft edge that grows with the distance: 9 m after one kilometre. `src/engine/afar.js` keeps for every place how far away the ridge is that shades it, and softens by that. It costs 36 MB on the card and no time that can be measured.
 
+That map speaks from half a kilometre before the lens on. Closer by the ordinary shadow maps speak (`src/engine/shadows.js`), and they let every edge go within ninety centimetres at most: on the north tower of the bridge the shade of a ridge a mile off ended in a line as if cut with a knife. In a film they now look for whatever stands more than 200 m towards the sun in a circle as wide as the sun is from there, up to twelve metres, and count how much of it is hidden (`awaySun`). A map knows only the first thing in every line; so below the edge of the ridge, where part of the sun still looks over it, posts and walls nearby are asked for just over the ridge. The ground, the houses and the bridge get it in a program of their own (`SUN_AWAY`, `light-solid-film` in `renderer.js`), which is built with the first finished picture of a film; so for a visitor nothing changes, neither a picture nor the time the driver needs. Hangers, people and water keep the narrow edge. `node tools/shadowtest.mjs` works the edge out without a card.
+
 ## Seeing it without the city
 
 `src/engine/fog/stage.js` is the page for all of this: `?live` shows the live fog there instead.
