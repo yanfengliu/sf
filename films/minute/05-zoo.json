@@ -1,0 +1,19 @@
+{
+  "name": "The zoo",
+  "fps": 60,
+  "size": [3840,2160],
+  "samples": 32,
+  "shutter": 180,
+  "grade": {"ev":-0.12,"colour":1.05,"cool":0.6,"steady":0.55},
+  "finer": 2.5,
+  "camera": [
+    {"t":0,"at":[-7457.8,10.888,7755.2],"look":[-7467.3,8.058,7723],"lens":24},
+    {"t":6.625,"at":[-7462,10.888,7752],"look":[-7467.6,7.726,7720]}
+  ],
+  "cast": {
+
+  },
+  "shots": [
+    {"name":"The zoo","length":6.625,"day":268,"hour":16.8,"through":true}
+  ]
+}
