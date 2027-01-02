@@ -4,8 +4,10 @@
 //   const s = new Stream({ reach });  s.addNet(sheet, items);  s.addFolk(items);  s.addHour(sheet, hour, items);  s.setLights({ at, d, round, a, b, ahead, from }, clock)
 //   s.jump(T)                         everybody goes to where they are at T (seconds after 04:00)
 //   s.step(T, x, z)                   → { come: [[slot, id, body, tall, t]], go: [[slot, t]], pieces: [slot, move, x0, z0, y0, t0, x1, z1, y1, t1, dir, in] …, n }     y: metres above the sea at a door sill, otherwise NaN: the ground
+//   s.keepFree([{ line, r, until }], [[x, z, from, until], …])      places a film keeps free, and where its own people are and when, whom everybody here goes round (kept.js); from the next jump on
 //   s.near(x, z, r, T)                → [{ id, d, x, z, slot, act, why, party, until }], the nearest first
 import * as Gate from './gate.js';
+import { Kept } from './kept.js';
 import { readSquares, atBoard, insertApproach, passChairs } from './squares.js';
 import { PLAYS } from '../play/swing.js'; import { roll } from '../../life/rand.js'; import { ACT, act } from '../../life/acts.js'; import { WAY } from '../../life/way.js'; import { Net, END, VIEW, NONE, NOWHERE, WAIT } from './net.js'; import { AHEAD, LAWN, M, PIECE, ROLE, TREAD, SITS, TURN, atTable, styleOf, form, moveOf, sitOf } from './styles.js'; import { Folk, paceOf } from './bodies.js'; import { Read, hour } from './squeeze.js';
 import { PERIOD, PITCH } from '../../../regions/soma/entrances/rise.js';
@@ -91,9 +93,12 @@ export function laid(sheet, hour, P, W, S) {
   return f;
 }
 
-const Q8 = []; // a point on a footway, see along() in net.js
+const Q8 = [], CAST = {}; // a point on a footway, see along() in net.js; whose places those are where the people of a film stand
 export class Stream {
-  constructor({ reach = 1100, most = 12000 } = {}) { Object.assign(this, { reach, most, R: reach, nets: new Map(), files: new Map(), lit: null, T: 0 }); this.clear(); }
+  constructor({ reach = 1100, most = 12000 } = {}) { Object.assign(this, { reach, most, R: reach, nets: new Map(), files: new Map(), lit: null, kept: null, cast: [], off: 0, T: 0 }); this.clear(); }
+  keepFree(list, cast = []) { this.kept = list.length ? new Kept(list) : null; this.cast = cast; }
+  // Does this party come into a place that a film keeps free, while it lasts? Asked again when they have decided where to go next.
+  barred(g) { const { kept } = this; if (!kept) return false; if (g.keptBy !== kept || g.keptAt !== g.segs.length) { g.keptBy = kept; g.keptAt = g.segs.length; g.barred = kept.bars(g.segs, this.T, this.off); } return g.barred; }
   clear() { this.guests = null; this.rides?.forget(); this.cabs?.forget(); this.people = new Map(); this.parties = new Set(); this.begun = new Map(); this.free = []; this.top = 0; this.leaving = []; this.busyAt = new Map(); this.moving = new Map(); this.doors = new Map(); this.sat = new Map(); this.swept = 0; this.late = []; this.play?.clear(); }
   // The playground where somebody stays, if there is something to play on (../play/playing.js; this.play).
   yard(sheet, it) { const { S } = it.f, i = it.i; if (!this.play || it.walk || S.sk[i] !== END.area || S.sp[i] >= sheet.net.tarea) return null; const n = sheet.net, m = n.yards ??= new Map(), A = S.sp[i]; let g = m.get(A); if (g === undefined) m.set(A, g = this.play.ground(n.aat[A * 2] + sheet.x, n.aat[A * 2 + 1] + sheet.z)); return g; }
@@ -154,7 +159,7 @@ export class Stream {
 
   // ---- the clock
   // Whoever is on the page goes, the others come; numbers on the page are used again only after a while.
-  jump(T, x, z) { const to = T; if (x !== undefined) T = Math.max(0, T - EARLY); const used = [...this.people.values()].filter(p => p.slot >= 0).map(p => p.slot).concat(this.cabs?.slots() ?? []), { top, free, leaving } = this; this.clear(); this.top = top; this.free = free; this.leaving = [...leaving.map(q => [q[0], T]), ...used.map(s => [s, T])]; this.left = used; this.T = T; this.minute = Math.floor(T / 60); this.live = true; for (const f of this.files.values()) this.catchUp(f);
+  jump(T, x, z) { const to = T; if (x !== undefined) T = Math.max(0, T - EARLY); const used = [...this.people.values()].filter(p => p.slot >= 0).map(p => p.slot).concat(this.cabs?.slots() ?? []), { top, free, leaving } = this; this.clear(); for (const [x, z, a, b] of this.cast) this.take(x, z, a - this.off, b - this.off, CAST); this.top = top; this.free = free; this.leaving = [...leaving.map(q => [q[0], T]), ...used.map(s => [s, T])]; this.left = used; this.T = T; this.minute = Math.floor(T / 60); this.live = true; for (const f of this.files.values()) this.catchUp(f);
     if (x !== undefined && to > T) { const come = new Map(), left = this.left, P = []; this.left = null; for (let t = T; t < to - 0.01; t += 0.5) { const o = this.step(t, x, z); for (const q of o.go) if (come.delete(q[0])) { let m = 0; for (const r of P) if (r[0] !== q[0]) P[m++] = r; P.length = m; } for (const q of o.come) come.set(q[0], q); for (let i = 0; i < o.n; i++) if (o.pieces[i * PIECE + 9] + this.zero > to) P.push(o.pieces.slice(i * PIECE, i * PIECE + PIECE)); } this.T = to; this.left = left; this.early = { come: [...come.values()].map(q => [q[0], q[1], q[2], q[3], Math.max(q[4], to)]), P: P.filter(q => come.has(q[0])) }; }
   }
   // A file has come while the clock runs: whoever is out now is there at once.
@@ -231,6 +236,10 @@ export class Stream {
   emit(g, T, ahead) {
     for (const p of g.who) {
       if (p.party !== g) continue; if (p.slot >= 0 && p.x === p.x && hyp(p.x - this.x, p.z - this.z) > this.R + 90) { this.out.go.push([p.slot, T]); this.leaving.push([p.slot, T]); p.slot = -1; p.sent = -1; p.x = NaN; continue; } let t = Math.max(p.sent, T, g.t0); if (t >= ahead) continue; let X = this.mine(g, p, t); if (X?.hid) { this.inside(p, X, t); t = X.until; if (t >= ahead) continue; X = this.mine(g, p, t); if (X?.hid) continue; } if (!X) { this.next(g, p, g.it.walk && p.k === 0 && p.sent > 0 ? Math.max(T, p.sent) /* there, whatever was reckoned with */ : Math.max(T, g.until, p.sent)); continue; }
+      if (this.kept && (p.hid === this.kept || this.barred(g))) { // not shown, and not before they have been indoors, or they would turn up in the open later on; whoever is in sight already, because this way has only now become theirs, waits where they are
+        if (p.slot < 0) { p.hid = this.kept; p.sent = -1; continue; }
+        if (p.x === p.x) { const e = t + 2; this.push(p.slot, M.idle, p.x, p.z, p.y ?? NaN, t, p.x, p.z, p.y ?? NaN, e, p.dir ?? 0); this.take(p.x, p.z, t, e, g); p.sent = e; continue; }
+      }
       const d = hyp(X.x - this.x, X.z - this.z); if (p.slot >= 0 && p.sent > 0 && t > p.sent + 0.03 && p.x === p.x) { this.push(p.slot, M.idle, p.x, p.z, p.y ?? NaN, p.sent, p.x, p.z, p.y ?? NaN, t, p.dir ?? 0); p.sent = t; } if (p.slot < 0) { if (d > this.R || X.soon) { p.sent = d <= this.R && p.x === p.x ? X.until : -1; continue; } if (p.x === p.x && Math.abs(p.sent - t) > 0.05) p.x = NaN; /* where they went in long ago is not where they are */ p.slot = this.free.pop() ?? this.top++; this.out.come.push([p.slot, p.id, p.body, p.tall, Math.max(t, T)]); } else if (d > this.R + 80) { this.out.go.push([p.slot, T]); this.leaving.push([p.slot, T]); p.slot = -1; p.sent = -1; continue; }
       if (g.it.joining && p.sent < 0 && p.x !== p.x && X.move === M.walk) X = this.joinWalk(g, p, X, g.segs[p.q], t) ?? X;
       let guard = 0, q = X; while (t < ahead && q && guard++ < 40) { const seg = g.segs[p.q]; let close; if (!q.belt && q.move === M.walk && !seg.stand && p.slot >= 0 && p.x === p.x && Math.abs(p.sent - t) < 0.05) close = this.dodge(g, p, q, seg); else if (!q.belt && !seg.stand && p.slot >= 0 && p.x === p.x) { const far = hyp(q.x - p.x, q.z - p.z); if (far < 0.3) { q.x = q.x1 = p.x; q.z = q.z1 = p.z; } else if (far < 25) { const dt = q.until - t; if (dt < far / 1.9) { const m = far / 1.5 - dt; this.later(g, seg, m, seg.rank[p.k]); q.until += m; } q.x1 = q.x; q.z1 = q.z; q.x = p.x; q.z = p.z; q.move = M.walk; q.dir = Math.atan2(q.x1 - q.x, q.z1 - q.z); q.until = Math.min(q.until, t + far / 1.1); } } else if (seg.stand && !seg.at[p.k]?.play && q.move !== M.walk && p.slot >= 0 && p.x === p.x) { /* held up on the way: they still have to walk to where they stand or sit now */ const far = hyp(q.x - p.x, q.z - p.z); if (far > 0.25 && far < 25) { q.x1 = q.x; q.z1 = q.z; q.y1 = q.y; q.x = p.x; q.z = p.z; q.y = p.y ?? NaN; q.on = 0; q.move = M.walk; q.dir = Math.atan2(q.x1 - q.x, q.z1 - q.z); q.until = t + far / 1.1; } }
@@ -936,6 +945,7 @@ export class Stream {
   // Metres to the nearest one who stands there in that time, 9 when nobody does.
   gap(x, z, t0, t1) {
     if (this.play?.over(x, z)) return 0; // Nobody settles on a tennis court.
+    if (this.kept?.holds(x, z)) return 0;
     const i = Math.floor(x / 2), j = Math.floor(z / 2);
     let low = 9;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
@@ -1050,7 +1060,7 @@ export class Stream {
   // A cell of a place in the open; where there is water, one that can be reached dry-shod.
   cell(n, area, u) { let c = this.oneOf(n, area, u); if (n.lakes) for (let k = 0; k < 12 && !this.ashore(n, area, `${c[0]},${c[1]}`, c[0], c[1]); k++) c = this.oneOf(n, area, u = (u * 7.31 + 0.37) % 1); return c; }
   oneOf(n, area, u) { const a = n.afirst[area], b = n.afirst[area + 1]; if (b <= a) return [n.aat[area * 2], n.aat[area * 2 + 1]]; const c = a + Math.min(b - a - 1, Math.floor(u * (b - a))); return [n.cxz[c * 2], n.cxz[c * 2 + 1]]; }
-  busy(x, z, t0, t1, r) { const i = Math.floor(x / 2), j = Math.floor(z / 2); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of this.busyAt.get((i + a) * 65536 + j + b) ?? []) if (q[2] < t1 && q[3] > t0 && hyp(q[0] - x, q[1] - z) < r) return true; return false; }
+  busy(x, z, t0, t1, r) { if (this.kept?.holds(x, z)) return true; const i = Math.floor(x / 2), j = Math.floor(z / 2); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of this.busyAt.get((i + a) * 65536 + j + b) ?? []) if (q[2] < t1 && q[3] > t0 && hyp(q[0] - x, q[1] - z) < r) return true; return false; }
   take(x, z, t0, t1, g = null) { const k = Math.floor(x / 2) * 65536 + Math.floor(z / 2), l = this.busyAt.get(k), q = [x, z, t0, t1, g]; if (l) l.push(q); else this.busyAt.set(k, [q]); return q; }
   // A row of four can reach over a metre beyond its centre. Before
   // dispatch, move anyone blocking a through path up to one short
@@ -1204,7 +1214,7 @@ export class Stream {
         it.f.S.sk[it.i] === END.area && area < n.tarea) w.plaza = area;
     if (stairs) this.stairLanes(w, n, stairs);
     if (sheet.name !== 'E2') { this.fileRight(w); this.easeTurns(w); }
-    if (X.length > 2) this.arrange(w, s.at); else this.uncross(prev.at, s.at); for (let i = 1; i < X.length; i++) { this.place(w, w.front, i - 1, OA); this.place(w, w.front, i, OB); w.T.push(w.T[i - 1] + hyp(OB[0] - OA[0], OB[1] - OA[1]) / pace); } this.pace(w, g.who.length); const arrive = Math.max(...w.W.map(q => q[w.n - 1])); if (arrive > g.end - 5) return this.remain(g, prev, g.end); if (off > prev.t1 + 0.05) prev.t1 = off; g.segs.push(w); const b = Math.min(g.end, arrive + this.span(g, h)), z = { stand: true, t0: arrive, t1: g.end - b < 40 ? g.end : b, at: s.at, from: [] }; if (s.inside) z.inside = true; else for (const [k] of g.who.entries()) { const A = s.at[k] ??= s.at[0]; this.take(A.seat?.x ?? A.x, A.seat?.z ?? A.z, z.t0, z.t1, g); } this.keep(s, g.who[0].id, z.t0, z.t1); g.at = s; g.segs.push(z); return true;
+    if (X.length > 2) this.arrange(w, s.at); else this.uncross(prev.at, s.at); for (let i = 1; i < X.length; i++) { this.place(w, w.front, i - 1, OA); this.place(w, w.front, i, OB); w.T.push(w.T[i - 1] + hyp(OB[0] - OA[0], OB[1] - OA[1]) / pace); } this.pace(w, g.who.length); const arrive = Math.max(...w.W.map(q => q[w.n - 1])); if (arrive > g.end - 5 || this.kept?.bars([w], this.T, this.off)) return this.remain(g, prev, g.end); if (off > prev.t1 + 0.05) prev.t1 = off; g.segs.push(w); const b = Math.min(g.end, arrive + this.span(g, h)), z = { stand: true, t0: arrive, t1: g.end - b < 40 ? g.end : b, at: s.at, from: [] }; if (s.inside) z.inside = true; else for (const [k] of g.who.entries()) { const A = s.at[k] ??= s.at[0]; this.take(A.seat?.x ?? A.x, A.seat?.z ?? A.z, z.t0, z.t1, g); } this.keep(s, g.who[0].id, z.t0, z.t1); g.at = s; g.segs.push(z); return true;
   }
 
   // Who takes which of the new places, so that nobody walks through a friend.

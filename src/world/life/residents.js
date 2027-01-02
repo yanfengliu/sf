@@ -107,6 +107,8 @@ export async function residents(sf, engine, crowd, under) {
     near: (x, z, r, most) => ask({ near: [x, z, r], most }), cars: (x, z, r, most) => ask({ near: [x, z, r], most, wheels: true }), // [{ d, x, z, v, id, act, why, mates, model }]
     // Vehicles of a film among the traffic: [{ L, W, rail, from, step, rows }] (driving.js, invite), times by the clock of the page. []: none any more.
     invite(list) { W.postMessage({ cast: list }); },
+    // Places that a film keeps free of everybody here, [{ line: [[x, z], …], r, until }], and where its own people are and when, [[x, z, from, until], …] (kept.js), times by the clock of the page. All take their places anew, those who stood there somewhere else. []: none any more.
+    keepFree(list, cast = []) { W.postMessage({ free: [list, cast] }); if (list.length || cast.length) turned = -9; },
     update(dt, clock) {
       const t0 = performance.now(); F.clock = play.clock = clock; F.dt = dt; relay(); if (about) { const h = sf.time, d = sf.day; if (h !== seen[0] || d !== seen[1]) { seen = [h, d]; turned = clock; if (!base) turned = -9; } if (turned !== null && clock - turned > 0.25) { turned = null; jump(clock); } if (base && (clock - last > BEAT || clock < last - 1)) { const T = base.T + clock - base.clock; if (clock < last - 1 || clock - last > 3) jump(clock); else { last = clock; at(clock); } if (T > DAY - 5) { base.T -= DAY; } } }
       let left = MOST; while (queue.length && left > 0) { const had = read, rest = take(queue[0], left); left -= read - had; if (rest) break; queue.shift(); read = 0; } visits.update(sf, engine.camera.position, clock); cost.pieces = queue.length; cost.ms += (performance.now() - t0 - cost.ms) * 0.05;
