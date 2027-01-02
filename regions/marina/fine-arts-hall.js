@@ -1,5 +1,5 @@
 import { mould, shift, shade } from '../../src/world/assets/landmarks/kit.js';
-import { plain } from '../../src/world/assets/landmarks/styles.js';
+import { plain, win } from '../../src/world/assets/landmarks/styles.js';
 import { S, RAD, PAL, blank, stamp, mirror } from './palace.js';
 
 // The exhibition hall behind the colonnade of the Palace of Fine Arts: a third of a ring, 315 metres long and 41 wide, with a raised strip of roof along its middle, corner blocks with deep cornices at both ends and a low porch of five arches between them. Radii, heights and openings from the scan (notes.md); the leaves of the doors on the axis from a photograph, those on Lyon Street are a guess.
@@ -7,6 +7,8 @@ const cos = Math.cos, sin = Math.sin, H = Math.hypot, Q = 61.72, END = 56.6 * RA
 plain('pfaHall', 'concrete', { joint: [2.7, 0.56, 0.012, 0.5], weather: [0.34, 0.55, 0.3, 0] }); plain('pfaFelt', 'roof', { joint: [10.6, 0.19, 0.006, 0.3], weather: [0.34, 0, 0.22, 0] }); // felt in strips of 93 cm; on a slope heights are measured, and it rises 19 cm in each
 const W = { sty: S.pfaHall, rough: 0.92 }, K = { sty: S.pfaCast, rough: 0.92 }, LID = { sty: S.roof, rough: 0.95 }, FELT = { sty: S.pfaFelt, rough: 0.96 };
 const pt = (r, t) => [r * sin(t), Q - r * cos(t)];
+// Behind the glass of the doors on the garden side stands the lobby with its lamps on: there is something on in the hall nearly every day.
+win('pfaLobby', { cell: [3.9, 7.7], open: [0, 0, 1, 1], depth: 0.004, bar: [0, 0], glass: '#171b1a', shine: 0.25, blinds: 0, passage: 4, painted: false, tilt: 0.006, rough: 0.07, kind: 'metal', weather: [0.03, 0, 0, 0] });
 // A profile [[radius, height], …] turned round the hall's centre from angle a to b (0 is the axis behind the rotunda, north is positive): up on the outside, over the top, down on the inside.
 const turn = (G, P, a, b, seg, o = {}) => G.lathe(0, Q, P, Math.max(1, Math.ceil((b - a) / (2 * END) * seg)), { a0: b - Math.PI / 2, a1: 2 * b - a - Math.PI / 2, ...o });
 // Doors along the inner wall and towards Lyon Street: [metres along the wall, width, top of the opening, frame]
@@ -67,7 +69,7 @@ function door(G, r, side, { t, w, top, f }) {
 // Two leaves with square panels of crossed bars, one under the other, glass behind them.
 function leaves(T, h, y0, y1, z, col, bars) {
   const head = bars ? 0 : y1 - Math.min(y1, y0 + 6); T.use(shade(col, 0.55), K); T.quad(-h, y0 - 0.12, z, h, y0 - 0.12, z, h, y1, z, -h, y1, z); if (head) { T.use(0x39403f, { sty: S.smooth, rough: 0.3 }); T.quad(-h, y1 - head + 0.2, z + 0.02, h, y1 - head + 0.2, z + 0.02, h, y1 - 0.1, z + 0.02, -h, y1 - 0.1, z + 0.02); y1 -= head; }
-  for (const s of [-1, 1]) { const a = s > 0 ? 0.03 : -h + 0.05, b = s > 0 ? h - 0.05 : -0.03, w = b - a, m = (a + b) / 2, p = w * 0.27, k = Math.max(3, Math.round((y1 - y0 - 0.5) / (p * 2.2))), st = (y1 - y0 - 0.5) / k, M = { sty: S.metal, rough: 0.55 }; T.use(0x20292a, { sty: S.smooth, rough: 0.2 }); T.quad(m - p, y0 + 0.25, z + 0.03, m + p, y0 + 0.25, z + 0.03, m + p, y1 - 0.25, z + 0.03, m - p, y1 - 0.25, z + 0.03);
+  for (const s of [-1, 1]) { const a = s > 0 ? 0.03 : -h + 0.05, b = s > 0 ? h - 0.05 : -0.03, w = b - a, m = (a + b) / 2, p = w * 0.27, k = Math.max(3, Math.round((y1 - y0 - 0.5) / (p * 2.2))), st = (y1 - y0 - 0.5) / k, M = { sty: S.metal, rough: 0.55 }; T.use(0x20292a, { sty: bars ? S.pfaLobby : S.smooth, rough: 0.2 }); T.quad(m - p, y0 + 0.25, z + 0.03, m + p, y0 + 0.25, z + 0.03, m + p, y1 - 0.25, z + 0.03, m - p, y1 - 0.25, z + 0.03, (m - p + 2) / 3.9, 0.25 / 7.7, (m + p + 2) / 3.9, (y1 - y0 - 0.25) / 7.7);
     T.use(col, M); T.box(a, y0, z, m - p, y1, z + 0.1, 'k'); T.box(m + p, y0, z, b, y1, z + 0.1, 'k'); for (let i = 0; i <= k; i++) { const y = y0 + 0.25 + i * st, c = i === 0 || i === k ? 0.25 : 0.06; T.box(m - p, i === 0 ? y0 : y - 0.06, z, m + p, i === k ? y1 : y + (i === 0 ? 0 : c), z + 0.09, 'klr'); if (i === k) break; if (!bars) continue; const u = p, v = st / 2, cy = y + v, g = 0.028; for (const q of [-1, 1]) { const l = H(u, v), nx = -v / l * g, ny = q * u / l * g; T.quad(m - u - nx, cy - q * v - ny, z + 0.07, m + u - nx, cy + q * v - ny, z + 0.07, m + u + nx, cy + q * v + ny, z + 0.07, m - u + nx, cy - q * v + ny, z + 0.07); } T.box(m - g, y + 0.05, z + 0.04, m + g, y + st - 0.05, z + 0.075, 'ktb'); T.box(m - u, cy - g, z + 0.04, m + u, cy + g, z + 0.075, 'klr'); } }
 }
 // Buttresses towards Lyon Street, low annexes at the gates between them.
