@@ -9,6 +9,7 @@ import { TABLE as T } from '../cell.js';
 import { pieces } from './hung.data.js';
 import { ROOM, YARNS } from './net.js';
 import { GIVE } from './near.js';
+import { turns } from './turns.js';
 
 const TESS = [[8, 10], [4, 5], [2, 3]], NEAR = [1.3, 4.5], FAR = 26; // cells of a patch across and down; within which distance (metres) each is used; farther away nobody sees it move
 // uNet: handles of the average (across, down) and of a shape. uFlat: width and length of the flat cloth, how high its tape is, chance number. tMoves: the shapes added up for this moment, and below them for the one before
@@ -46,14 +47,15 @@ ${batiste ? FINER : YARNS}${batiste ? 'float pairs(float v, float w) { v = mod(v
   float cover = (1.0 - open) * sat(low / max(w.y, 1e-5) + 0.5) * sat(side / max(w.x, 1e-5) + 0.5) * sat(s / max(w.y, 1e-5) + 0.5); if (cover < 0.002) discard;
   vec3 Ef = inside ? vIn : vOut, Eb = inside ? vOut : vIn, E = 0.62 * mix(Ef, Eb, 0.24) + 0.34 * mix(Ef, Eb, 0.5), tint = uCloth${batiste ? ' * mix(vec3(1.0), vec3(0.34, 0.47, 0.66), (pairs(x, max(w.x, 1e-4)) * a + pairs(s, max(w.y, 1e-4)) * b) / max(a + b, 1e-4))' : ''}, L = tint * E; if (uLightDir.y > -0.01) { vec3 wp = uTurn * vP + uAt; float sl = dot(F, uSunL), sh = sunShadow(wp, uTurn * (sl > 0.0 ? F : -F), uLightDir, ign(gl_FragCoord.xy, uFrame)); if (sh > 0.0) { vec2 ya = yarn(B, uSunL, V), yb = yarn(A, uSunL, V), y = (ya * a + yb * b) / max(a + b, 1e-4); float g = 1.52 + 1.44 * dot(uSunL, V); L += tint * uSunCol * sh * ((0.62 * y.x + 0.40 * y.y) / PI + 0.20 * 0.4816 / (4.0 * PI * g * sqrt(g))); } }
   L *= mix(1.0 + 0.17 * cos(PI * xx / P) * cos(PI * ss / P), 1.0, smoothstep(0.35, 0.9, max(w.x, w.y) / P)) * (1.0 - 0.10 * hem) * mix(1.0, 1.10, st); o = vec4(max(L, vec3(0.0)) * uGain * cover, 1.0 - cover); }`;
-// The shadow. Cloth does not stand in its own light: moved along the ray, its shadow in the room stays where it is. What gets through depends on how aslant the ray meets the threads; two layers leave open what both of them leave open. The map only knows yes and no, so any four cells side by side share the open ones between them, and in every moment of a picture it is the turn of others: together they make an even grey.
+// The shadow. Cloth does not stand in its own light: moved along the ray, its shadow in the room stays where it is. What gets through depends on how aslant the ray meets the threads; two layers leave open what both of them leave open. The map only knows yes and no. In a picture that stands alone any four cells side by side share the open ones between them; in a film a place opens as a whole, in as many of its moments as it lets light through (turns.js), so the edge of a fold falls on the wall without grain.
 const CAST = ROOM + SURFACE + /* glsl */`
 in vec3 position; in float aPatch; out vec3 vA, vB, vL; out vec2 vT;
 void main() { vec2 q = flatAt(aPatch, position.xy); vec3 p = vec3(0.0), a = p, b = p; add(tMean, uNet.xy, 0, q, p, a, b); add(tMoves, uNet.zw, 0, q, p, a, b); vT = q * uFlat.xy; vA = a; vB = b; vec3 w = uTurn * p + uAt, l = toLight(w); vL = transpose(uTurn) * l; gl_Position = projectionMatrix * viewMatrix * vec4(w - l * 0.34, 1.0); }`;
 const SIEVE = YARNS + /* glsl */`
-in vec3 vA, vB, vL; in vec2 vT; uniform vec4 uFlat; uniform vec2 uMoment; uniform float uDense;
+in vec3 vA, vB, vL; in vec2 vT; uniform vec4 uFlat; uniform vec2 uMoment, uTurns; uniform float uDense;
 float two(ivec2 p) { return float(((p.x ^ p.y) & 1) * 2 + (p.y & 1)); }
-void main() { vec3 A = normalize(vA), B = normalize(vB), N = normalize(cross(B, A)), L = normalize(vL); float a = min(uDense * slant(B, N, L), 1.0), b = min(uDense * slant(A, N, L), 1.0), open = (1.0 - a) * (1.0 - b), low = uFlat.y - vT.y, side = min(vT.x, uFlat.x - vT.x); if (low < 0.021 || side < 0.008) open *= open * open; if (vT.y < uFlat.z) open *= 0.1; ivec2 c = ivec2(gl_FragCoord.xy); float h = (4.0 * two(c) + two(c >> 1) + 0.5) / 16.0 + hash12(floor(vT * 14.0) + (gl_FrontFacing ? 3.0 : 71.0)) + (uMoment.y > 1.5 ? uMoment.x * (gl_FrontFacing ? 0.61803399 : 0.75487767) : 0.0); if (fract(h) < open) discard; }`;
+void main() { vec3 A = normalize(vA), B = normalize(vB), N = normalize(cross(B, A)), L = normalize(vL); float a = min(uDense * slant(B, N, L), 1.0), b = min(uDense * slant(A, N, L), 1.0), open = (1.0 - a) * (1.0 - b), low = uFlat.y - vT.y, side = min(vT.x, uFlat.x - vT.x); if (low < 0.021 || side < 0.008) open *= open * open; if (vT.y < uFlat.z) open *= 0.1; ivec2 c = ivec2(gl_FragCoord.xy); float h = (4.0 * two(c) + two(c >> 1) + 0.5) / 16.0;
+  if (uMoment.y > 1.5) h = (mod(uMoment.x * (gl_FrontFacing ? uTurns.x : uTurns.y), uMoment.y) + h) / uMoment.y + dot(vT, vec2(2.3, 0.9)); else h += hash12(floor(vT * 14.0) + (gl_FrontFacing ? 3.0 : 71.0)); if (fract(h) < open) discard; }`;
 
 // Curtains of heavier cloth, which light hardly gets through: natural linen. They stand among the solid things and throw a whole shadow.
 const THICK = ROOM + SURFACE + /* glsl */`
@@ -87,7 +89,7 @@ export class Hung {
   open(house) {
     return this.wait ??= (async () => {
       const e = this.engine; this.pieces = await pieces(house);
-      const u = this.u = { ...e.view, ...this.light.u, ...e.shadows.uniforms, ...e.nearby, uLightDir: frame.uLightDir, uSunCol: e.plain.uSunCol, uGain: frame.uGain, uSlot: val(0), uLight: val(0), uTurn: val(new THREE.Matrix3()), uAt: val(new THREE.Vector3()), uEye: val(new THREE.Vector3()), uSunL: val(new THREE.Vector3()), uClip: val(M4()), uNow: val(M4()), uWas: val(M4()), uShare: val(0), uBare: val(0), uDense: val(0.39), uCloth: val(new THREE.Color('#f1efe9')), tMean: val(null), tMoves: val(null), tFold: val(null), uNet: val(new THREE.Vector4()), uFlat: val(new THREE.Vector4()), tNoise };
+      const u = this.u = { ...e.view, ...this.light.u, ...e.shadows.uniforms, ...e.nearby, uLightDir: frame.uLightDir, uSunCol: e.plain.uSunCol, uGain: frame.uGain, uSlot: val(0), uLight: val(0), uTurn: val(new THREE.Matrix3()), uAt: val(new THREE.Vector3()), uEye: val(new THREE.Vector3()), uSunL: val(new THREE.Vector3()), uClip: val(M4()), uNow: val(M4()), uWas: val(M4()), uShare: val(0), uBare: val(0), uDense: val(0.39), uTurns: val(new THREE.Vector2(1, 1)), uCloth: val(new THREE.Color('#f1efe9')), tMean: val(null), tMoves: val(null), tFold: val(null), uNet: val(new THREE.Vector4()), uFlat: val(new THREE.Vector4()), tNoise };
       [this.net, this.fine] = [false, true].map(batiste => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, name: batiste ? 'hung batiste' : 'hung', side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation, uniforms: u, vertexShader: VERT, fragmentShader: frag(batiste), defines: { NOISE: 1 } }));
       this.cast = gMaterial({ name: 'hung', vert: CAST, frag: 'void main() { }', shadowFrag: SIEVE, uniforms: u, side: THREE.DoubleSide }).shadow;
       this.linen = gMaterial({ name: 'hung linen', vert: THICK, frag: LINEN, uniforms: u, side: THREE.DoubleSide });
@@ -105,7 +107,7 @@ export class Hung {
   all() { return [...this.parts.values()].flat(); }
   // Once for every moment: how everything hangs now, and how it hung a moment before
   flush() {
-    if (!this.on) return; const t = frame.uTime.value, was = Math.abs(t - frame.uPrevTime.value) < 1 ? frame.uPrevTime.value : t, s = this.engine.shutter, dt = t - was; if (s?.raw) { if (s.i > 0 && dt > 0) this.step = dt; this.share = dt > 0 ? Math.min(1, (this.step || dt / s.n) / dt) : 0; } else this.share = 0;
+    if (!this.on) return; const t = frame.uTime.value, was = Math.abs(t - frame.uPrevTime.value) < 1 ? frame.uPrevTime.value : t, s = this.engine.shutter, dt = t - was; if (s?.raw && s.n !== this.many) this.u.uTurns.value.set(...turns(this.many = s.n)); if (s?.raw) { if (s.i > 0 && dt > 0) this.step = dt; this.share = dt > 0 ? Math.min(1, (this.step || dt / s.n) / dt) : 0; } else this.share = 0;
     const eye = this.engine.camera.position, zoom = Math.tan(this.engine.camera.fov * Math.PI / 360) / Math.tan(25 * Math.PI / 180); for (const h of this.all()) { if (!h.meshes && !h.lost) this.make(h); if (h.lost) continue; h.far = Math.max(0, h.mid.distanceTo(eye) - h.reach) * zoom; h.slot = h.part.r.slot; h.there = h.slot >= 0 && h.far < FAR; if (!h.there || h.t === t && h.t0 === was) continue;
       const p = h.piece, late = h.q.late ?? 0; if (h.t === was) h.was.set(h.now); else p.at(was - late, h.was); if (h.t !== t) p.at(t - late, h.now); h.t = t; h.t0 = was; h.both.set(h.now); h.both.set(h.was, h.now.length); h.tex.needsUpdate = true; }
   }
