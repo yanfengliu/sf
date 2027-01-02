@@ -18,7 +18,7 @@ import * as K from './pose.js';
 import { Route, Walker, rnd } from './walk.js';
 import { Reel, DOING, SITS } from './reel.js';
 import { Streets, TICK } from './streets.js';
-import { animate, attend, speaker, spell, turn } from './face.js';
+import { carried, wary, animate, attend, speaker, spell, turn } from './face.js';
 import { hold } from './hold.js';
 import { show, standIn, role, waits } from './change.js';
 import { hang } from './act/hang.js';
@@ -109,7 +109,7 @@ export class Crowd extends Streets {
   birth(p) { if (p.born) { p.born = false; this.draw.fresh(p.row); } }
   // In a vehicle: posed in its frame, then moved with it.
   ride(p, time, cam, table) {
-    const M = typeof p.matrix === 'function' ? p.matrix() : p.matrix, near = p.slot >= 0, S = this.tmp ??= new Float64Array(ROW), out = near ? p.exact ??= new Float64Array(ROW) : table, o = near ? 0 : p.row * ROW, done = () => { if (near) table.set(out, p.row * ROW); }, e = M?.elements; p.x = p.lx; p.y = p.ly; p.z = p.lz; if (e) { const dx = e[12] - cam.x, dz = e[14] - cam.z; if (Math.min(p.far ?? 1e9, Math.hypot(dx, dz)) < 20 /* or a long lens brings them near */ || p.was || waits(p)) { p.k = null; if (!show(this, p, time, S, 0)) { this.follow(p); out.fill(0, o, o + ROW); done(); return; } } else this.keyed(p, time, 10, S, 0); } else if (!show(this, p, time, S, 0)) { out.fill(0, o, o + ROW); done(); return; }
+    const M = typeof p.matrix === 'function' ? p.matrix() : p.matrix, near = p.slot >= 0, S = this.tmp ??= new Float64Array(ROW), out = near ? p.exact ??= new Float64Array(ROW) : table, o = near ? 0 : p.row * ROW, done = () => { if (near) table.set(out, p.row * ROW); }, e = M?.elements; p.x = p.lx; p.y = p.ly; p.z = p.lz; if (e) { carried(p, e, time); const dx = e[12] - cam.x, dz = e[14] - cam.z; if (Math.min(p.far ?? 1e9, Math.hypot(dx, dz)) < 20 /* or a long lens brings them near */ || p.was || waits(p)) { p.k = null; if (!show(this, p, time, S, 0)) { this.follow(p); out.fill(0, o, o + ROW); done(); return; } } else this.keyed(p, time, 10, S, 0); } else if (!show(this, p, time, S, 0)) { out.fill(0, o, o + ROW); done(); return; }
     if (!e) out.set(S, o); else { for (let k = 0; k < ROW; k += 12) for (let r = 0; r < 3; r++) { const a = e[r], b = e[r + 4], c = e[r + 8], q = o + k + r * 4; for (let j = 0; j < 3; j++) out[q + j] = a * S[k + j] + b * S[k + 4 + j] + c * S[k + 8 + j]; out[q + 3] = a * S[k + 3] + b * S[k + 7] + c * S[k + 11] + e[r + 12]; } const { lx, ly, lz } = p; p.x = e[0] * lx + e[4] * ly + e[8] * lz + e[12]; p.y = e[1] * lx + e[5] * ly + e[9] * lz + e[13]; p.z = e[2] * lx + e[6] * ly + e[10] * lz + e[14]; } done(); this.birth(p);
   }
   // People some way off: posed a few times a second and blended in between, and with them what they hold.
@@ -145,7 +145,7 @@ export class Crowd extends Streets {
   gaze(p, b, time) {
     const n = p.reel.now?.name, u = p.reel.nowT, m = mode, hold = n === 'take_picture', up = hold && u > .22 && u < .84, near = p.clip === 'selfie' || p.clip === 'sitphone'; m.screen = up || near || /textmessage/.test(n) ? 2 : 0; m.mood = MOOD[p.clip] ?? null; m.aim = null; m.effort = 0; m.voice = true; p.cam = null; if (hold && u > .3 && u < .75) { const a = I.hand[1] * 3; p.cam = [T[a], T[a + 1] + .06, T[a + 2]]; }
     if (near && p.grasp) this.toward(p, b, p.grasp, p.clip === 'selfie' ? .7 : .5); else if (up && p.look?.b) { const o = p.look, a = I.eye[0] * 3; E2[0] = o.x - T[a]; E2[1] = o.y + o.H * .72 - T[a + 1]; E2[2] = o.z - T[a + 2]; this.head(p, b, E2, ease(.22, .36, u) * (1 - ease(.72, .84, u)) * .9); }
-    if ((p.look || p.group) && !m.screen) { attend(p, time, E1, E2); m.aim = E1; this.head(p, b, E2, 1); } if (p.far > 45) p.face = p.lids = null; else if (!p.matrix || p.far < 14) animate(p, time, m, p.matrix ? null : frame.uSunDir.value);
+    if ((p.look || p.group || wary(p)) && !m.screen) { attend(p, time, E1, E2); m.aim = E1; this.head(p, b, E2, 1); } if (p.far > 45) p.face = p.lids = null; else if (!p.matrix || p.far < 14) animate(p, time, m, p.matrix ? null : frame.uSunDir.value);
   }
   toward(p, b, q, share) { const a = I.eye[0] * 3; E2[0] = q[0] - T[a]; E2[1] = q[1] - T[a + 1]; E2[2] = q[2] - T[a + 2]; this.head(p, b, E2, share); }
   head(p, b, d, share, L1 = L) {
