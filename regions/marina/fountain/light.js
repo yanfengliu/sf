@@ -8,5 +8,6 @@ float drop1(float c) { float p = drop0(c); return p / (1.0 + 1.5 * p); } // film
 // What a drop shows of everything that is not the sun: mostly what lies behind it, wide and upside down, and the sky above it
 vec3 around(vec3 d) { return 0.46 * skyIrr(vec3(0.0, 1.0, 0.0)) + 0.34 * skyIrr(normalize(vec3(d.x, 0.25, d.z))) + 0.10 * skyIrr(vec3(0.0, -1.0, 0.0)); }
 // d: from the eye to the drop; sun: share of it that gets straight to it; open: share that reaches the water there at all, and goes on from drop to drop; crowd: 0 alone, 1 in the thick of it
-vec3 wet(vec3 d, float sun, float open, float crowd) { float c = dot(d, uSun); return uSunCol * (sun * drop1(c) * mix(0.92, 0.62, crowd) + open * crowd * (0.036 + 0.050 * max(0.0, -c))) + around(d) * (1.0 + 0.15 * crowd); }
+vec3 wet(vec3 d, float sun, float open, float crowd) { float c = dot(d, uSun), f = smoothstep(-0.05, -0.80, c); // f: how far the sun stands behind the one who looks. Torn water full of bubbles is white then, much brighter than clear round drops would be
+  return uSunCol * (sun * (drop1(c) * mix(0.92, 0.62, crowd) + 0.12 * f) + mix(open, 0.25 * open + 0.75 * sun, f) * crowd * mix(0.036, 0.24, f)) + around(d) * (1.0 + 0.15 * crowd); }
 `;

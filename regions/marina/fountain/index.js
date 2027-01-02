@@ -44,11 +44,13 @@ void main() {
 #else
   gl_Position = projectionMatrix * vec4(c.xy + o * px, c.z, 1.0);
 #endif
-  float luck = fract(float(gl_InstanceID) * 0.7548777), crowd = fract(P.w), sun = floor(P.w) / 255.0; vL = vec4(wet(normalize(rel), sun, textureLod(tJetSun, vec2((P.y + 0.1) / 8.0, 0.5), 0.0).r, crowd) * (0.62 + 0.76 * luck * luck + (luck > 0.93 ? 0.55 : 0.0)), min(a * uJetNow.z, 1.0));
+  float luck = fract(float(gl_InstanceID) * 0.7548777), crowd = fract(P.w), sun = floor(P.w) / 255.0; vec3 way = normalize(rel); // those by themselves differ much, and now and then one throws the sun right into the eye; in the thick of it they run together
+  float mark = uJetNow.x * 24.0 + luck * 61.0, blink = hash12(vec2(float(gl_InstanceID % 4093) + 0.5, mod(floor(mark), 509.0) + float(gl_InstanceID / 4093) * 3.7)) > 0.955 ? sin(PI * fract(mark)) : 0.0, tone = mix(0.48 + 0.92 * luck * luck + (luck > 0.92 ? 0.8 : 0.0), 0.80 + 0.38 * luck, smoothstep(0.25, 0.75, crowd));
+  vL = vec4(wet(way, sun, textureLod(tJetSun, vec2((P.y + 0.1) / 8.0, 0.5), 0.0).r, crowd) * tone + uSunCol * sun * 0.42 * blink * blink, min(a * uJetNow.z, 1.0)); vQ.y *= sign((-u.y) * dot(mat3(viewMatrix)[0] * uSun.x + mat3(viewMatrix)[1] * uSun.y + mat3(viewMatrix)[2] * uSun.z, vec3(1.0, 0.0, 0.0)) + 1e-5); // the side of a drop that is towards the sun
 }`;
 // What stands before the water hides it: there is no depth buffer where this is drawn
 const HID = '\n#ifndef CARD\n  if (texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r > gl_FragCoord.z * 1.0002) discard;\n#endif\n';
-const DROPS_F = COMMON + /* glsl */`in vec4 vQ; flat in vec4 vL; out vec4 o; uniform highp sampler2D tDepth; void main() { ${HID} float d = vQ.w - length(vec2(max(abs(vQ.x) - vQ.z, 0.0), vQ.y)), a = sat(d + 0.5) * vL.a; if (a < 0.002) discard; float x = vQ.y / vQ.w, glass = smoothstep(1.3, 3.0, vQ.w); o = vec4(vL.rgb * mix(1.0, 1.22 - 0.66 * x * x, glass) * a, 1.0 - a); }`;
+const DROPS_F = COMMON + /* glsl */`in vec4 vQ; flat in vec4 vL; out vec4 o; uniform highp sampler2D tDepth; void main() { ${HID} float d = vQ.w - length(vec2(max(abs(vQ.x) - vQ.z, 0.0), vQ.y)), a = sat(d + 0.5) * vL.a; if (a < 0.002) discard; float x = vQ.y / vQ.w, s = (x - 0.45) / 0.30, glass = smoothstep(1.1, 2.6, vQ.w); o = vec4(vL.rgb * mix(1.0, 0.86 + 0.85 * exp(-s * s) - 0.30 * x * x, glass) * a, 1.0 - a); }`;
 
 // The stream from the mouth to where it comes apart: a band that follows its middle and faces the eye, lit as if it were round. Its marks belong to the water, not to the place: they shoot up with it, long at the mouth and crowded together higher up
 const OLD = 0.90, STREAM_V = COMMON + SHLIGHT + HEAD + FLIGHT + /* glsl */`
@@ -76,7 +78,7 @@ void main() { ${HID}  float a = vS.y, born = uJetNow.x - a, x = vS.x, top = uJet
   float gone = smoothstep(0.50, 0.98, k + (strand - 0.5) * 0.5); float al = a0 * (1.0 - gone) * mix(0.97, 0.80, smoothstep(0.0, 0.6, k)) * mix(1.0, 0.72 + 0.28 * smoothstep(0.30, 0.55, strand), smoothstep(0.1, 0.6, k)); if (al < 0.004) discard;
   vec3 back = normalize(vec3(-d.x, 0.0, -d.z)), N = normalize(vAcross * (x / edge + (s2 - 0.5) * 0.5) + back * sqrt(max(1.0 - min(X * X, 1.0), 0.0)) + vec3(0.0, (lump - 0.5) * 0.9, 0.0)); float sun = textureLod(tJetSun, vec2((vS.w + 0.1) / 8.0, 0.5), 0.0).r, nl = dot(N, uSun), c = dot(d, uSun), thin = 1.0 - min(X * X, 1.0);
   // White water: what comes back on the side of the sun, what gets through to the other one, and at the thin edges the drops' own glow against the sun
-  float ridge = s2 * 0.45 + s3 * 0.25 + lump * 0.30, white = mix(0.60, 1.0, smoothstep(0.0, 0.25, k)) * (0.42 + 1.05 * smoothstep(0.22, 0.74, ridge)), back_ = 0.26 * sat(nl * 0.75 + 0.25), through = 0.070 * (1.0 - 0.45 * thin) * sat(0.55 - 0.45 * nl), rim = drop1(c) * 0.60 * exp(-3.6 * thin) * (0.3 + 1.2 * s2);
+  float ridge = s2 * 0.45 + s3 * 0.25 + lump * 0.30, white = mix(0.60, 1.0, smoothstep(0.0, 0.25, k)) * (0.36 + 1.15 * smoothstep(0.24, 0.72, ridge)), back_ = mix(0.26, 0.40, smoothstep(-0.05, -0.80, c)) * sat(nl * 0.75 + 0.25), through = 0.070 * (1.0 - 0.45 * thin) * sat(0.55 - 0.45 * nl), rim = drop1(c) * 0.60 * exp(-3.6 * thin) * (0.3 + 1.2 * s2);
   vec3 L = uSunCol * sun * ((back_ + through) * white + rim) + (skyIrr(N) * 0.62 + skyIrr(vec3(0.0, 1.0, 0.0)) * 0.22) * (0.66 + 0.42 * strand) * vec3(0.965, 1.0, 0.99); o = vec4(L * al, 1.0 - al); }`;
 
 // Mist: what is too fine to be seen as drops. Puffs that come off the crown and the falling veil, go with every breath of the wind, open and thin out. Seen against the sun they shine.

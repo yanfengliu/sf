@@ -24,7 +24,7 @@ vec3 push(float t, float r, vec2 way, uint part) {
 // Middle of the stream at age a, in metres from the mouth's foot on the water; v: its speed
 vec3 stream(float a, out vec3 v) { float t = uJetNow.x - a; v = push(t, 0.0, vec2(0.0), 0u); vec2 w, q; air(t, t + 0.01, 0.6, w, q); vec3 p = v * a; p.xz += w * (0.055 * a * a); p.y += uJetGo.z - 0.5 * GR * a * a; v.y -= GR * a; v.xz += w * (0.11 * a); return p; }
 
-const float CLOT = 0.17, BEAD = 0.56; // shares: clots and large drops; those and middling ones; the rest is fine
+const float CLOT = 0.17, BEAD = 0.53; // shares: clots and large drops; those and middling ones; the rest is fine
 struct Drop { vec3 p, v; float big, age, tau, crowd, luck; bool there; };
 // The flight of a loose drop: p, v at its beginning, dt seconds later. s: when it began
 void loose(inout vec3 p, inout vec3 v, float s, float dt, float tau) { vec2 w, way; air(s, s + dt, tau, w, way); float e = exp(-dt / tau), k = tau * (1.0 - e), f = GR * tau; p.xz += way + (v.xz - w) * k; p.y += (v.y + f) * k - f * dt; v.xz = w + (v.xz - w) * e; v.y = (v.y + f) * e - f; }
@@ -35,7 +35,7 @@ Drop dropOf(int i) {
   float born = uJetNow.x - d.age, turn = (g.x + (e.y - 0.5) * 0.05) * 6.2831853, r = sqrt(g.y) * 0.94 + (e.z - 0.5) * 0.10; vec2 way = vec2(cos(turn), sin(turn)); vec3 v = push(born, r, way, 1u + uint(g.x * 5.0)); v += (n - 0.5) * uJetGo.x * (kind < CLOT ? 0.0022 : kind < BEAD ? 0.0045 : 0.0100);
   // Three kinds: clots and large drops that stay together until the crown; middling ones; fine ones that the air peels off on the way up
   float dice = sqrt(-2.0 * log(max(m.x * 0.5 + e.y * 0.5, 1e-4))) * cos(6.2831853 * n.x), top = v.y / GR, off; d.luck = n.z;
-  if (kind < CLOT) { d.big = 0.0090 * exp(0.38 * dice); d.tau = 1.05 + 0.5 * m.y; off = top * (0.90 + 0.20 * m.z); d.crowd = 1.0; } else if (kind < BEAD) { d.big = 0.0045 * exp(0.30 * dice); d.tau = 0.62 + 0.35 * m.y; off = top * (0.74 + 0.34 * m.z); d.crowd = 0.6; } else { d.big = 0.0019 * exp(0.35 * dice); d.tau = 0.20 + 0.34 * m.y; off = top * mix(0.10, 1.0, sqrt(m.z)); d.crowd = 0.15; }
+  if (kind < CLOT) { d.big = 0.0090 * exp(0.38 * dice); d.tau = 1.05 + 0.5 * m.y; off = top * (0.90 + 0.20 * m.z); d.crowd = 1.0; } else if (kind < BEAD) { d.big = 0.0045 * exp(0.30 * dice); d.tau = 0.62 + 0.35 * m.y; off = top * (0.74 + 0.34 * m.z); d.crowd = 0.6; } else { d.big = 0.0023 * exp(0.38 * dice) * smoothstep(2.52, 1.9, d.age); d.tau = 0.10 + 0.42 * m.y * m.y; off = top * mix(0.10, 1.0, sqrt(m.z)); d.crowd = 0.15; } // the finest hang in the air and drift off as a veil
   vec3 p = vec3(way.x * r * uJetGo.y, uJetGo.z, way.y * r * uJetGo.y); float a = min(d.age, off); vec2 w, q2; air(born, born + 0.01, 0.6, w, q2); p += v * a; p.xz += w * (0.055 * a * a); p.y -= 0.5 * GR * a * a; v.y -= GR * a; v.xz += w * (0.11 * a);
   if (d.age > off) { // what rises meets what falls and pushes it aside
     vec2 aside = way * (0.03 + 0.36 * m.y * m.y) * uJetGo.w + (g.zx - 0.5) * 0.14 + (n.xy - 0.5) * (kind < CLOT ? 0.02 : kind < BEAD ? 0.06 : 0.16); v.xz += aside; v.y += (g.y - 0.5) * 0.22 + (n.z - 0.5) * (kind < CLOT ? 0.03 : 0.14); vec3 p0 = p, v0 = v; float dt = d.age - off; loose(p, v, born + off, dt, d.tau);
@@ -49,7 +49,7 @@ Drop splashOf(int j) {
 `;
 
 // What a fountain needs to know: how high its jet rises above the water, the radius of its mouth and the mouth's height above the water, how wide it opens, and the breeze there.
-export function numbers({ up, mouth = 0.029, at = 0.33, wide = 1, wind = [0.93, -0.367], breeze = 0.28, gusts = GUSTS, foot = 1.0, wild = 1 }) {
+export function numbers({ up, mouth = 0.029, at = 0.33, wide = 1, wind = [0.93, -0.367], breeze = 0.40, gusts = GUSTS, foot = 1.0, wild = 1 }) {
   const l = Math.hypot(...wind), turn = 2 * Math.PI / LONG; return { go: [Math.sqrt(2 * 9.81 * (up - at)) * 1.012, mouth, at, wide], air: [wind[0] / l, wind[1] / l, breeze, 0], gusts: gusts.map(([a, b, n, peak]) => [a, b, n * turn, Math.PI / 2 - n * turn * peak]), foot: [wind[0] / l * breeze * 0.6, wind[1] / l * breeze * 0.6, foot, wild] };
 }
 // Swings of the breeze: along and across in metres a second, how often in ${LONG} seconds, the second at which each is strongest. They all meet at second 233.8 of the jet's clock, and about half a second later the veil hangs farthest to the side. A film of one take begins at 232 of it (CLOCK in src/app/film/plan.js), so its gust is seen at second 2.375 of the film: the strong beat of the shot (test.mjs watches over it).
