@@ -17,6 +17,7 @@ export const room = (promised, memory, grows, disk, whole, file) => promised + (
 function free() { const real = os.freemem() / 2 ** 30; if (process.platform !== 'win32') return real; try { return Math.min(real, room(...execFileSync('powershell', ['-NoProfile', '-Command', ASK], { encoding: 'utf8', windowsHide: true }).trim().split(/\s+/).map(Number)) / 2 ** 30); } catch { return real; } }
 // Megabytes free on the graphics card. A page takes three to five thousand.
 function card() { try { return Math.min(...execFileSync('nvidia-smi', ['--query-gpu=memory.free', '--format=csv,noheader,nounits'], { encoding: 'utf8', windowsHide: true }).trim().split(/\s+/).map(Number)); } catch { return Infinity; } }
+const PAGE = 9; // gigabytes that have to be free before one more page may open beside others
 export function mayStart(me, all, left = free, now = Date.now(), space = card) {
   const run = all.filter(t => t.running), first = all.filter(t => !t.running && (t.since < me.since || t.since === me.since && t.pid < me.pid));
   if (run.some(t => t.kind === 'alone') || first.some(t => t.kind === 'alone')) return false; // a publisher that waits lets nobody pass
@@ -24,7 +25,7 @@ export function mayStart(me, all, left = free, now = Date.now(), space = card) {
   const looks = run.filter(t => t.kind === 'look').length, tight = me.kind === 'look' && looks > 0 && space() <= 5500; // one that needs a new page waits for room then; one with a warm page passes it
   if (first.some(t => t.kind === me.kind && !(tight && me.warm && !t.warm) && !(me.kind === 'bake' && me.gb < t.gb && (me.gb <= 4 || me.soon || now - t.since < 20 * 60000)))) return false; // a small bake may pass a bigger one that waits for memory, for twenty minutes; one of up to 4 GB always, it is soon done
   if (me.kind === 'gpu') return !run.some(t => t.kind === 'gpu' || t.kind === 'look') && !first.some(t => t.kind === 'look');
-  if (me.kind === 'look') return !run.some(t => t.kind === 'gpu') && !first.some(t => t.kind === 'gpu' && now - t.since > PATIENT) && looks < 3 && (!tight || !!me.warm); // one that waits to measure has to wait for the longest of those who look: so long the others go on
+  if (me.kind === 'look') return !run.some(t => t.kind === 'gpu') && !first.some(t => t.kind === 'gpu' && now - t.since > PATIENT) && looks < 3 && (!tight || !!me.warm) && (looks < 1 || left() > PAGE + 7 * run.filter(t => t.kind === 'look' && now - t.running < 3 * 60000).length); // a page of the whole city grows to ten gigabytes and more within its first minutes: whoever comes next counts on what the last ones have not taken yet. One that waits to measure has to wait for the longest of those who look: so long the others go on
   const used = run.filter(t => t.kind === 'bake').reduce((s, t) => s + t.gb, 0); return used === 0 ? left() > Math.min(me.gb, 8) + SPARE : (used + me.gb <= ROOM || me.soon && me.gb <= 6) && left() > me.gb + SPARE + (me.soon ? 2 : 0); // soon: a few minutes of work, which may start beside a long run whose big steps are still to come, if the memory is really free now
 }
 if (path.resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
