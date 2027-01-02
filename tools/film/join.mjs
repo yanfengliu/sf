@@ -1,5 +1,6 @@
 // Puts pieces of a film one behind the other without touching a picture. The pieces are MP4 files of our own making (src/app/film/mp4.js): the same size, the same speed, each beginning with a picture that needs no other.
 //   await join(['a.mp4', 'b.mp4'], 'whole.mp4') → { pictures, bytes }     node tools/film/join.mjs whole.mp4 a.mp4 b.mp4
+// 'a.mp4:337' takes only the first 337 pictures of a piece.
 import fs from 'node:fs'; import { Readable } from 'node:stream'; import { pipeline } from 'node:stream/promises'; import { pathToFileURL } from 'node:url';
 import { Mp4 } from '../../src/app/film/mp4.js';
 
@@ -20,7 +21,7 @@ export function piece(file) {
   } finally { fs.closeSync(f); }
 }
 export async function join(files, out) {
-  const P = files.map(piece), [first] = P, M = new Mp4(first); M.config = {}; M.entry = () => first.entry;
+  const P = files.map(q => { const [, f, n] = /^(.*?)(?::(\d+))?$/.exec(q), p = piece(f); if (n) { if (p.sizes.length < +n) throw new Error(`${f} has only ${p.sizes.length} pictures, not ${n}`); p.sizes = p.sizes.slice(0, +n); p.keys = p.keys.filter(k => k <= +n); p.to = p.from + p.sizes.reduce((a, b) => a + b, 0); } return p; }), [first] = P, M = new Mp4(first); M.config = {}; M.entry = () => first.entry;
   for (const p of P) { if (p.width !== first.width || p.height !== first.height || p.fps !== first.fps || Buffer.compare(p.entry, first.entry)) throw new Error(`${p.file} was made in another way than ${first.file}`); if (p.keys[0] !== 1) throw new Error(`${p.file} begins with a picture that needs others before it`); if (p.sound) throw new Error(`${p.file} has a sound already: join the silent pieces, the sound comes last (tools/film/sound.mjs --into)`); for (const k of p.keys) M.keys.push(k + M.sizes.length); for (const n of p.sizes) M.sizes.push(n); M.bytes += p.to - p.from; M.stores.push((await fs.openAsBlob(p.file)).slice(p.from, p.to)); }
   await pipeline(Readable.fromWeb(M.blob().stream()), fs.createWriteStream(out)); return { pictures: M.sizes.length, bytes: fs.statSync(out).size };
 }
