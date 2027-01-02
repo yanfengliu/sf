@@ -4,16 +4,16 @@
   "size": [3840,2160],
   "samples": 32,
   "shutter": 180,
-  "grade": {"ev":1.2,"colour":1.1,"cool":0.6,"steady":0.55,"contrast":0.76},
+  "grade": {"ev":1.2,"colour":1.1,"cool":0.3,"steady":0.55,"contrast":0.8},
   "finer": 2.5,
   "camera": [
-    {"t":0,"at":[1427,102,742],"look":[1489,107.5,679.5],"lens":24,"lift":0.05,"meter":1},
+    {"t":0,"at":[1427,102,742],"look":[1489,107.5,679.5],"lens":24,"lift":0.08,"meter":1},
     {"t":4.25,"at":[1433.5,139,741],"look":[1491,157.5,675.5],"lens":24}
   ],
   "cast": {
 
   },
   "shots": [
-    {"name":"Downtown","length":4.25,"day":268,"hour":16.3,"through":true}
+    {"name":"Downtown","length":4.25,"day":268,"hour":18.15,"through":true}
   ]
 }
