@@ -4,7 +4,7 @@
   "size": [3840,2160],
   "samples": 32,
   "shutter": 180,
-  "grade": {"ev":-0.12,"colour":1.05,"cool":0.6,"steady":0.55},
+  "grade": {"ev":-0.4,"colour":1.05,"cool":0.6,"steady":0.55,"contrast":0.78},
   "finer": 2.5,
   "camera": [
     {"t":0,"at":[-2447.667,2.79,-46.478],"look":[-2461.166,4.61,-61.235],"lens":26},
