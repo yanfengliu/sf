@@ -55,7 +55,9 @@ let rails; export const prepareRails = list => rails ??= handrails(list.filter(r
 let made; export const prepareObjects = () => made ??= placed().then(D => { const kinds = new Set(Object.keys(D.things)); D.poles.forEach((l, li) => l.poles.forEach((_, i) => kinds.add(poleKind(i, li, l.poles.length)))); return furnitureFor({ things: [...kinds], signs: Object.fromEntries(D.signs.flatMap(signSets)), lines: D.poles.map((l, li) => ({ poles: polesOf(l, li), drops: D.drops.filter(d => d[0] === li).map(d => ({ pole: d[1], to: [d[2], d[3], d[4]] })), seed: li * 9 + 5 })) }); });
 export async function objects(sf, engine) {
   const [D, { things: F, signs: G, wires }, rail] = await Promise.all([placed(), prepareObjects(), prepareRails(sf.info.rails)]), out = {}; const street = (x, z) => { let b = '', bd = 14; for (const s of sf.info.streets) if (s.name) for (let i = 1; i < s.p.length; i++) { const [ax, az] = s.p[i - 1], dx = s.p[i][0] - ax, dz = s.p[i][1] - az, t = THREE.MathUtils.clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = Math.hypot(x - ax - dx * t, z - az - dz * t); if (d < bd) { bd = d; b = s.name; } } return b; };
-  const stand = (name, inst, label) => { const it = F[name]; if (!it) throw new Error('no such item: ' + name); new LodSet(engine, it.lods, inst.map(p => ({ m: pose(...p), tint: WHITE })), {}); if (label) for (const p of inst) sf.things.add({ x: p[0], z: p[2], r: Math.min(it.radius || 0.4, /light|pole/.test(name) ? 0.35 : 1), y0: p[1] + 0.03, y1: p[1] + (it.height || 1), name: () => label(p) }); return it; };
+  // Each of them can be taken away for a film and put back: posts = [{ x, z, gone(whether) }]
+  out.posts = []; const row = (lods, inst) => { const set = new LodSet(engine, lods, inst, {}); inst.forEach(({ m }, i) => { const [x, y, z] = m.elements.slice(12, 15); out.posts.push({ x, z, gone: v => set.set(i, v ? new THREE.Matrix4().makeScale(0, 0, 0).setPosition(x, y, z) : m) }); }); };
+  const stand = (name, inst, label) => { const it = F[name]; if (!it) throw new Error('no such item: ' + name); row(it.lods, inst.map(p => ({ m: pose(...p), tint: WHITE }))); if (label) for (const p of inst) sf.things.add({ x: p[0], z: p[2], r: Math.min(it.radius || 0.4, /light|pole/.test(name) ? 0.35 : 1), y0: p[1] + 0.03, y1: p[1] + (it.height || 1), name: () => label(p) }); return it; };
   for (const [name, inst] of Object.entries(D.things)) { const k = Object.keys(LABEL).find(k => name.startsWith(k)); stand(name, inst, k ? p => [LABEL[k], street(p[0], p[2])] : p => ['Street sign', street(p[0], p[2])]); }
   // signs: one set per different stack of plates
   const stacks = new Map(), add = (k, p) => { if (!stacks.has(k)) stacks.set(k, []); stacks.get(k).push({ m: pose(...p), tint: WHITE }); };
@@ -65,7 +67,7 @@ export async function objects(sf, engine) {
     add(S[0][0], [x, o.l ? y + (o.up ?? HANG) : y, z, yaw]);
     sf.things.add({ x, z, r: 0.34, y0: y + (o.up ? o.up - 0.4 : o.l ? 1.9 : 0.03), y1: y + (o.up ? o.up + 0.4 : 3.2), name: () => ['Street sign', wording(o.k)] });
   }
-  for (const [k, inst] of stacks) new LodSet(engine, G[k].lods, inst, {}); out.stacks = stacks.size;
+  for (const [k, inst] of stacks) row(G[k].lods, inst); out.stacks = stacks.size;
   // wooden poles, with the wires between them and down to the houses
   const poles = {}; D.poles.forEach((l, li) => { for (const q of polesOf(l, li)) (poles[q.item] ??= []).push([...q.p, q.r]); for (const w of wires[li]) w.add(engine); });
   for (const [name, inst] of Object.entries(poles)) stand(name, inst, p => ['Utility pole', street(p[0], p[2])]);
