@@ -11,6 +11,6 @@ vec4 struck(vec3 wp, vec3 R, vec3 N, float luck) { gStruck = 1e9; vec3 p = wp - 
 // on: every such material that is in the scene now. -> their names
 export function glazed(engine, rays, on) {
   const list = new Set(); engine.forward.traverse(o => { const m = o.material; if (m?.fragmentShader && (own.has(m) || CALL.test(m.fragmentShader))) list.add(m); });
-  for (const m of list) { if (on && !own.has(m)) { const s = m.fragmentShader; own.set(m, s); for (const k of NAMES) m.uniforms[k] = rays.u[k]; m.fragmentShader = s.replace('void main() {', () => STRUCK + 'void main() {').replace(CALL, call => 'vec4 rf = struck(wp, R, vN, ns); if (rf.a < 0.5) ' + call.slice(5)) /* what no ray finds is looked up as before */; m.needsUpdate = true; } else if (!on && own.has(m)) { m.fragmentShader = own.get(m); own.delete(m); for (const k of NAMES) delete m.uniforms[k]; m.needsUpdate = true; } }
+  for (const m of list) { if (on && !own.has(m)) { const s = m.fragmentShader; own.set(m, s); rays.fresh?.add(m); for (const k of NAMES) m.uniforms[k] = rays.u[k]; m.fragmentShader = s.replace('void main() {', () => STRUCK + 'void main() {').replace(CALL, call => 'vec4 rf = struck(wp, R, vN, ns); if (rf.a < 0.5) ' + call.slice(5)) /* what no ray finds is looked up as before */; m.needsUpdate = true; } else if (!on && own.has(m)) { m.fragmentShader = own.get(m); own.delete(m); for (const k of NAMES) delete m.uniforms[k]; m.needsUpdate = true; } }
   return [...list].map(m => m.name);
 }

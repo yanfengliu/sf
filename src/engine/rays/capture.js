@@ -3,7 +3,7 @@
 // WebGL allows that only for corners in the order of their numbers, so the numbers of the triangles are read once from the card and put to them here.
 import * as THREE from 'three';
 
-const TAG = 'uCaught';
+const TAG = 'uCaught', RINGS = 64, { abs, max, min } = Math; // RINGS: in so many steps the box may become smaller
 export class Capture {
   constructor(r, room = 1 << 24) { Object.assign(this, { r, gl: r.getContext(), twins: new Map(), parts: new WeakMap(), room, used: 0, list: [], skipped: new Map() }); }
 
@@ -43,18 +43,21 @@ export class Capture {
   // What the card has written down becomes triangles: nine numbers each, counted from the middle of the box.
   empty() {
     const gl = this.gl; this.close(); if (!this.used) return; const F = this.read && this.read.length >= this.used ? this.read : this.read = new Float32Array(Math.max(this.used, 1 << 20)), W = new Int32Array(F.buffer); gl.bindBuffer(gl.COPY_READ_BUFFER, this.buf); gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, F, 0, this.used); gl.bindBuffer(gl.COPY_READ_BUFFER, null); const [hx, hy] = this.half, E = this.cam.projectionMatrix.elements, kz = 1 / E[10], oz = -E[14] / E[10]; // depth may run the other way round (reversed), so it is taken back by the camera's own numbers
-    for (const [at, p, copies, how, wide, tell] of this.list) { const ix = p.ix, n = ix ? ix.length : p.n, keep = how.keep; this.hold(n / 3 * copies);
+    for (const [at, p, copies, how, wide, tell] of this.list) { const ix = p.ix, n = ix ? ix.length : p.n, keep = how.keep, who = how.no ??= this.hows.push(how) - 1; this.hold(n / 3 * copies); const l = this.lim, R = this.rings;
       for (let c = 0; c < copies; c++) { const o = c * p.n; for (let i = 0; i + 2 < n; i += 3) {
         const a = at + (o + (ix ? ix[i] : i)) * wide, b = at + (o + (ix ? ix[i + 1] : i + 1)) * wide, d = at + (o + (ix ? ix[i + 2] : i + 2)) * wide, own = tell?.get(W[a + 4]); if (own < 0) continue; const ax = F[a], ay = F[a + 1], az = F[a + 2], bx = F[b], by = F[b + 1], bz = F[b + 2], cx = F[d], cy = F[d + 1], cz = F[d + 2];
-        if (!(ax < 1 && ax > -1 && ay < 1 && ay > -1 && az < 1 && az > -1 || bx < 1 && bx > -1 && by < 1 && by > -1 && bz < 1 && bz > -1 || cx < 1 && cx > -1 && cy < 1 && cy > -1 && cz < 1 && cz > -1)) { this.out++; continue; } // not in the box; whatever a shader drops it puts at (2, 2, 2)
-        if (ax === 2 && ay === 2 || bx === 2 && by === 2 || cx === 2 && cy === 2) continue; const T = this.T, k = this.n * 9; T[k] = ax * hx; T[k + 1] = ay * hy; T[k + 2] = az * kz + oz; T[k + 3] = bx * hx; T[k + 4] = by * hy; T[k + 5] = bz * kz + oz; T[k + 6] = cx * hx; T[k + 7] = cy * hy; T[k + 8] = cz * kz + oz; if (keep && !keep((T[k] + T[k + 3] + T[k + 6]) / 3, (T[k + 1] + T[k + 4] + T[k + 7]) / 3, (T[k + 2] + T[k + 5] + T[k + 8]) / 3)) continue; this.kind[this.n++] = own ?? how.kind ?? 0; how.n = (how.n ?? 0) + 1; } } }
+        const m = min(max(abs(ax), abs(ay), abs(az)), max(abs(bx), abs(by), abs(bz)), max(abs(cx), abs(cy), abs(cz))); if (!(m < l)) { this.out++; continue; } // not in the box; whatever a shader drops it puts at (2, 2, 2)
+        if (ax === 2 && ay === 2 || bx === 2 && by === 2 || cx === 2 && cy === 2) continue; const T = this.T, k = this.n * 9; T[k] = ax * hx; T[k + 1] = ay * hy; T[k + 2] = az * kz + oz; T[k + 3] = bx * hx; T[k + 4] = by * hy; T[k + 5] = bz * kz + oz; T[k + 6] = cx * hx; T[k + 7] = cy * hy; T[k + 8] = cz * kz + oz; if (keep && !keep((T[k] + T[k + 3] + T[k + 6]) / 3, (T[k + 1] + T[k + 4] + T[k + 7]) / 3, (T[k + 2] + T[k + 5] + T[k + 8]) / 3)) continue; R[m * RINGS | 0]++; this.who[this.n] = who; this.kind[this.n++] = own ?? how.kind ?? 0; } } if (this.n > this.most * 1.25) this.squeeze(); }
     this.list = []; this.used = 0;
   }
-  hold(more) { if ((this.n + more) * 9 <= this.T.length) return; const n = Math.ceil((this.n + more) * 1.5) + 1000, T = new Float32Array(n * 9), K = new Uint16Array(n); T.set(this.T.subarray(0, this.n * 9)); K.set(this.kind.subarray(0, this.n)); this.T = T; this.kind = K; }
+  hold(more) { if ((this.n + more) * 9 <= this.T.length) return; const n = Math.ceil((this.n + more) * 1.5) + 1000, T = new Float32Array(n * 9), K = new Uint16Array(n), W = new Uint16Array(n); T.set(this.T.subarray(0, this.n * 9)); K.set(this.kind.subarray(0, this.n)); W.set(this.who.subarray(0, this.n)); this.T = T; this.kind = K; this.who = W; }
+  // More triangles than wanted: the box becomes as small as it has to be, and what lies outside it now is thrown away.
+  squeeze() { const { T, kind, who, rings: R, half } = this; let b = 1, sum = R[0]; while (b < RINGS && sum + R[b] <= this.most) sum += R[b++]; if (b / RINGS >= this.lim) return; const l = this.lim = b / RINGS, w = half.map(v => 1 / v); let k = 0; for (let i = 0; i < this.n; i++) { const o = i * 9, far = c => max(abs(T[o + c] * w[0]), abs(T[o + c + 1] * w[1]), abs(T[o + c + 2] * w[2])); if (min(far(0), far(3), far(6)) >= l) continue; if (k < i) { T.copyWithin(k * 9, o, o + 9); kind[k] = kind[i]; who[k] = who[i]; } k++; } this.n = k; R.fill(0, b); }
 
-  // draw(camera): renders whatever is wanted with the camera it is given. middle: of the box, half: half its size. sort(name, mesh): { skip, kind, keep(x, y, z), tell } for a material; tell: { LETTER: -1, SCREEN: 1 } gives parts of a house or a room a kind of their own by what they are made of, -1 leaves them out. What it returned is given back with n: how many triangles were kept. eye: where the lens stands; what turns towards it or is finer near it does so from there.
-  take({ middle, half, eye, fov = 45, sort, draw }) {
-    const r = this.r, gl = this.gl, ext = r.extensions.get('WEBGL_multi_draw'), cam = new THREE.OrthographicCamera(-half[0], half[0], half[1], -half[1], -half[2], half[2]); Object.assign(this, { half, sort, T: new Float32Array(9 * 65536), kind: new Uint16Array(65536), n: 0, out: 0 });
+
+  // draw(camera): renders whatever is wanted with the camera it is given. middle: of the box, half: half its size. sort(name, mesh): { skip, kind, keep(x, y, z), tell } for a material; tell: { LETTER: -1, SCREEN: 1 } gives parts of a house or a room a kind of their own by what they are made of, -1 leaves them out. What it returned is given back with n: how many triangles were kept. most: of triangles; the box becomes smaller until no more are in it, and its size comes back as half. eye: where the lens stands; what turns towards it or is finer near it does so from there.
+  take({ middle, half, eye, fov = 45, sort, draw, most = Infinity }) {
+    const r = this.r, gl = this.gl, ext = r.extensions.get('WEBGL_multi_draw'), cam = new THREE.OrthographicCamera(-half[0], half[0], half[1], -half[1], -half[2], half[2]); Object.assign(this, { half, sort, most, lim: 1, rings: new Uint32Array(RINGS), hows: [], T: new Float32Array(9 * 65536), kind: new Uint16Array(65536), who: new Uint16Array(65536), n: 0, out: 0 });
     // Right is east, up is up, and it looks north from the middle: a place of the city then is clip space times half, and nothing else. position only says where the lens is.
     cam.matrixWorld.makeTranslation(...middle); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); cam.updateProjectionMatrix(); cam.matrixAutoUpdate = cam.matrixWorldAutoUpdate = false; cam.position.copy(eye); cam.fov = fov; cam.aspect = 1; this.cam = cam;
     const many = ext.multiDrawElementsWEBGL, direct = r.renderBufferDirect, target = this.target ??= new THREE.WebGLRenderTarget(1, 1), was = r.getRenderTarget();
@@ -62,7 +65,8 @@ export class Capture {
     ext.multiDrawElementsWEBGL = (m, counts, a, t, starts, b, n) => this.caught(m, t, starts, counts, starts.copies ?? null, n);
     r.renderBufferDirect = (c, s, g, material, mesh, group) => { this.what = material.name; this.mesh = mesh; return direct.call(r, c, s, g, material, mesh, group); };
     try { r.setRenderTarget(target); draw(cam); this.empty(); } finally { this.close(); for (const k of ['drawElements', 'drawElementsInstanced', 'drawArrays', 'drawArraysInstanced']) delete gl[k]; ext.multiDrawElementsWEBGL = many; r.renderBufferDirect = direct; r.setRenderTarget(was); }
-    return { T: this.T, kind: this.kind, n: this.n };
+    if (this.n > most) this.squeeze(); const n = this.hows.map(() => 0); for (let i = 0; i < this.n; i++) n[this.who[i]]++; this.hows.forEach((h, i) => { h.n = n[i]; delete h.no; }); this.who = null;
+    return { T: this.T, kind: this.kind, n: this.n, half: half.map(v => v * this.lim) };
   }
   dispose() { const gl = this.gl; for (const t of this.twins.values()) if (t) gl.deleteProgram(t.T); this.twins.clear(); if (this.buf) gl.deleteBuffer(this.buf); if (this.tf) gl.deleteTransformFeedback(this.tf); this.target?.dispose(); this.buf = this.tf = this.read = this.T = this.kind = null; }
 }
