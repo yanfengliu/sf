@@ -2,6 +2,7 @@ import { DECKS, outline } from '../../src/world/ponds/decks.js';
 import { walkway } from '../../src/world/assets/landmarks/timber.js';
 import { BACK, CORNER, HOUSE, TIP, TOWER, world as dy } from './de-young.plan.js';
 import { spot as mc } from './concourse.plan.js';
+import * as TM from './temple.plan.js';
 import { BACK as REAR, BAYSIDE, BAYZ, FRONT, INNER, NOTCH, OUT, PORCH, SIDE, spot, world as cas } from './academy.plan.js';
 
 // The famous buildings of this region: what the page has to know of each from the start. How each looks is in its own file, which only the helpers read (docs/work/landmarks.md).
@@ -35,6 +36,7 @@ export default [
     doors: [[...dy([[25, 9.4]])[0], 128], [...dy([[63.2, 15.2]])[0], 48], [...dy([[-56.6, 41.2]])[0], 138]].map(([x, z, h]) => [x, 76, z, h]), open: () => import('./de-young.js') },
   // its banks and walks (concourse.js, concourse.ground.js)
   { id: 'concourse-north-west', name: 'Music Concourse', text: 'Sunken court of the Midwinter Fair of 1894\nRows of pollarded planes and elms on sand, three fountains, a temple for the band', at: mc(-74, -58), ground: 74.4, r: 31.5, top: 3.6, face: [0.6665, 0.7455], free: true, near: 6, ring: [mc(-102.6, -57.2), mc(-54.4, -57.2), mc(-54.4, -56.2), mc(-102.6, -56.2)], walls: [], open: async () => ({ default: (await import('./concourse.js')).northWest }) },
+  { id: 'temple-of-music', name: 'Spreckels Temple of Music', text: 'Reid Brothers, 1900\nSandstone from Colusa, a half dome of coffers that throws the sound into the bowl\nThe park band has played here on Sundays since it opened', at: TM.AT, ground: 73.4, r: 33, top: 21.3, face: [0.7504, -0.6610], over: [[-4295.25, 3534.75]], ring: TM.OUTLINE, walls: TM.SOLID, open: () => import('./temple.js') },
   { id: 'concourse-north-middle', name: 'Music Concourse', text: 'Ivy beside the way down to the garage below the court', at: mc(-27, -56.5), ground: 74.4, r: 22.5, top: 3.6, face: [0.6665, 0.7455], free: true, near: 6, ring: [mc(-45, -53), mc(-18, -56.5), mc(-18, -50)], walls: [], open: async () => ({ default: (await import('./concourse.js')).northMiddle }) },
   // what stands around it (de-young-garden.js, de-young.ground.js)
   { id: 'de-young-forecourt', name: 'Forecourt of the de Young', text: 'Lawns between stripes of sandstone, date palms, lamps like lilies', at: dy([[6.5, 54]])[0], ground: 75.3, r: 73, top: 6, face: [0.669, 0.743], free: true, near: 6, ring: dy([[-62, 63], [76, 63], [76, 41], [-62, 41]]), walls: [], open: async () => ({ default: (await import('./de-young-garden.js')).forecourt }) },
