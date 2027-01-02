@@ -4,7 +4,7 @@
   "size": [3840,2160],
   "samples": 32,
   "shutter": 180,
-  "grade": {"ev":1.1,"colour":1.08,"cool":0.6,"steady":0.55,"contrast":0.76},
+  "grade": {"ev":1,"colour":1.08,"cool":0.6,"steady":0.55,"contrast":0.78},
   "finer": 2.5,
   "camera": [
     {"t":0,"at":[-18.2187,88.0699,-58.0473],"look":[-12.3015,87.9023,-59.0268],"lens":23,"speed":1,"f":0,"shutter":180,"hold":0.1,"lift":0.08,"ev":0,"crisp":0,"meter":1},
@@ -206,6 +206,6 @@
     "queue5": {"kind":"suv","path":"crooked","t":13.2,"from":34.4,"seed":35,"crew":{"riders":1}}
   },
   "shots": [
-    {"name":"The cable car","length":6.616666666666666,"day":268,"hour":16.7,"through":true}
+    {"name":"The cable car","length":6.616666666666666,"day":268,"hour":15.7,"through":true}
   ]
 }

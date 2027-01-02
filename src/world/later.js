@@ -8,6 +8,7 @@ export const PARTS = {
   walls: async (sf, soft) => (await import('./buildings/walls.js')).open(sf, soft), // bricks one could touch, on the houses within some metres of the lens
   bees: async sf => { const t = await (await import('./assets/garden/small/town.js')).town(sf); return (dt, clock) => t.update(dt, clock); }, // bees and bumblebees at the flower beds, now and then a butterfly
   cats: async (sf, soft) => { const c = await (await import('./assets/cats.js')).town(sf, soft); return (dt, clock) => c.update(dt, clock); }, // on garden walls and before street doors, none in busy streets; hidden while a film runs
+  zoo: async (sf, soft) => (await import('../../regions/lake-merced/zoo/live.js')).open(sf, soft), // the meadow of the zoo's Savanna with its grass and its animals, fetched within 230 m of it
   leaves: async (sf, soft) => { await (await import('./assets/trees.js')).closeUp?.(sf, soft); }, // every leaf by itself in the crowns next to the lens, fallen ones round the trees
 };
 
