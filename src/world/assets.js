@@ -154,12 +154,12 @@ function copyRadius(s, i) {
     d * d + e * e + f * f + xy + yz, g * g + h * h + j * j + xz + yz));
 }
 export class LodSet {
-  // lods: [{ geo, mat: {main, shadow}, far, glass, shadow: bool }], instances: [{ m: Matrix4, tint: [r,g,b] }], fade: share of the distance over which two levels dissolve. zoom: distances were tuned for this vertical field of view. loose: copies are handed out again as the camera moves, so the set has no fixed place.
-  constructor(engine, lods, instances, { radius, center = [0, 0, 0], fade = 0.12, shadowBias = 1, moving = false, far = lods.at(-1).far, shadowFar = 900, zoom = 50, loose = false } = {}) {
-    Object.assign(this, { engine, lods, moving, loose, fade, shadowBias, far, shadowFar, F: lods.map(l => l.far), wide: Math.tan(zoom * Math.PI / 360), widest: zoom < 50 ? 9 : 1 }); const n = this.n = instances.length; this.M = new Float32Array(n * 16); this.T = new Float32Array(n * 4); this.P = moving ? new Float32Array(n * 16) : null; this.c = new Float32Array(n * 4);
+  // lods: [{ geo, mat: {main, shadow}, far, glass, shadow: bool }], instances: [{ m: Matrix4, tint: [r,g,b] }], fade: share of the distance over which two levels dissolve. zoom: distances were tuned for this vertical field of view. loose: copies are handed out again as the camera moves, so the set has no fixed place. finer: in the recording of a film its nearer levels stand from engine.finer times as far away.
+  constructor(engine, lods, instances, { radius, center = [0, 0, 0], fade = 0.12, shadowBias = 1, moving = false, far = lods.at(-1).far, shadowFar = 900, zoom = 50, loose = false, finer = false } = {}) {
+    Object.assign(this, { engine, lods, moving, loose, finer, fade, shadowBias, far, shadowFar, F: lods.map(l => l.far), wide: Math.tan(zoom * Math.PI / 360), widest: zoom < 50 ? 9 : 1 }); const n = this.n = instances.length; this.M = new Float32Array(n * 16); this.T = new Float32Array(n * 4); this.P = moving ? new Float32Array(n * 16) : null; this.c = new Float32Array(n * 4);
     const g0 = lods[0].geo; if (!g0.boundingSphere) g0.computeBoundingSphere(); this.r0 = radius ?? g0.boundingSphere.radius; this.c0 = radius ? new THREE.Vector3(...center) : g0.boundingSphere.center.clone();
     // Only the rigid kit shader. Other shelves can move vertices, e.g. moored boats.
-    this.wallRadius = lods[0].mat === cache[`true${moving}`] ? wallRadius(lods, this.c0) : 0;
+    this.wallRadius = lods[0].mat === cache[`true${moving}`] || lods[0].mat.rigid ? wallRadius(lods, this.c0) : 0;
     // Pool entries standing at zero size are unassigned. Keep the occupied prefix for culling.
     this.limit = loose ? 0 : n;
     instances.forEach((it, i) => this.set(i, it.m, it.tint)); if (!loose) { let r = 0; for (let i = 0; i < n; i++) r = Math.max(r, this.c[i * 4 + 3]); const last = Math.max(this.far, Math.min(5000, r * TINY)); if (this.F.at(-1) === this.far) this.F[this.F.length - 1] = last; this.far = last; } this.shelve();
@@ -179,7 +179,7 @@ class Shelf {
     Object.assign(this, { engine, sets, moving: sets[0].moving, stale: true }); const solid = new Map(), glass = new Map(), id = (m, g) => { if (!m.has(g)) m.set(g, m.size); return m.get(g); }; let n = 0; const inst = { instanced: true, moving: this.moving };
     for (const s of sets) { s.shelf = this; s.base = n; n += s.n; s.solid = s.lods.map(l => id(solid, l.geo)); s.cast = s.lods.map((l, i) => l.shadow === false ? -1 : s.solid[i]); s.pane = s.lods.map(l => l.glass ? id(glass, l.glass) : -1); if (!s.moving && !s.loose) { let a = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (let i = 0; i < s.n; i++) for (let k = 0; k < 3; k++) { const v = s.c[i * 4 + k], r = s.c[i * 4 + 3]; a[k] = Math.min(a[k], v - r); a[k + 3] = Math.max(a[k + 3], v + r); } s.ball = [(a[0] + a[3]) / 2, (a[1] + a[4]) / 2, (a[2] + a[5]) / 2, Math.hypot(a[3] - a[0], a[4] - a[1], a[5] - a[2]) / 2]; } }
     this.data = new CopyData(n, this.moving); const own = { tCopy: this.data.uniform }, group = (scene, g, m, name) => new Group(engine, scene, g.geo, m, g, { uniforms: own, name });
-    const S = merge([...solid.keys()], engine); this.view = group(engine.opaque, S, mat.main, mat.main.name); this.casts = engine.shadows.cams.map((_, i) => group(engine.casters, S, mat.shadow, mat.shadow.name + i)); if (!S.supply) release(S.geo); if (glass.size) { const G = merge([...glass.keys()]); this.panes = group(engine.forward, G, glassMaterial(engine, inst), 'glass'); release(G.geo); }
+    const S = merge([...solid.keys()], engine); this.view = group(engine.opaque, S, mat.main, mat.main.name); this.casts = engine.shadows.cams.map((_, i) => group(engine.casters, S, mat.shadow, mat.shadow.name + i)); if (!S.supply) release(S.geo); if (glass.size) { const G = merge([...glass.keys()]); this.panes = group(engine.forward, G, mat.pane?.(engine, inst) ?? glassMaterial(engine, inst), 'glass'); release(G.geo); }
     if (this.moving) for (const g of this.casts) g.moves = true; for (const s of sets) s.lods = null; // merged by now
   }
   send() { if (!this.stale) return; this.stale = false; const D = this.data; for (const s of this.sets) for (let i = 0; i < s.n; i++) { const k = s.base + i; D.set(k, s.M, i * 16); D.tint(k, s.T, i * 4); if (s.P) D.was(k, s.P, i * 16); } D.send(); }
@@ -187,7 +187,7 @@ class Shelf {
     this.send(); const G = this.view, W = this.panes; G.begin(); W?.begin();
     const mask = this.engine.opaque.roomMask;
     for (const s of this.sets) {
-      const { c, F, solid, pane, base, far, fade } = s, L = F.length, zoom = Math.min(s.widest, wide / s.wide), b = s.ball; if (b && (outside(b[0], b[1], b[2], b[3]) || (Math.sqrt((b[0] - eye.x) ** 2 + (b[1] - eye.y) ** 2 + (b[2] - eye.z) ** 2) - b[3]) * zoom > far)) continue;
+      const { c, solid, pane, base, far, fade } = s, more = s.finer ? this.engine.finer ?? 1 : 1, F = more > 1 ? s.F.map((f, i, a) => i < a.length - 1 ? Math.min(f * more, a.at(-1) * 0.8) : f) : s.F, L = F.length, zoom = Math.min(s.widest, wide / s.wide), b = s.ball; if (b && (outside(b[0], b[1], b[2], b[3]) || (Math.sqrt((b[0] - eye.x) ** 2 + (b[1] - eye.y) ** 2 + (b[2] - eye.z) ** 2) - b[3]) * zoom > far)) continue;
       for (let i = 0; i < s.limit; i++) {
         const x = c[i * 4], y = c[i * 4 + 1], z = c[i * 4 + 2], r = c[i * 4 + 3], dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz) * zoom; if (d > far || r <= 0 || outside(x, y, z, r)) continue;
         if (mask && s.wallRadius && mask.hides(x, y, z, copyRadius(s, i))) continue;
