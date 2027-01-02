@@ -11,7 +11,7 @@ On 1 January 2027 the owner settled on two videos. The first is one unbroken fli
 
 ## First video: San Francisco in one breath
 
-One shot of exactly 70.0 seconds at the city's own speed through one lens of 23 mm, on Friday, 25 September 2026, the day of the Mid-Autumn Festival. The light runs from 16:42 to sunset at 18:43. `tools/film/one.mjs` holds the whole way as rows of places and writes `films/one.json`; with `--table` it prints place, speed and turning for every second.
+One shot of exactly 70.0 seconds at the city's own speed through one lens of 23 mm, on Friday, 25 September 2026, the day of the Mid-Autumn Festival. The light runs from 16:42 to 18:41, a quarter of an hour before the sun goes down. `tools/film/one.mjs` holds the whole way as rows of places and writes `films/one.json`; with `--table` it prints place, speed and turning for every second.
 
 | Second | What one sees |
 | --- | --- |
@@ -24,14 +24,16 @@ One shot of exactly 70.0 seconds at the city's own speed through one lens of 23 
 | 32 | one wide curve over North Beach, with Coit Tower, the Pyramid and the bay |
 | 37 | the wharf and Alcatraz |
 | 44 | high along the waterfront into the evening sun |
-| 53 | the lagoon of the Palace of Fine Arts, then through the open arches of its rotunda at 56 |
-| 63 | over Crissy Field and the water beside it |
-| 67 | gliding towards the Golden Gate Bridge; at the end its south tower stands 1,050 metres away, a quarter of the picture high, and the other one behind it |
+| 52 | the lagoon of the Palace of Fine Arts, then through the open arches of its rotunda at 55, the low sun in the middle of the last arch |
+| 60 | up over Crissy Field and out over the bay, the bridge in the middle of the picture from now on |
+| 66 | gliding out 1,250 metres in front of the bridge, lower and slower, until the sun stands exactly behind the middle of its span |
 
 - The speed follows from what is near: so many times as many metres a second as there are metres to the nearest thing, but never more than 1.9 times the height above the city, over open water a quarter more. It gathers and loses speed evenly. The camera turns by at most 15 degrees a second and only once each way.
 - Nothing is touched. `node tools/film/look.mjs room films/one.json` flies the way and measures at every moment what is nearest in all directions. Narrowest are the kitchen window (66 by 54 cm, the lens passes through its middle) and the cable car. No version goes out before that check is clean.
 - `node tools/film/flow.mjs film.mp4` goes through a finished recording and names every jump, flash and every wavering of the brightness.
 - The lens keeps out of the fog. In the first rough version it flew through its wisps, and the whole picture flickered.
+- The last picture is true to the day: on 25 September the sun goes down at 267 degrees, and seen from the bay at right angles to the bridge that is the middle of its span. The lens ends on the line from there (the last row of `ROWS`, kept by a test), so the hour of the end and its place belong together.
+- The evening keeps its gold also while the lens looks to the side (`grade.gold`), and bright gold burns out through cream to white (`uSpill` in the renderer); before, the path of the sun on the water was lemon yellow.
 - Rays are worth their time in the flat: half in the living room, whole in the kitchen. In the rotunda they make the picture worse.
 - The music is the owner's own copy of a recording. It lies beside the project and never goes into Git, and a film with it may be shown in public only with a licence. The credit "© OpenStreetMap contributors" stands near the end.
 
