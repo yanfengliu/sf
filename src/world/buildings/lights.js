@@ -8,7 +8,8 @@ const CD = 5.72 / 33400, f = cd => (cd * CD).toFixed(5);
 // Rooms are drawn as daylight shows them, dark towards the back, so the first two say how bright a white wall would be if all of the daylight share were lamp light. Seen from the street a room then has 10 to 60 cd/m2, a show window about 100: each shop burns its own lamps (shopLampOf).
 export const LAMP_HOME = f(140), LAMP_OFFICE = f(110), LAMP_SHOP = f(80), LAMP_SIGN = f(150), LAMP_NEON = f(800), LAMP_BULB = f(4000), LAMP_SILK = f(48);
 // The same in plain numbers for the rooms behind the glass (../interiors/): is the window or the shop with this seed (0..255, as openings() gives it) lit now, and in which colour? sun: direction towards the sun.
-const clamp = v => Math.max(0, Math.min(1, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t, chance = (seed, salt) => ((((seed & 255) * 167 + salt * 59 + 13) % 256) * 181 + 77) % 256 / 255;
+const clamp = v => Math.max(0, Math.min(1, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
+export const chance = (seed, salt) => ((((seed & 255) * 167 + salt * 59 + 13) % 256) * 181 + 77) % 256 / 255;
 export const nightHour = sun => Math.atan2(sun.x, -sun.z);
 export const homesLit = hour => hour < 0 ? mix(0.36, 0.08, smooth(-1, -0.2, hour)) : mix(0.08, 0.26, smooth(0.7, 1.4, hour)), shopsLit = hour => hour < 0 ? mix(0.92, 0.34, smooth(-1.2, -0.3, hour)) : mix(mix(0.34, 0.55, smooth(0.8, 1.4, hour)), 0.92, smooth(1.6, 2.2, hour));
 // Lamps of a shop burn from morning on, 300 to 500 lux in life. In the last hour of the day that is as light as the street outside, and so it has to look. At night the camera is set for the street, where this would be burnt white: then shops show a quarter of it. -> times what they show at night; y: height of the sun (the y of its direction)

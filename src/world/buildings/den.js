@@ -2,9 +2,11 @@
 // Nothing is built. The line of sight is followed through the pane into a box with ceiling, floor and walls, where lamps, doors, pictures, shelves, desks and pillars have their places by chance, and now and then somebody stands there. As one flies past, what lies deep in the room moves less than the window in front of it.
 // Details give way to their mean before a pixel swallows them, so far windows neither glitter nor change their brightness.
 // It needs hash12() of ../../engine/common.js.
-export const DEN = /* glsl */`
+export const TUBES = /* glsl */`
 // Colour and brightness of the lamps in an office, h: 0..1. Tubes and panels, mostly of 4000 kelvin; mean brightness 1. See lampOf in lights.js for homes.
 vec3 officeOf(float h) { return (0.45 + 1.1 * fract(h * 17.3)) * (h < 0.30 ? vec3(1.77, 0.845, 0.272) : h < 0.72 ? vec3(1.36, 0.94, 0.56) : h < 0.92 ? vec3(1.15, 0.98, 0.77) : vec3(0.95, 1.00, 1.08)); }
+`;
+export const ROOM = /* glsl */`
 // A lit room. at: metres from its lower left corner in the plane of the pane, d: how far the line of sight goes sideways and up for each metre of depth, size: width, height and depth of the room, r: four chance numbers of its own, w: width of a pixel there in metres.
 // Comes back as a colour times a brightness, before the colour of the lamps (lampOf, officeOf). 1 is the mean of what one sees of such rooms, so that windows too far away to look into can be painted plain.
 float denBar(float x, float a, float b, float w) { return clamp((min(x + 0.5 * w, b) - max(x - 0.5 * w, a)) / w, 0.0, 1.0); }
@@ -35,3 +37,4 @@ vec3 den(vec2 at, vec2 d, vec3 size, bool home, vec4 r, float w) {
   float z = 0.5 + 2.2 * fract(r.z * 5.3), tall = 1.58 + 0.25 * fract(r.w * 9.1); if (fract(r.w * 3.7) < (home ? 0.30 : 0.16) && z < e) { vec2 q = at + d * z - vec2(size.x * (0.2 + 0.6 * fract(r.y * 11.3)), 0.0); vec3 cloth = mix(vec3(0.05 + 0.40 * fract(r.x * 51.3)), 0.05 + 0.36 * vec3(fract(r.x * 13.1), fract(r.x * 23.7), fract(r.x * 37.9)), 0.4); c = mix(c, q.y > 0.865 * tall ? vec3(0.17, 0.11, 0.08) : q.y > 0.47 * tall ? cloth : vec3(0.05, 0.055, 0.07), denMan(q / tall, w / tall) * clamp(1.5 - 2.0 * w, 0.0, 1.0)); }
   return c * (home ? 1.440 : 1.376); }
 `;
+export const DEN = TUBES + ROOM;

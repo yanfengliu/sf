@@ -10,7 +10,7 @@ import { PANES } from './glass.js';
 import { TONES } from './walls/laid.js';
 import { BOARDS } from './walls/boards.js';
 import { LAMP_BULB, LAMP_HOME, LAMP_NEON, LAMP_OFFICE, LAMP_SIGN, LAMP_SILK, LIGHTS } from './lights.js';
-import { DEN } from './den.js';
+import { WITHIN } from './within.js';
 
 // One shader for every part of a house. Pattern sizes are real: board exposures, brick courses, shingle rows, tile pans, all in metres.
 // Structure matters for load time: derivatives once at the top, settings chosen per material, then a single texture lookup at the end.
@@ -53,38 +53,12 @@ flat in int vMat; flat in vec4 vS; in vec3 vCol; in vec4 vUv; in float vAo; in f
 ${SURF_GLSL}
 ${TYPE_GLSL}
 ${LIGHTS} ${FLASH}
-${DEN}
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 vec3 unpack332(float b) { int i = int(b + 0.5); return vec3(float(i >> 5) + 0.5, float((i >> 2) & 7) + 0.5, float(i & 3) * 2.0 + 1.0) / 8.0; }
 float ln(float x, float at, float w, float px) { return band(x, at - w * 0.5, at + w * 0.5, px); }
 float h1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
 ${PANES}
-// The room behind a pane: a box lit from the window, with a few dark shapes standing in it. p on the pane, d looking in (z negative). 6 and 7: offices, on a dark floor and on a lit one
-const vec3 ROOMS[8] = vec3[8](vec3(0.62, 0.57, 0.48), vec3(0.66, 0.64, 0.60), vec3(0.42, 0.47, 0.44), vec3(0.60, 0.50, 0.38), vec3(0.50, 0.52, 0.55), vec3(0.68, 0.66, 0.62), vec3(0.60, 0.61, 0.60), vec3(0.60, 0.61, 0.60));
-vec3 roomAt(vec2 p, vec3 d, float hw, float hh, int r, float seed) {
-  float W = max(1.7, hw + 1.1), fl = -hh - 0.75, ce = fl + 2.75, D = 3.2 + 1.6 * h1(seed); vec3 iv = 1.0 / (abs(d) + 1e-4); float tz = D * iv.z, tx = (W - sign(d.x) * p.x) * iv.x, ty = (d.y > 0.0 ? ce - p.y : p.y - fl) * iv.y, t = min(tz, min(tx, ty)); vec3 q = vec3(p, 0.0) + d * t, c = ROOMS[r & 7]; bool office = r > 5;
-  if (t == ty) { float tube = office && abs(fract(q.x / 1.8 + h1(seed + 12.0)) - 0.5) < 0.17 && abs(fract(q.z / 1.5) - 0.5) < 0.40 ? 4.5 : 1.0; c = d.y > 0.0 ? vec3(0.70) * tube : office ? vec3(0.17, 0.18, 0.19) : vec3(0.20, 0.13, 0.08); }
-  if (t == tz) { vec2 b = abs(q.xy - vec2((h1(seed + 1.0) - 0.5) * W, fl + 1.5)) - vec2(0.35 + 0.3 * h1(seed + 2.0), 0.28 + 0.14 * h1(seed + 3.0)); c *= max(b.x, b.y) < 0.0 ? 0.35 + 0.8 * h1(seed + 4.0) : 1.0; c *= abs(q.x - (h1(seed + 5.0) - 0.5) * 1.6 * W) < 0.42 && q.y < fl + 2.05 ? 0.22 : 1.0; }
-  float tf = D * (0.35 + 0.3 * h1(seed + 6.0)) * iv.z; vec2 f = p + d.xy * tf; float x = f.x - (h1(seed + 7.0) - 0.5) * W * 1.4, top = fl + 0.72 + 0.5 * h1(seed + 9.0) - 0.12 * step(0.55, h1(seed + 10.0)) * cos(x * 6.0); if (tf < t && abs(x) < 0.4 + 0.7 * h1(seed + 8.0) && f.y < top) { c = mix(vec3(0.10, 0.07, 0.05), vec3(0.24, 0.22, 0.20), h1(seed + 11.0)); q.z = d.z * tf; }
-  return c * (0.030 + 0.150 / (1.0 + q.z * q.z * 0.30));
-}
-struct Pane { vec3 c; float sun; float on; };
-// Glass with whatever hangs behind it. cover: 0 bare, 1 sheer, 2 drapes, 3 roller blind, 4 slats. on: how strongly the lamps of the room show, 0 if they are off.
-// How far a curtain is drawn and its colour are chance numbers of the window's seed in whole numbers: chanceOf() of ../interiors/looks.js and drapeColour() of ../interiors/fittings.js count the same way, so the real curtain in the room behind hangs just as it did from the street.
-float chance(float seed, int salt) { return float((((int(seed * 255.0 + 0.5) * 167 + salt * 59 + 13) & 255) * 181 + 77) & 255) / 255.0; }
-const vec3 DRAPES[8] = vec3[8](vec3(0.322, 0.272, 0.204), vec3(0.535, 0.442, 0.314), vec3(0.217, 0.265, 0.227), vec3(0.314, 0.127, 0.101), vec3(0.628, 0.558, 0.428), vec3(0.142, 0.189, 0.254), vec3(0.433, 0.314, 0.156), vec3(0.708, 0.652, 0.535));
-Pane paneAt(vec2 p, vec3 d, float hw, float hh, int cover, int room, float seed, vec2 px) {
-  if (cover > 4) cover = cover == 5 ? 0 : cover - 3; // coated glass, see pane() in parts.js
-  float slope = 1.0 / max(0.12, -d.z), open = chance(seed, 1), k = 0.0, sh = 1.0, by = 0.10; vec2 q = p + d.xy * slope * 0.075; vec3 r = roomAt(p, d, hw, hh, room, seed * 17.0 + float(room)), cloth = DRAPES[int(chance(seed, 3) * 7.99)];
-  bool burns = chance(seed, 7) <= (room > 5 ? officeLit(room > 6) : homesLit()); if (burns && uNight > 0.0) { // after dark the room is lit by its own lamps, ./den.js
-    float s = seed * 17.0 + float(room), sill = hh > 1.15 ? 0.12 : 0.80, W = max(room > 5 ? 2.6 : 1.9, hw + 1.0); r = mix(r, 0.165 * den(vec2(p.x + W, p.y + hh + sill), d.xy / max(-d.z, 0.05), vec3(2.0 * W, max(2.55, 2.0 * hh + sill + 0.2), room > 5 ? 5.0 + 4.0 * h1(s) : 3.6 + 1.4 * h1(s)), room < 6, vec4(h1(s + 0.31), h1(s + 0.57), h1(s + 0.73), h1(s + 0.91)), max(px.x, px.y)), uNight); }
-  float wide = vnoise(vec2(q.x * 2.6 + seed * 71.0 + 0.3 * q.y, q.y * 0.5 + seed * 9.0)), fold = mix(0.5, 0.5 + (0.26 + 0.34 * wide) * sin(q.x * (52.0 + 30.0 * h1(seed)) + 3.4 * sin(q.x * 6.3 + seed * 40.0) + 3.0 * wide), sat(1.0 - px.x * 40.0)); // folds, some wide and some narrow
-  bool net = cover == 1 || cover == 2 && chance(seed, 9) < 0.55; /* thin white cloth, alone or behind the drapes */ if (net) { r = mix(vec3(0.030, 0.028, 0.025), vec3(0.64, 0.628, 0.596) * (0.50 + 0.22 * fold + 0.72 * wide), 0.78 + 0.14 * fold); by = 0.06; }
-  if (cover == 2) { k = step(hw * (0.72 - 0.42 * open), abs(q.x)); sh = 0.42 + 0.50 * fold + 0.50 * wide; by = 0.036; }
-  if (cover == 3) { float low = hh - 2.0 * hh * (0.18 + 0.72 * open); k = step(low, q.y); cloth = mix(vec3(0.74, 0.70, 0.61), vec3(0.78), h1(seed + 2.2)); by = 0.073; sh = 0.94 + 0.12 * wide - 0.35 * ln(q.y, low + 0.015, 0.03, px.y); }
-  if (cover == 4) { float t = 0.25 + 0.9 * open, s = fract(q.y / 0.05) * 0.05, cov = min(0.05, 0.048 * abs(sin(t) + d.y * slope * cos(t))), up = chance(seed, 2) < 0.35 ? 0.35 + 0.5 * open : 0.02, near = sat(1.5 - px.y * 30.0); k = mix(cov / 0.05, band(s, 0.0, cov, px.y), near) * step(2.0 * hh * up - hh, q.y); cloth = vec3(0.72, 0.70, 0.64); sh = 0.8 + 0.35 * mix(0.5, s / 0.05, near); by = 0.072; }
-  Pane o; o.c = mix(r, cloth * sh * 0.80, k); o.sun = mix(net ? 0.95 : 0.7, 0.95, k); /* the sun that falls into a room comes back from its floor and walls */ o.on = step(chance(seed, 7), room > 5 ? officeLit(room > 6) : homesLit()) * mix(net ? 0.06 : 0.75, by, k); return o;
-}
+${WITHIN}
 // What coated glass gives back of the sky: its colour, a good fifth of the light at most.
 // coated(c): see lights.js
 float row2(float y, float w) { return step(0.42, fract(y / w)); }
@@ -164,10 +138,10 @@ void main() {
     S.c = mix(dim, S.c, uFull); S.on *= openS; }
 #endif
   if (m == GLASS || m == WINDOW) {
-    bool win = m == WINDOW; int cover = win ? kind & 7 : kind, room = win ? (kind >> 3) & 7 : int(vS.z + 0.5), id = int((win ? vS.z : vS.w) + 0.5); vec3 trim = c, sash = c; float inside = 1.0, lit = 1.0; bool coat = !shop && cover > 4; if (coat && !win) { sash = vec3(id > 127 ? 0.42 : 0.035); id &= 127; }
-    if (win) { sash = lin(unpack332(vS.w)); inside = band(p.x, -h.x, h.x, px.x) * band(p.y, -h.y, h.y, px.y); vec3 s = vec3(dot(uSunDir, T), dot(uSunDir, B), dot(uSunDir, N)); // recess drawn flat: the sun reaches only the part of the pane the reveal does not shade
-      if (s.z > 0.02) { vec2 o = p + 0.085 * s.xy / s.z; lit = band(o.x, -h.x, h.x, px.x) * band(o.y, -h.y, h.y, px.y); } cav = mix(1.0, 0.62 + 0.38 * smoothstep(0.0, 0.22, h.y - p.y), inside); trim *= (1.0 - 0.4 * ln(p.y, -h.y - 0.075, 0.02, px.y)) * (1.0 - ((kind >> 6) > 1 ? 0.45 : 0.0) * ln(p.y, h.y + 0.13, 0.02, px.y)); }
-    float b = (id & 7) > 0 ? bars(p, h.x, h.y, id, px) : 0.0; Pane g = S; if (!shop) { g = paneAt(p, d, h.x, h.y, cover, room, seed, px); g.c *= mix(mix(1.0, BEHIND * (chance(seed, 12) < DRAWN ? 0.22 : 1.0), smoothstep(0.004, 0.030, pm)), 1.0, uNight); }
+    bool win = m == WINDOW; int cover = win ? kind & 7 : kind, room = win ? (kind >> 3) & 7 : int(vS.z + 0.5), id = int((win ? vS.z : vS.w) + 0.5); vec3 trim = c, sash = c; float inside = 1.0, lit = 1.0; vec3 sun = vec3(dot(uSunDir, T), dot(uSunDir, B), dot(uSunDir, N)); bool coat = !shop && cover > 4; if (coat && !win) { sash = vec3(id > 127 ? 0.42 : 0.035); id &= 127; }
+    if (win) { sash = lin(unpack332(vS.w)); inside = band(p.x, -h.x, h.x, px.x) * band(p.y, -h.y, h.y, px.y); // recess drawn flat: the sun reaches only the part of the pane the reveal does not shade
+      if (sun.z > 0.02) { vec2 o = p + 0.085 * sun.xy / sun.z; lit = band(o.x, -h.x, h.x, px.x) * band(o.y, -h.y, h.y, px.y); } cav = mix(1.0, 0.62 + 0.38 * smoothstep(0.0, 0.22, h.y - p.y), inside); trim *= (1.0 - 0.4 * ln(p.y, -h.y - 0.075, 0.02, px.y)) * (1.0 - ((kind >> 6) > 1 ? 0.45 : 0.0) * ln(p.y, h.y + 0.13, 0.02, px.y)); }
+    float b = (id & 7) > 0 ? bars(p, h.x, h.y, id, px) : 0.0; Pane g = S; if (!shop) { g = paneAt(p, d, h, cover, room, seed, px, sun); }
     if (shop && cover == 5) { g.c = mix(g.c, vec3(0.30, 0.34, 0.32), 0.35) * (0.85 + 0.25 * sin(p.x * 180.0) * fine); g.on *= 0.4; }
     float glass = inside * (1.0 - b), veil = sat(g.sun * 1.3 - 0.026); bool office = !shop && room > 5, paper = shop && cover > 6; float A = g.on * (shop ? shopLamps() : uNight * (office ? ${LAMP_OFFICE} : ${LAMP_HOME})), E = skyWall(); bool on = A > 0.0 && (paper || uSunDir.y < 0.004 - 0.012 * chance(seed, 8)); /* A: the lamps, E: the sky. While the sun is up a pane is glass, and what the lamps add makes the room behind it paler; then the pane gives light itself */ if (coat && !on) g.c = mix(coated(trim) * sheen(vWorld, N), vec3(0.24), 0.5 * veil); c = mix(trim, mix(g.c, sash * mix(0.35, 1.0, lit), b), inside);
     if (glass > 0.5) { tl = leanOf(shop ? p * 0.12 : p, seed, shop ? 3.0 : sashAt(p, h, id).z); /* plate glass bends in one long wave, other panes in smaller ones */ vec3 l = shop ? lampS : office ? officeOf(chance(seed, 5)) : lampOf(chance(seed, 5)); float k = most(l), du = coat || paper ? 0.0 : dustOf(p, h, seed, px, n1), was = most(c) + 1e-3;
