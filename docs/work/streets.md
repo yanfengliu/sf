@@ -16,6 +16,8 @@ What wears a street wears it lengthwise: soft spots on asphalt are drawn out alo
 
 Paint (streets.js, branch PAINT): the outline of a line stays straight and sharp for as long as anything is left of it. It wears through inside: bars of a crosswalk where the two tracks of wheels run (flat.js gives each bar its distance to the nearer track), lines across the lanes at each track. Lines ground off years ago leave a pale strip with a rough edge (PAINT.WORN).
 
+Cracks are open from a hair to 12 mm and change within a stride. Tar lies over some of them as a dull band of 2 to 9 cm that tyres have rubbed away in places, so the crack shows again. Inside a junction there are few: it is paved in one go. A line of even width looks drawn with a pen.
+
 Concrete roadways are 4.9 % of the length of all streets in our facts. They have joints instead of cracks.
 
 Repairs (flat.js, end of the street's branch in streets.js): each has an age, a saw cut that is sealed in two of three, and a surface that has settled a little. Each lies at a height of its own, or two that overlap flicker. Two of three manholes show the ring that was dug out round them.
@@ -30,7 +32,7 @@ Curbs (masonry.js): face, nose and top are told apart by the fourth number of th
 
 Brick (streets.js, branch paver): the crooked street. Bricks differ by how long they were burnt, joints are 3 to 5 mm wide and filled with sand or dirt, corners are chipped here and there, moss grows near the edges.
 
-Lawns (lawn.js, turf.js): the floor of the lawn has height of its own, blades stand on it up to 22 m from the eye. Mower lanes, worn places, straw, clover and leaves.
+Lawns (lawn.js, turf.js): the floor of the lawn has height of its own, blades stand on it. Mower lanes, clumps, worn places that show rough earth, straw, clover and leaves. Somebody walking sees blades up to 22 m, as before. In a recording (engine.finer above 1) they reach 96 m; the stage draws about one million triangles in all in the film's view of Steiner Street then: seen as flat as the film sees it, a few blades to a square metre hide the ground between them, and that is what makes a lawn of a green plane. At the edge, where no mower reaches, they are longer and hang over the pavement.
 
 ## Traps
 
