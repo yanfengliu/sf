@@ -12,7 +12,7 @@ const bump = (t, a, b, c, d) => smooth(a, b, t) * smooth(d, c, t); // up from a 
 const last = (t, every, seed) => { const i = floor(t / every), at = k => (k + 0.15 + 0.7 * hash(k, seed)) * every; const k = t >= at(i) ? i : i - 1; return [t - at(k), hash(k, seed + 5)]; };
 const NECK = ['c7', 'c6', 'c5', 'c4', 'c3', 'c2', 'c1', 'head'], SIDES = [['L', 1], ['R', -1]];
 
-// What goes on at any time: lids, ears, tail, breath. o: { seed, flick: [[clock, side], …] ears that move at a certain time }
+// What goes on at any time: lids, ears, tail, breath. o: { seed, flick: [[clock, side], …] ears that move at a certain time, swish: [[clock, side], …] the same for the tail }
 function idle(r, t, o, out) {
   const s = o.seed ?? 1, spin = (ax, a) => { const h = a / 2; return [ax[0] * sin(h), ax[1] * sin(h), ax[2] * sin(h), cos(h)]; };
   const [b, which] = last(t, 4.3, s + 11), shut = bump(b, 0, 0.09, 0.13, 0.34), half = 0.10 + 0.05 * drift(t, 6, s + 3); for (const [S, m] of SIDES) { const c = clamp(half + shut * (which > 0.12 ? 1 : 0)), k = 0.38, ax = [-m * sin(k), 0, cos(k)], i = r.at['lidU' + S], j = r.at['lidD' + S]; r.q[i] = mul(r.q[i], spin(ax, -m * c * 47 * D)); r.q[j] = mul(r.q[j], spin(ax, m * c * 9 * D));
@@ -20,7 +20,7 @@ function idle(r, t, o, out) {
   // ears: turned towards this and that, and flicked at flies
   for (const [S, m] of SIDES) { const [f, n] = last(t, 7.5, s + 31 + m), forced = (o.flick ?? []).filter(q => q[1] === m || !q[1]).map(q => t - q[0]).filter(d => d >= 0 && d < 1.2)[0], d = forced ?? (n > 0.3 ? f : 9), hit = d < 1.1 ? sin(d * TAU * 4.6) * exp(-d * 4.2) * smooth(0, 0.05, d) : 0, turnE = drift(t, 3.4, s + 41 + m) * 14 * D + 5 * D; r.turn('ear' + S, hit * 16 * D + drift(t, 5, s + 51 + m) * 8 * D, m * (turnE - hit * 44 * D), m * (hit * 24 * D + drift(t, 4.1, s + 61 + m) * 7 * D - 4 * D)); r.turn('tip' + S, 0, m * (d < 1.1 ? -hit * 30 * D * sin((d - 0.04) * TAU * 4.6) : 0), m * hit * 16 * D); }
   // the tail hangs, swings a little, and every now and then is thrown to one side; the tuft comes after
-  const [w, side] = last(t, 5.2, s + 71), m = side > 0.5 ? 1 : -1, big = 0.5 + 0.5 * hash(floor(side * 1e4), 3); for (let i = 0; i < 12; i++) { const late = i * 0.055, a = w - late, sw = a > 0 && a < 3.2 ? sin(a * TAU * 0.72) * exp(-a * 1.25) * smooth(0, 0.16, a) * big : 0; r.turn('tail' + i, 0.012 * drift(t - late * 2, 2.6, s + 81), 0, (m * sw * (i < 3 ? 0.20 : i < 9 ? 0.13 : 0.24) + 0.018 * drift(t - late * 3, 1.8, s + 82)) * (i ? 1 : 0.6)); }
+  const [w0, side0] = last(t, 5.2, s + 71), sw0 = (o.swish ?? []).map(q => [t - q[0], q[1]]).find(q => q[0] >= 0 && q[0] < 3.2), [w, side] = sw0 ? [sw0[0], sw0[1] > 0 ? 0.9 : 0.1] : [w0, side0], m = side > 0.5 ? 1 : -1, big = 0.5 + 0.5 * hash(floor(side * 1e4), 3); for (let i = 0; i < 12; i++) { const late = i * 0.055, a = w - late, sw = a > 0 && a < 3.2 ? sin(a * TAU * 0.72) * exp(-a * 1.25) * smooth(0, 0.16, a) * big : 0; r.turn('tail' + i, 0.012 * drift(t - late * 2, 2.6, s + 81), 0, (m * sw * (i < 3 ? 0.20 : i < 9 ? 0.13 : 0.24) + 0.018 * drift(t - late * 3, 1.8, s + 82)) * (i ? 1 : 0.6)); }
   const br = t * TAU / 4.6 + s; out.breath = (0.0065 * sin(br) + 0.0018 * sin(2 * br + 0.6)) * (r.pose.carry ?? 1);
 }
 // The jaw: closed is a little further shut than it was grown. open: 0 .. 1, side: -1 .. 1

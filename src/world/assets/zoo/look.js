@@ -45,14 +45,14 @@ float patchAt(vec3 p, vec3 n, int k, out vec4 mine, out vec3 home) {
   vec3 P[17]; float D[17], L[17]; int id[17], near = 0, count = 1; id[0] = k; vec4 next[4]; for (int i = 0; i < 4; i++) next[i] = S(k, 3 + i);
   for (int i = 0; i < 17; i++) { int j = i == 0 ? k : int(next[(i - 1) >> 2][(i - 1) & 3]); if (j < 0) break; vec4 a = S(j, 0), b = S(j, 1); vec3 d = p - a.xyz; float t = (1.0 - dot(n, b.xyz)) * a.w * 0.6; P[i] = a.xyz; L[i] = b.w; D[i] = dot(d, d) + t * t; id[i] = j; count = i + 1; if (D[i] < D[near]) near = i; }
   mine = S(id[near], 2); home = P[near]; float size = mine.w, K = 1.0 / (0.050 * size), sum = 0.0;
-  for (int i = 0; i < count; i++) { if (i == near) continue; float l = distance(P[i], P[near]), pair = hash12(vec2(id[i] + id[near], id[i] * id[near] % 4093)), w = 0.5 * (L[i] + L[near]) * (0.62 + 0.76 * pair); if (pair > 0.90) { float u = sin(dot(p, vec3(31.0, 47.0, 39.0)) + pair * 60.0); w *= smoothstep(-0.2, 0.6, u); } /* some lines break off */ sum += exp(-K * ((D[i] - D[near]) / (2.0 * l) - w)); }
+  for (int i = 0; i < count; i++) { if (i == near) continue; float l = distance(P[i], P[near]), pair = hash12(vec2(id[i] + id[near], id[i] * id[near] % 4093)), w = 0.5 * (L[i] + L[near]) * (0.56 + 0.72 * pair); if (pair > 0.93) w *= mix(0.25, 1.0, smoothstep(-0.9, 0.5, sin(dot(p, vec3(13.0, 19.0, 16.0)) + pair * 60.0))); /* some lines run out */ sum += exp(-K * ((D[i] - D[near]) / (2.0 * l) - w)); }
   return -log(max(sum, 1e-20)) / K;
 }
 void main() {
   vec3 N = normalize(vN), n = normalize(vNr), t = normalize(vTr - n * dot(vTr, n)), b = cross(n, t), T = normalize(vT); float px = 0.5 * (length(dFdx(vP)) + length(dFdy(vP))), bare = vV.w, wet = vV.z, ao = vV.x, r1 = hash12(gl_FragCoord.xy + 17.0 * uFrameNo), r2 = hash12(gl_FragCoord.yx + 31.0 * uFrameNo + 5.0);
   // strands: a fine grain along the way the coat lies, measured from the seed of the patch so that it bends with the skin
-  vec3 from = vP - S(int(vS), 0).xyz; vec2 g = vec2(dot(from, b), dot(from, t)) + float(vS) * 0.37; float see1 = 1.0 - smoothstep(0.35, 1.0, px * 900.0), see2 = 1.0 - smoothstep(0.35, 1.0, px * 330.0), see3 = 1.0 - smoothstep(0.35, 1.0, px * 110.0);
-  float s1 = (vnoise(g * vec2(1500.0, 95.0)) - 0.5) * see1, s2 = (vnoise(g * vec2(520.0, 42.0) + 7.0) - 0.5) * see2, s3 = (vnoise(g * vec2(160.0, 24.0) + 19.0) - 0.5) * see3, grain = s1 * 0.5 + s2 * 0.7 + s3 * 0.5;
+  vec3 from = vP - S(int(vS), 0).xyz; vec2 g = vec2(dot(from, b), dot(from, t)) + float(vS) * 0.37; float see1 = 1.0 - smoothstep(0.35, 1.0, px * 900.0), see2 = 1.0 - smoothstep(0.35, 1.0, px * 330.0), see3 = 1.0 - smoothstep(0.35, 1.0, px * 110.0), see4 = 1.0 - smoothstep(0.35, 1.1, px * 190.0);
+  float s1 = (vnoise(g * vec2(1500.0, 95.0)) - 0.5) * see1, s2 = (vnoise(g * vec2(520.0, 42.0) + 7.0) - 0.5) * see2, s3 = (vnoise(g * vec2(160.0, 24.0) + 19.0) - 0.5) * see3, s4 = (vnoise(g * vec2(300.0, 34.0) + 41.0) - 0.5) * see4, grain = s1 * 0.5 + s2 * 0.6 + s4 * 0.75 + s3 * 0.3;
   // the patch: a hair has the colour of the place it grows from, so edges are torn along the coat; and no edge is straight
   vec3 p = vP - t * (0.0045 + uCoat.w * (s1 * 0.8 + s2 * 1.1 + s3)); p += 0.0050 * sin(vP.yzx * 43.0 + 2.6 * sin(vP.zxy * 19.0)) + 0.0021 * sin(vP.zxy * 127.0 + 2.0 * sin(vP.yzx * 61.0)); 
 #ifdef STRIPES
@@ -61,13 +61,14 @@ void main() {
 #else
   vec4 mine; vec3 home; float deep = patchAt(p, n, int(vS), mine, home), aa = max(0.0011, px * 0.75), much = vC.a * 1.3, on = smoothstep(-aa, aa, deep) * smoothstep(mine.z * 0.75, mine.z * 0.75 + 0.45, much);
 #endif
-  vec3 base = vC.rgb * vC.rgb, dark = uPatch * mix(uCoat.x, uCoat.y, mine.x) * vec3(1.0, mix(0.90, 1.12, mine.y), mix(0.86, 1.14, mine.y)) * vDeep.x; dark *= mix(1.10, 1.0 - uCoat.z, smoothstep(0.0, mine.w * 0.34, deep)); float mott = vnoise(vP.yz * 21.0 + vP.x * 17.0) + 0.5 * vnoise(vP.yz * 63.0 - vP.x * 47.0) - 0.75; dark *= 1.0 + 0.22 * mott; base *= 1.0 + 0.13 * mott;
+  vec3 base = vC.rgb * vC.rgb, dark = uPatch * mix(uCoat.x, uCoat.y, mine.x) * vec3(1.0, mix(0.90, 1.12, mine.y), mix(0.86, 1.14, mine.y)) * vDeep.x; dark *= mix(1.08, 1.0 - uCoat.z * (0.25 + 1.3 * mine.z), smoothstep(0.0, mine.w * 0.34, deep)); float mott = vnoise(vP.yz * 21.0 + vP.x * 17.0) + 0.5 * vnoise(vP.yz * 63.0 - vP.x * 47.0) - 0.75; dark *= 1.0 + 0.22 * mott; base *= 1.0 + 0.16 * mott;
+  float soil = smoothstep(0.38, 0.78, vnoise(vP.yz * 5.0 + vP.x * 4.0) * 0.6 + vnoise(vP.yz * 19.0 - vP.x * 15.0 + 9.0) * 0.4) * (0.35 + 0.65 * smoothstep(1.7, 0.3, vP.y)); base *= mix(vec3(1.0), vec3(0.84, 0.74, 0.60), soil); dark = mix(dark, vec3(0.20, 0.145, 0.095), 0.16 * soil); // dust of the meadow
   vec3 col = mix(base, dark, on * (1.0 - bare)); float hairy = 1.0 - smoothstep(0.25, 0.7, bare);
   if (hairy < 0.5) { // hoof, lips, nostrils, rims of the eyes
     vec3 q = vP * 520.0; float c = vnoise3(q) * 0.6 + vnoise3(q * 2.1) * 0.4, seen = 1.0 - smoothstep(0.2, 0.9, px * 600.0); vec3 M = normalize(N + (uTurn * (vec3(vnoise3(q + 5.0), vnoise3(q + 11.0), vnoise3(q + 23.0)) - 0.5)) * 0.35 * seen); bool hoof = wet > 0.15 && wet < 0.35;
     if (hoof) { float ring = vnoise(vec2(vP.y * 420.0, 3.0)) * 0.5 + vnoise(vec2(atan(from.x, from.z) * 40.0, vP.y * 30.0)) * 0.5; col *= 0.72 + 0.5 * ring; col = mix(col, vec3(0.235, 0.175, 0.115), (0.35 + 0.5 * vnoise(vP.xz * 70.0 + vP.y * 40.0)) * smoothstep(0.085, 0.0, vP.y)); writeG(col, M, 0.58, 0.0, 0.0, 0.0, ao); return; }
     writeX(col * (0.8 + 0.4 * c), M, mix(0.5, 0.24, wet), ${FLAG.SKIN}.0, pack8(N, vec2(r1, r2)) | 7u << 16 | 15u << 20, ao); return; }
-  vec3 B = normalize(cross(N, T)); col *= 1.0 + 0.62 * grain; T = normalize(T + B * (s2 * 0.9 + s3 * 0.7) + N * (0.10 + 0.25 * s1)); vec3 M = normalize(N + B * (s1 * 0.30 + s2 * 0.34 + s3 * 0.22) - normalize(vT) * (s3 * 0.10));
+  vec3 B = normalize(cross(N, T)); col *= 1.0 + mix(0.85, 0.66, on) * grain; float fold = vV.y * (1.0 - smoothstep(0.25, 0.8, px * 80.0)), valley = 0.0, slope = 0.0; if (fold > 0.01) { float ph = dot(vP, vec3(0.0, 0.86, 0.51)) * 250.0 + 9.0 * vnoise(vP.zy * 6.0 + vP.x * 5.0) + 4.0 * vnoise(vP.yz * 17.0 - vP.x * 13.0), c = 0.5 + 0.5 * cos(ph); fold *= smoothstep(0.30, 0.65, vnoise(vP.yz * 7.0 + vP.x * 11.0 + 31.0)); valley = pow(c, 5.0) * fold; slope = sin(ph) * pow(c, 4.0) * 1.9 * fold; col *= 1.0 - 0.34 * valley; } T = normalize(T + B * (s2 * 0.9 + s3 * 0.7) + N * (0.10 + 0.25 * s1)); vec3 M = normalize(N + B * (s1 * 0.30 + s2 * 0.34 + s4 * 0.34 + s3 * 0.16) - normalize(vT) * (s3 * 0.10) + uTurn * vec3(0.0, 0.86, 0.51) * (slope * 0.5)); ao *= 1.0 - 0.3 * valley;
   fur(max(col, 0.0), M, T, 0.44, 0.35, 0.86 + 0.5 * grain, 0.5 + 0.45 * s2, ao * (0.93 + 0.35 * grain));
 }`;
 
