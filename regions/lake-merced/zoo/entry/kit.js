@@ -3,7 +3,7 @@ import { STY, plain, win } from '../../../../src/world/assets/landmarks/styles.j
 import { shade } from '../../../../src/world/assets/landmarks/mesh.js';
 plain('zoo-boards', 'concrete', { joint: [0.19, 0, 0.010, 0.55], weather: [0.30, 0.26, 0.22, 0] }); plain('zoo-shingles', 'ribbed', { joint: [0.17, 0.18, 0.009, 0.32], weather: [0.22, 0.10, 0.16, 0] }); plain('zoo-paint', 'metal', { weather: [0.14, 0.16, 0.05, 0] }); plain('zoo-cast', 'concrete', { weather: [0.16, 0.22, 0.14, 0] });
 win('zoo-pane', { cell: [0.60, 0.72], open: [0.045, 0.04, 0.955, 0.96], depth: 0.03, panes: [1, 1], bar: [0.03, 0.03], glass: '#39454a', shine: 0.5, frame: '#d8d4c9', blinds: 0, tilt: 0.004, rough: 0.07, kind: 'metal', weather: [0.05, 0.08, 0.05, 0], lit: 3.1 });
-export const DYE = { wall: 0x7d898e, gable: 0x8a969a, roof: 0x585b5e, trim: 0xdcd8cd, foot: 0x9a9488, door: 0x3d5a62, under: 0xa9a498, gutter: 0xc9c6bc };
+export const DYE = { wall: 0x83898a, gable: 0x8f9596, roof: 0x45484b, trim: 0xdcd8cd, foot: 0x9a9488, door: 0x3d5a62, under: 0xa9a498, gutter: 0xc9c6bc };
 const { atan2, hypot, max, round } = Math;
 export class House {
   constructor(G, [x, y, z, turn], near, dye = {}) { Object.assign(this, { G, x, y, z, turn, near, c: Math.cos(turn), s: Math.sin(turn), dye: { ...DYE, ...dye } }); }
