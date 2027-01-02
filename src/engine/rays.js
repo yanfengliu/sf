@@ -77,7 +77,7 @@ export class Rays {
   }
   // Everything that stands in the box goes into the tree. draw(camera): renders it; sort: see capture.js; let: share of rays that kind number k lets through.
   async gather({ eye, middle = eye, half, fov, draw, sort, let: through = [] }) {
-    const t0 = performance.now(), cap = this.cap ??= new Capture(this.e.r); let T, kind, n; ({ T, kind, n, half } = cap.take({ middle, half, eye: new THREE.Vector3(...eye), fov, sort, draw, most: MOST })); const t1 = performance.now(); this.middle = [...middle]; this.u.uAt.value.set(...middle); this.u.uReach.value = Math.hypot(half[0], half[2]); this.u.uHalf.value.set(...half);
+    const t0 = performance.now(), cap = this.cap ??= new Capture(this.e.r); let T, kind, n; ({ T, kind, n, half } = cap.take({ middle, half, eye: new THREE.Vector3(...eye), fov, sort, draw, most: this.most ?? MOST })); const t1 = performance.now(); this.middle = [...middle]; this.u.uAt.value.set(...middle); this.u.uReach.value = Math.hypot(half[0], half[2]); this.u.uHalf.value.set(...half);
     const g = await grown({ T, kind, n, let: through }); cap.T = cap.kind = null; const t2 = performance.now();
     this.put(g.nodes, g.tri); return this.count = { box: half.map(Math.round), triangles: n, nodes: g.count, MB: Math.round((g.nodes.byteLength + g.tri.byteLength) / 1e6), caught: Math.round(t1 - t0), built: Math.round(t2 - t1), sent: Math.round(performance.now() - t2) };
   }

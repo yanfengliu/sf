@@ -4,9 +4,9 @@ import { PHOTOS } from './photos.js';
 
 export const CALL = /vec4 rf = mirror\(wp, N, R, [^;]*\);/; export const NAMES = ['tNode', 'tTri', 'uMoves', 'uAt', 'uReach', 'tPhoto', 'uPhoto', 'uPhotos'];
 const own = new WeakMap();
-// The light that comes along R towards place wp of the city, where a surface is turned to N; w 0: nobody knows. gStruck: how far away it comes from
-export const STRUCK = TRACE + PHOTOS + /* glsl */`uniform float uReach; float gStruck = 1e9;
-vec4 struck(vec3 wp, vec3 R, vec3 N, float luck) { gStruck = 1e9; vec3 p = wp - uAt; p += (dot(N, R) > 0.0 ? N : -N) * 0.004; Hit h = run(p, R, uReach, false, luck); if (h.tri >= 0) { gStruck = h.t; vec4 s = seenAt(p + R * h.t, h.n, 0.0); return vec4(s.rgb * mix(0.5, 1.0, s.a), 1.0); } vec4 b = beyond(p, R, uReach * 0.8, 0.0); return vec4(b.rgb, b.a); }
+// The light that comes along R towards place wp of the city, where a surface is turned to N; w 0: nobody knows. gStruck: how far away it comes from. gBlur: how far the surface spreads what it mirrors, metres sideways for each metre of the way: the photos are looked at as blurred as that
+export const STRUCK = TRACE + PHOTOS + /* glsl */`uniform float uReach; float gStruck = 1e9, gBlur = 0.0;
+vec4 struck(vec3 wp, vec3 R, vec3 N, float luck) { gStruck = 1e9; vec3 p = wp - uAt; p += (dot(N, R) > 0.0 ? N : -N) * 0.004; Hit h = run(p, R, uReach, false, luck); if (h.tri >= 0) { gStruck = h.t; vec4 s = seenAt(p + R * h.t, h.n, -2.0 * gBlur * h.t); return vec4(s.rgb * mix(0.5, 1.0, s.a), 1.0); } vec4 b = beyond(p, R, uReach * 0.8, 0.0); return vec4(b.rgb, b.a); }
 `;
 // on: every such material that is in the scene now. -> their names
 export function glazed(engine, rays, on) {
