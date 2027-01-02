@@ -1,6 +1,7 @@
 // Turns one building record into geometry. build(record, lod) returns plain arrays; lod 0 is the close-up version, lod 1 the light one.
 import earcut from 'earcut';
 import { Face, Geo, MAT, bar, clamp, glue, inPoly, opens, rng, sweep } from './geo.js';
+import { households } from './household.js';
 import { balcony, blocks, coverFor, entry, entryFrame, fireEscape, garageDoor, pitchOf, shade, windowUnit, wings } from './parts.js';
 import { sideLights, styleOf } from './style.js';
 import { baysOf, cutBays, groundOf, levelsOf, lineOf, livingAt, roofLine, roofOf as topOfHouse, stepsOf } from './levels.js';
@@ -48,7 +49,7 @@ function make(r, lod, room) {
   // Height profile of the roof just inside a wall line: list of [s, y] with sudden steps kept.
   const profile = (a, b, lift = 0) => roofLine(r, roof, a, b).map(p => [p[0], p[1] + (p[2] ? lift : 0), p[2]]);
   // Large buildings: windows more than 14 m up are never seen from nearer than that by somebody on the street and take the form of the next level, or a single tower would cost more than a whole block.
-  const bulk = r.h * ring.reduce((a, p, i) => a + len(p, P(i + 1)), 0) > 2600, det = y => bulk && y > 14 ? Math.min(2, lod + 1) : lod, unit = (F, h, W) => windowUnit(F, h, h.arch ? { ...W, wall: h.wall ?? { mat: st.wallMat, col: st.wallCol, sd: r.seed & 255, board: st.board } } : W, det(h.y0));
+  const bulk = r.h * ring.reduce((a, p, i) => a + len(p, P(i + 1)), 0) > 2600, det = y => bulk && y > 14 ? Math.min(2, lod + 1) : lod, unit = (F, h, W) => windowUnit(F, st.late || st.hang !== undefined ? h : home(F, h), h.arch ? { ...W, wall: h.wall ?? { mat: st.wallMat, col: st.wallCol, sd: r.seed & 255, board: st.board } } : W, det(h.y0));
   const gnd = i => r.g[(i + n) % n], feet = [], along = i => feet[(i + n) % n] ??= groundOf(r, i), groundOn = (i, s) => along(i)(s), bent = r.e.some(e => e.g), dips = bent ? (lo, L) => Array.from({ length: Math.ceil(L / 0.4) + 1 }, (_, i) => lo(Math.min(L, i * 0.4))) : () => []; // dips: the ground at many places of a wall that has a line of its own
 
   // ---- street sides and floors: one set of levels for the whole house, measured up from the street door
@@ -57,6 +58,8 @@ function make(r, lod, room) {
   const par = i => { const v = r.e[(i + n) % n].r; return r.e[(i + n) % n].k === 'f' ? clamp(v ?? st.parapet, 0.12, 2.4) : clamp(v ?? 0.18, 0.1, 1.2); };
   let nth = 0; const own = s => r.lives?.[nth++] ?? s; // where it is known who lives here, a window has a number that was made for them (lives.js); chance has drawn one all the same, so nothing else about the house changes
   const seed = () => Math.floor(R() * 256), hang = by => st.hang ?? by, win = (s0, s1, y0, y1, k = st.op, res = true) => ({ s0, s1, y0, y1, k, seed: own(seed()), cover: hang(coverFor(R, res)), room: Math.floor(R() * 6), ...(st.coat ? { coat: st.coat } : {}) });
+
+  const way = main ? [P(main.i), P(main.i + main.m)] : [P(0), P(1)], long = len(...way) || 1, t = [(way[1][0] - way[0][0]) / long, (way[1][1] - way[0][1]) / long], reach = ring.map(p => p[0] * t[0] + p[1] * t[1]), home = households(r.seed, { t, from: Math.min(...reach), to: Math.max(...reach), first: G, fh }); // one household, one kind of curtain
 
   const behind = rearOf(r, lv, roof), above = topsOf(r, lv, roof);
 
