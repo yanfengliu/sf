@@ -15,7 +15,7 @@ const B = new Float64Array(12); function bent(a, [, u, w], p, x, y, z, roll) {
 }
 
 export class Cycles extends Fleet {
-  constructor(engine, o) { super(engine, o); this.levels = [6, 34, 90, 320]; this.mid = 0.55; this.F = null; }
+  constructor(engine, o) { super(engine, o); this.levels = [6, 34, 90, 520] /* the last: a little more than BIKES.reach of driving.js, so that they are there before they are drawn */; this.mid = 0.55; this.F = null; }
   // Who rides, and how the bicycle is set up for them. False as long as nobody who could be drawn sits on it.
   rider(b) {
     const { F } = this, s = b.rider ?? -1; if (!F || s < 0 || !F.on[s] || F.bus[s] !== b || !F.can(s, M.cycle) || !F.can(s, M.halt)) return false; const k = F.body[s]; if (b.who !== k) { const it = F.people[k].it; b.who = k; b.own = halting(F.people[k].k * 7 + 3); b.seat = mount(b.k.F.rider, F.high[k], it.sex).saddle[0]; b.crank ??= b.own.crank; } return true;
@@ -37,7 +37,7 @@ export class Cycles extends Fleet {
   // After dark: a small white lamp ahead and a red one behind, on every rented one and on four of five others.
   lamps = (L, dusk) => {
     const evening = smooth(0, 0.4, 2.5 - dusk); if (evening <= 0) return; for (const b of this.shown) {
-      if (b.k.name !== 'ebike' && (b.slot * 0.618) % 1 > 0.8) continue; const { front: [[, y, z, r]], rear: [[, u, w, q]] } = b.k.F.lamps, A = b.M, on = b.alpha * evening * (1 - smooth(240, 315, b.far)), at = (y, z) => [A[1] * y + A[2] * z + A[3], A[5] * y + A[6] * z + A[7], A[9] * y + A[10] * z + A[11]], p = at(y, z), f = [-A[2], -A[6], -A[10]], near = on * (1 - smooth(60, 85, b.far)); if (on <= 0) continue;
+      if (b.k.name !== 'ebike' && (b.slot * 0.618) % 1 > 0.8) continue; const { front: [[, y, z, r]], rear: [[, u, w, q]] } = b.k.F.lamps, A = b.M, on = b.alpha * evening * (1 - smooth(400, 510, b.far)), at = (y, z) => [A[1] * y + A[2] * z + A[3], A[5] * y + A[6] * z + A[7], A[9] * y + A[10] * z + A[11]], p = at(y, z), f = [-A[2], -A[6], -A[10]], near = on * (1 - smooth(60, 85, b.far)); if (on <= 0) continue;
       L.disc(...p, ...f, TAIL /* seen from all of the front, without the edge of a car's low beam */, r, 90 * on, LED); L.disc(...at(u, w), A[2], A[6], A[10], TAIL, q, 4 * on, RED); if (near > 0) L.beam(...p, ...f, DIPPED, 22, 700 * near, LED);
     }
   };
