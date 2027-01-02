@@ -22,7 +22,7 @@ export const SLABS = /* glsl */`
     vec2 curve = plain ? vec2(0.0) : sgn * smoothstep(0.014, 0.0022, d) * 0.62; float heave = r > 0.90 && walk ? 3.2 : 1.0; vec2 lean = (walk ? 0.013 : 0.006) * th * heave * old;
     // one square in nine has broken, straight through or across a corner
     float brk = 0.0; if (walk && px < 0.05) { vec2 h = chanced(id + 21.0); float an = h.y * 6.2832, e = dot(at, vec2(cos(an), sin(an))) - 0.62 * (fract(h.x * 77.0) - 0.5) + 0.055 * (kinks(p * 5.0).x - 0.5) + 0.016 * (kinks(p * 31.0 + 5.0).x - 0.5), cw1 = 0.0006 + 0.0019 * vnoise(p * 3.3 + 41.0), w1 = max(cw1, px * 0.7); brk = smoothstep(w1, w1 * 0.25, abs(e)) * min(1.0, cw1 / w1) * step(0.885, h.x); }
-    c *= 1.0 - 0.70 * max(brk, k * crk);
+    c *= 1.0 - 0.70 * max(brk, k * crk * (walk ? step(0.5, fract(r * 37.0)) : 1.0)); // the next square is another piece, so that no crack closes to a ring
     // what has been spilt, and what the leaves of a tree leave behind
     float drip = vnoise(p * 1.7 + 13.0), spilt = smoothstep(0.66, 0.78, 0.72 * drip + 0.28 * n3) * (0.35 + 0.65 * n2), zone2 = smoothstep(0.55, 0.75, vnoise(p * 0.11 + 27.0)), print = smoothstep(0.10, 0.04, spot.x * (1.0 + 0.8 * abs(fract(spot.z * 7.0) - 0.5)) + 0.030 * (n4 - 0.5)) * step(0.62, spot.w) * zone2 * soft; if (walk) c *= (vec3(1.0) - vec3(0.13, 0.15, 0.17) * old * spilt) * mix(vec3(1.0), vec3(0.84, 0.74, 0.60), print * 0.75 * old);
 #ifdef GROWN
