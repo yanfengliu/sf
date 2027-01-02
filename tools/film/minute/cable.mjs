@@ -19,6 +19,6 @@ export function cable({ long = 5.625, before = .5, more = .5 } = {}) {
     climber1: climbs('Business_Female_04', 'south', 41, false, { ...climb, carry: 'bag', seed: 81 }), climber2: climbs('Wood_Male_01', 'south', 60, true, { ...climb, seed: 82 }), climber3: climbs('Delivery_Male_01', 'north', 28, true, { ...climb, seed: 83 }), climber4: climbs('Business_Female_01', 'north', 66, false, { ...climb, pace: .8, seed: 84 }), climber5: climbs('Business_Male_06', 'north', 112, true, { ...climb, carry: 'cup', seed: 85 }),
   };
   [['suv', 6.6, { tint: 'silver' }, 2], ['sedan', 13.4, {}, 2], ['ev', 0, { tint: 'pale teal' }, 1], ['sedan', -7.2, {}, 3], ['suv', -14.6, {}, 1]].forEach(([kind, s, how, riders], i) => { cast['queue' + (i + 1)] = { kind, ...how, path: 'crooked', t: r2(CROSS + 10.4), from: r2(49 + s), seed: 31 + i, crew: { riders } }; }); // the cars that creep down the crooked street, as far as they were when the old film had passed the cable car
-  return { ...C, cast, cab, CROSS, film: { name: 'The cable car', day: DAY, hour: HOUR, length: END, camera: P, cast } };
+  return { ...C, cast, cab, CROSS, film: { name: 'The cable car', day: DAY, hour: HOUR, length: END, camera: P, cast, without: [[2.45, -61.9, .6]] /* the sign against trucks at the corner would stand in the middle of the view */ } };
 }
 export const stands = { cab: (w, ...o) => cable().cab(w, ...o) };
