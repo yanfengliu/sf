@@ -18,12 +18,19 @@ float sunAtPoint(vec3 p) { vec2 s = textureLod(tSunH, cellMid(p.xz), 0.0).rg; re
 #ifndef HU
 #define HU cellMid
 #endif
+#ifdef LEAFSUN
+float gLeaves = 0.0; // what the ray has lost to leaves the sun reaches over the roofs: a tree in a shaded yard does not shine like one in the park
+#endif
 // Walk along a ray until it enters something solid. Returns the distance, or -1 for open sky. thru: what leaves let pass.
 float walk(vec3 o, vec3 d, float t, float grow, int steps, float reach, inout float thru, out vec3 q) {
   float dt = t; q = o; for (int i = 0; i < steps; i++) {
     q = o + d * t; if (t > reach || (d.y >= 0.0 && q.y > uTopY.x && q.y > uTopY.y)) return -1.0; vec2 h = textureLod(tTop, HU(q.xz), 0.0).rg; if (q.y < h.x) { // step back to the surface
       float a = t - dt, b = t; for (int k = 0; k < 4; k++) { float m = 0.5 * (a + b); vec3 r = o + d * m; if (r.y < textureLod(tTop, HU(r.xz), 0.0).r) b = m; else a = m; } q = o + d * a; return a; }
-    if (q.y < h.y) { float g = groundY(q.xz), low = max(g + 2.2, h.y - 0.72 * (h.y - g)); if (q.y > low) thru *= exp(-0.34 * min(dt, 5.0)); }
+    if (q.y < h.y) { float g = groundY(q.xz), low = max(g + 2.2, h.y - 0.72 * (h.y - g)); if (q.y > low) { float left = exp(-0.34 * min(dt, 5.0));
+#ifdef LEAFSUN
+      gLeaves += thru * (1.0 - left) * smoothstep(-0.4, 0.8, q.y - textureLod(tSunH, cellMid(q.xz), 0.0).r);
+#endif
+      thru *= left; } }
     dt = t * (grow - 1.0) + 0.05; t += dt; }
   return -1.0; }
 // What a ray has hit: outward normal and colour. Steep places in the height map are walls.
@@ -76,15 +83,15 @@ export class Bounce {
     this.pSun = new Pass(HEIGHTS.replace('tSunH, ', '') .replace(/float sunAtPoint[^\n]*\n/, '') + /* glsl */`in vec2 vUv; out vec4 o; uniform vec3 uSunL;
       void main() { vec2 p = vec2(uBox.x + vUv.x * uBox.z, uBox.y + (1.0 - vUv.y) * uBox.w), d = normalize(uSunL.xz + 1e-6); float k = max(uSunL.y, 0.01) / max(length(uSunL.xz), 1e-4), t = 0.7, a = -1e4, b = -1e4; for (int i = 0; i < 110; i++) { vec2 q = p + d * t; if (insideBox(q, 1.0) <= 0.0) break; vec2 h = textureLod(tTop, cellMid(q), 0.0).rg; a = max(a, h.x - t * k); if (h.y > h.x + 0.3) b = max(b, h.y - t * k); if (max(uTopY.x, uTopY.y) - t * k < min(a, b)) break; t += max(0.55, t * 0.018); } o = vec4(a, b, 0.0, 1.0); }`, { ...this.u, uSunL: engine.skyU.uSun }, { name: 'sun height' });
     const sky = { ...engine.skyU, ...engine.ambient, ...engine.plain, uGain: { value: 1 } }; // probes keep light as it is, the gain of the night is added where they are read
-    this.pProbe = new Pass(HEIGHTS + PROBES + SHLIGHT + /* glsl */`
+    this.pProbe = new Pass('#define LEAFSUN\n' + HEIGHTS + PROBES + SHLIGHT + /* glsl */`
       in vec2 vUv; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2; uniform sampler2D tD; uniform int uRays; uniform float uFrom, uAgain; uniform vec3 uSun, uSunCol;
       void main() {
         const float H[6] = float[6](${LAYERS.map(v => v.toFixed(1)).join(', ')}); ivec2 c = ivec2(gl_FragCoord.xy), n = ivec2(uPN.xy), tile = c / n, cell = c - tile * n; int k = tile.y * ${COLS} + tile.x; vec2 xz = uBox.xy + (vec2(cell) + 0.5) * uPN.z; vec3 p = vec3(xz.x, groundY(xz) + H[k], xz.y);
         o0 = o1 = o2 = vec4(0.0); float roof = textureLod(tTop, cellMid(xz), 0.0).r; if (p.y < roof + 0.25) { if (roof > groundY(xz) + 2.0 || k > 0) return; p.y = roof + 0.4; } // inside a house there is nothing to know; on a bank or wall, sit on top of it
-        for (int i = 0; i < uRays; i++) { vec3 d = texelFetch(tD, ivec2(int(uFrom) + i, 0), 0).xyz, q; float thru = 1.0, t = walk(p, d, 0.35, 1.15, 46, 320.0, thru, q);
+        for (int i = 0; i < uRays; i++) { vec3 d = texelFetch(tD, ivec2(int(uFrom) + i, 0), 0).xyz, q; gLeaves = 0.0; float thru = 1.0, t = walk(p, d, 0.35, 1.15, 46, 320.0, thru, q);
           float solid = t < 0.0 ? (d.y > -0.02 ? 1.0 : 0.0) : 0.0; o0 += vec4(1.0, d * 3.0) * solid * thru; o2.w += solid * (d.y > 0.0 ? 2.0 : 0.0); vec3 L = vec3(0.0);
           if (t >= 0.0) { vec3 nn, alb; surfaceAt(q, d, nn, alb); vec3 r = q + nn * 0.9; float s = sunAtPoint(r), sk = 0.55; vec3 more = vec3(0.02) * uSunCol * max(uSun.y, 0.0); if (uAgain > 0.5) { float op, ok; vec3 li; float sv; probeLight(q + nn * 1.6, nn, sv, li, op, ok); sk = mix(sk, sv, ok); more = mix(more, li, ok); } L = 0.82 * alb /* cars, people, railings and dark windows swallow some of it */ * (uSunCol * s * sat(dot(nn, uSun)) / PI + skyIrr(nn) * sk + more) * thru; }
-          L += (1.0 - thru) * vec3(0.045, 0.062, 0.018) * (uSunCol * max(uSun.y, 0.0) * 0.9 + uSH[0] * 0.886) / PI * 1.6; // sunlit leaves on the way
+          L += vec3(0.045, 0.062, 0.018) * (gLeaves * uSunCol * max(uSun.y, 0.0) * 0.9 + (1.0 - thru) * uSH[0] * 0.886) / PI * 1.6; // leaves on the way, in the sun or in the shade of houses
           o1 += vec4(L, 1.0); o2.xyz += d * 3.0 * lum(L); }
         o0 /= ${DIRS}.0; o1 /= ${DIRS}.0; o2 /= ${DIRS}.0;
       }`, { ...this.u, ...sky, tD: { value: tD }, uRays: { value: PER }, uFrom: { value: 0 }, uAgain: { value: 0 } }, { name: 'probes', blending: THREE.CustomBlending }); Object.assign(this.pProbe.material, { blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });
