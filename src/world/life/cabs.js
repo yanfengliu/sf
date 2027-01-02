@@ -27,12 +27,12 @@ export class Cabs {
     let front = Q.front[1]; rest.forEach(q => { let p = null; if (front && (!taxi && !child(q) || !back.length)) { p = front; front = null; } else p = back.shift() ?? null; if (p) out.push({ ...q, ...p, move: !child(q) && R('looks at the phone', q.id, t.part) < 0.3 ? M.sitphone : M.aboard }); }); return out;
   }
   // Whoever rides this bicycle. They are as tall as the body was made: hands and feet have to find bar and pedals.
-  rider(c) { const { S, Y } = this, id = Y.aboard(c)[0], body = S.folk.body(id), grown = this.grown ??= Object.keys(S.folk.build.grown).map(Number); return { id, body: body < 0 ? grown[Math.floor(R('somebody', id) * grown.length)] : body, tall: 180 }; }
+  rider(c) { if (c.film) return { id: STRANGER + 5e5 + c.key % 1e6, body: c.film.who ?? 0, tall: 180 }; /* of a film (driving.js, show) */ const { S, Y } = this, id = Y.aboard(c)[0], body = S.folk.body(id), grown = this.grown ??= Object.keys(S.folk.build.grown).map(Number); return { id, body: body < 0 ? grown[Math.floor(R('somebody', id) * grown.length)] : body, tall: 180 }; }
   step(T, x, z, zoom = 1) {
     const { S, D, Y, near } = this; if (!D.live || !S.folk) return; const t = Math.max(T + 0.05, D.t), reach = NEAR * Math.min(6, Math.max(1, zoom));
     for (const [c, A] of near) if (c.gone || c.slot !== A.slot || !c.wheel && hyp(c.x - x, c.z - z) > reach + KEEP) { for (const s of A.who) { S.out.go.push([s, t]); S.leaving.push([s, t]); } near.delete(c); }
     let n = 0; for (const c of D.cars) { if (c.bus || c.gone || !(c.slot >= 0) || near.has(c) || hyp(c.x - x, c.z - z) > reach) continue; const A = { slot: c.slot, who: [] }; near.set(c, A); for (const q of this.aboard(c)) { const s = S.free.pop() ?? S.top++; A.who.push(s); S.out.come.push([s, q.id, q.body, q.tall, t]); S.push(s, q.move, q.x, q.z, q.y, t, q.x, q.z, q.y, t + 36000, Math.PI, c.made ? c.slot * 4 + 1 : (CARS + c.slot) * 4 + 1); n++; } }
-    if (Y?.live && Y.R) for (const c of Y.cars) { if (c.gone || !(c.slot >= 0) || near.has(c)) continue; const q = this.rider(c), s = S.free.pop() ?? S.top++; near.set(c, { slot: c.slot, who: [s] }); S.out.come.push([s, q.id, q.body, q.tall, t]); S.push(s, M.cycle, 0, 0, 0, t, 0, 0, 0, t + 36000, Math.PI, (2 * CARS + c.slot) * 4 + 1); n++; }
+    if (Y?.live && Y.R) for (const c of Y.shown.length ? [...Y.cars, ...Y.shown] : Y.cars) { if (c.gone || !(c.slot >= 0) || near.has(c)) continue; const q = this.rider(c), s = S.free.pop() ?? S.top++; near.set(c, { slot: c.slot, who: [s] }); S.out.come.push([s, q.id, q.body, q.tall, t]); S.push(s, M.cycle, 0, 0, 0, t, 0, 0, 0, t + 36000, Math.PI, (2 * CARS + c.slot) * 4 + 1); n++; }
     this.stats.seen += n; this.stats.most = Math.max(this.stats.most, near.size);
   }
 }

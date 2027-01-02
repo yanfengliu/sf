@@ -16,6 +16,7 @@ const weekday = day => (day + 5) % 7; // 0 Sunday; January 1 is a Saturday here
 // [sill x, height, sill z, start, end] with absolute day times in seconds.
 export class Guests {
   rows = null;
+  cast = []; // doors through which somebody of a film goes: [x, y, z near the door, from, until], by the clock of the page
   shown = false;
   take(m, clock, epoch) {
     if (m.epoch !== epoch) return;
@@ -23,7 +24,7 @@ export class Guests {
     this.offset = clock - m.zero;
   }
   update(sf, eye, clock) {
-    if (!this.rows && !this.shown) return;
+    if (!this.rows && !this.shown && !this.cast.length) return;
     const doors = sf.homes?.doors;
     if (!doors?.guest) return;
     let show = false;
@@ -35,6 +36,10 @@ export class Guests {
         doors.guest(x, y, z, a - t, b - t, inward);
         show = true;
       }
+    }
+    for (const [x, y, z, a, b] of this.cast) {
+      const d = a - clock > 1.2 || clock - b > 1.6 ? null : doors.near(x, y, z, 1.2)[0];
+      if (d && doors.guest(d.x + d.n[0] * 0.35, d.y, d.z + d.n[1] * 0.35, a - clock, b - clock, !(d.out && d.gate))) show = true;
     }
     if ((show || this.shown) && doors.endGuests()) sf.inside?.hinges?.syncStreet?.();
     this.shown = show;
@@ -106,7 +111,10 @@ export async function residents(sf, engine, crowd, under) {
     // Everybody within r metres, from the helper: [{ id, d, x, z, slot, act, why, party, until }].
     near: (x, z, r, most) => ask({ near: [x, z, r], most }), cars: (x, z, r, most) => ask({ near: [x, z, r], most, wheels: true }), // [{ d, x, z, v, id, act, why, mates, model }]
     // Vehicles of a film among the traffic: [{ L, W, rail, from, step, rows }] (driving.js, invite), times by the clock of the page. []: none any more.
-    invite(list) { W.postMessage({ cast: list }); },
+    // shows: those of them that are drawn like the city's own, bicycles with their riders and trucks: [{ made, wheel: it is a bicycle, who: the body of the rider, paint, blink, from, step, rows }] (driving.js, show).
+    invite(list, shows = []) { W.postMessage({ cast: list, shows }); },
+    // Front doors that somebody of a film goes through: [[x, y, z, from, until], …]. They open and shut like those the residents use.
+    doors(list) { visits.cast = list; },
     // Places that a film keeps free of everybody here, [{ line: [[x, z], …], r, until }], and where its own people are and when, [[x, z, from, until], …] (kept.js), times by the clock of the page. All take their places anew, those who stood there somewhere else. []: none any more.
     keepFree(list, cast = []) { W.postMessage({ free: [list, cast] }); if (list.length || cast.length) turned = -9; },
     update(dt, clock) {
