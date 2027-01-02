@@ -3,13 +3,13 @@ import { unpack } from '../../pack.js';
 import { marker } from '../../regions.js';
 import { shopTable } from '../../buildings/shops.js';
 import { heightsFrom } from '../../town/grid.js';
-import { NEAR, recordOf } from '../../town/record.js';
+import { NEAR, recordOf } from '../../town/record.js'; import { slimmed } from '../../town/slices.js';
 import { blockOf, plansOf, skinOfBlock } from './block.js';
 import { FAMOUS } from './famous.js';
 
 const file = async (n, want) => { const r = await fetch('/world/' + n); if (!r.ok || /html/.test(r.headers.get('content-type') || '')) throw new Error(n + ' is missing'); return unpack(await r.arrayBuffer(), undefined, want); };
 let first = null, ground = null; const once = {}, all = () => once.all ??= Promise.all([marker(), shopTable(unpack)]), heights = () => ground ??= heightsFrom(null, file);
-const heroes = () => once.hero ??= Promise.all([file('buildings.bin'), all()]).then(([b, [mark, { hero }]]) => { first = b[0].list.filter(h => !h.gone).map((h, i) => { if (hero.has(i)) h.shops = hero.get(i); return mark(h); }); });
+const heroes = () => once.hero ??= Promise.all([file('buildings.bin'), all()]).then(([b, [mark, { hero }]]) => { first = b[0].list.filter(h => !h.gone).map((h, i) => { if (hero.has(i)) h.shops = hero.get(i); return mark(slimmed(h)); }); /* without the slices that no room fits into, as the houses themselves are built */ });
 const trouble = (r, e) => postMessage({ trouble: `roof of house ${r?.id} at ${r?.o?.map(Math.round)}: ${String(e?.stack || e)}` });
 onmessage = async ({ data: d }) => {
   try {
