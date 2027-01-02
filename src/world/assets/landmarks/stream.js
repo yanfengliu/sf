@@ -12,10 +12,13 @@ import { clock } from './clock.js';
 const LAYOUT = { position: [Float32Array, 3, false], normal: [Int8Array, 4, true], uv: [Float32Array, 2, false], aCol: [Uint8Array, 4, true], aTag: [Uint8Array, 4, false] };
 const NEAR = 2, STAY = 0.75, MOST = 14, ASKED = 2, PORTION = 1 << 20, SEEN = 0.8; // pixels per metre from which the near version is wanted, share of that at which it goes, how many are kept, how many helpers work at a time, bytes a frame, pixels a detail must cover
 
+// What fits into a ball of this many metres has no sunlight map of its own: the numbers for those maps are few (material.js, MAPS), and beyond 520 m, where the shade of everything ends, it is at most sixty pixels across.
+export const SMALL = 10;
+
 export class Works {
   // list: entries of famous.js with the name of their region. get: asks a helper for a version.
   constructor(ctx, list, get) {
-    Object.assign(this, { ctx, e: ctx.e, get, busy: 0, open: false, late: [], only: null, bad: new Map() }); this.list = list.map(q => ({ ...q, c: [q.at[0], q.ground + q.top / 2, q.at[1]], R: Math.hypot(q.r, q.top / 2), close: q.near ?? NEAR, q: 0, px: 0, far: null, near: null, tile: 0, flat: q.flat || Math.hypot(q.r, q.top / 2) < 5 })); // flat: without a sunlight map of its own, for what is flat or small (there are 192 of them for the whole city)
+    Object.assign(this, { ctx, e: ctx.e, get, busy: 0, open: false, late: [], only: null, bad: new Map() }); this.list = list.map(q => ({ ...q, c: [q.at[0], q.ground + q.top / 2, q.at[1]], R: Math.hypot(q.r, q.top / 2), close: q.near ?? NEAR, q: 0, px: 0, far: null, near: null, tile: 0, flat: q.flat || Math.hypot(q.r, q.top / 2) < SMALL })); // flat: without a sunlight map of its own, for what is flat or small (there are 192 of them for the whole city)
     this.decks = this.list.filter(w => w.deck);
     this.visits = this.list.filter(w => w.visit);
     const pages = (name, verts, slots) => new Pages(this.e, structure(), LAYOUT, { verts, slots, name }); this.pages = { far: pages('landmarks', 1 << 18, 512), near: pages('landmarks', 1 << 18, 128) };
