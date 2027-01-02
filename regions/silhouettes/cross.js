@@ -2,10 +2,10 @@
 import { STY, plain } from '../../src/world/assets/landmarks/styles.js';
 import { ccw, shade } from '../../src/world/assets/landmarks/mesh.js';
 
-plain('silBoards', 'concrete', { joint: [0.31, 1.22, 0.014, 0.16], weather: [0.24, 0.34, 0.22, 0] });
+plain('silBoards', 'concrete', { joint: [0.31, 1.22, 0.014, 0.16], weather: [0.14, 0.2, 0.14, 0] });
 
 export default function cross(ctx, near) {
-  const G = ctx.geo(0, 1 << 10).at(-3058.8, 283.3, 7026.5, 1.424), col = 0xbdb7aa;
+  const G = ctx.geo(0, 1 << 10).at(-3058.8, 283.3, 7026.5, 1.424), col = 0xd2ccbf;
   const cut = (x, z, c) => ccw([[-x + c, -z], [x - c, -z], [x, -z + c], [x, z - c], [x - c, z], [-x + c, z], [-x, z - c], [-x, -z + c]]); // cut corners catch the light
   G.use(shade(col, 0.84), { sty: STY.silBoards, seed: 7 }); G.prism(cut(1.47, 1.37, 0.16), -2, 3.6, { cap: false });
   G.use(col, { sty: STY.silBoards, seed: 3 }); G.prism(cut(1.45, 1.35, 0.16), 3.6, 31.4);

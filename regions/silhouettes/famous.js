@@ -17,4 +17,8 @@ const wheel = { id: 'skystar-wheel', name: 'SkyStar Wheel', text: "A wheel of 15
 const cross = { id: 'mount-davidson-cross', name: 'Mount Davidson Cross', text: 'A cross of concrete of 1934, 103 feet high, on the highest hill of the city\nSince 1997 it is kept as a memorial to the Armenian Genocide', at: [-3058.8, 7026.5], ground: 283.3, r: 7, top: 31.5, flat: true, face: [0.99, 0.15], over: [[-3058.8, 7026.5]], walls: [[[-3061.1, 7032.2], [-3059.3, 7020.4], [-3056.5, 7020.8], [-3058.3, 7032.6]]], open: () => import('./cross.js') };
 const flag = { id: 'rainbow-flag', name: 'Rainbow flag at Harvey Milk Plaza', text: 'The great flag of the Castro, at the corner of Castro and Market Street since 1997\nThe plaza is named for Harvey Milk, elected a supervisor of the city in 1977', at: [-1382, 4356], ground: 45.1, r: 10, top: 22, flat: true, free: true, face: [0.8, -0.6], open: () => import('./flag.js') };
 
-export default [...churches, wheel, cross, flag, ...steeples];
+// the bronzes of Washington Square
+const franklin = { id: 'franklin-statue', name: 'Benjamin Franklin', text: 'Franklin in bronze on granite, the gift of the dentist H. D. Cogswell in 1879', at: [839, 70], ground: 24.07, r: 2.5, top: 6.7, flat: true, free: true, face: [-0.9, 0.44], walls: [[[839.6, 68.2], [840.8, 70.6], [838.4, 71.8], [837.2, 69.4]]], open: () => import('./statues.js').then(m => ({ default: m.franklin })) };
+const firemen = { id: 'volunteer-firemen', name: 'Volunteer Firemen Memorial', text: 'To the volunteer firemen of the city, by Haig Patigian, 1933, from the bequest of Lillie Hitchcock Coit', at: [781, 69], ground: 22.46, r: 3, top: 5.2, flat: true, free: true, face: [-0.72, 0.69], walls: [[[782.6, 70.7], [781, 71.3], [779.3, 70.6], [778.7, 69], [779.4, 67.3], [781, 66.7], [782.7, 67.4], [783.3, 69]]], open: () => import('./statues.js').then(m => ({ default: m.firemen })) };
+
+export default [...churches, wheel, cross, flag, franklin, firemen, ...steeples];
