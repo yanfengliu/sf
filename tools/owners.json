@@ -44,5 +44,5 @@
   "zoo": ["docs/work/zoo.md", "src/world/assets/zoo.js", "src/world/assets/zoo/**", "tools/zootest.mjs"],
   "rays": ["docs/work/rays.md", "src/engine/rays.js", "src/engine/rays/**", "tools/raystest.mjs"],
   "roofs": ["docs/work/roofs.md", "src/world/assets/roofs.js", "src/world/assets/roofs/**", "src/world/assets/furniture/roof.js", "tools/rooftest.mjs"],
-  "sound": ["docs/work/sound.md", "tools/film/sound.mjs", "tools/film/sound/**", "tools/film/beaks.json", "tools/film/beaks-calm.json", "tools/soundtest.mjs", "tools/film/join.mjs", "src/app/film/mp4.js"]
+  "sound": ["docs/work/sound.md", "tools/film/sound.mjs", "tools/film/sound/**", "tools/soundtest.mjs", "tools/film/join.mjs", "src/app/film/mp4.js"]
 }
