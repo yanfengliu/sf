@@ -15,6 +15,7 @@ They live in the two meadows of the African Savanna (regions/lake-merced/zoo, pl
 - beast.js: one animal on the page; animals that were grown alike share what lies on the card. Who is farther away than 460 m, or behind the lens with the whole shadow, rests and looks every three seconds whether that is still so.
 - A thin wall of skin (the mane of the zebra, 2 cm) needs a fine net in every grade: in a coarse one it fell apart and the crest stood free in the air (fineness in zebra.js).
 - Head and neck of the zebra have stripes of two measures. Where they meet every corner carries the one of the head and how much it belongs to the head, and the one of the neck is reckoned for each dot of the picture (look.js, nape), as at the root of the fore leg; before, both ran into each other within one triangle and left a torn seam.
+- Nostrils and mouth of the zebra: the pit is a centimetre deep, a real one much deeper, so paint() says how shut a place is and the card lets little sun in and mirrors nothing there; as bare skin they shone like glass beads in the low sun. The slit of the mouth is five millimetres high: the net there is three millimetres fine in the near grade (fineness), and the tool that cuts it reaches only a little beyond the lips, or a corner stands out like a thorn.
 
 ## Where the measures come from
 
