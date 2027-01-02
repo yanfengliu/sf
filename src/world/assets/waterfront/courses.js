@@ -6,6 +6,8 @@ export const WIND = [0.93, -0.367]; // where the wind blows to: the usual wester
 // Yachts reach to and fro across the wind in a figure of eight and turn downwind at both ends, so no leg ever points into the wind.
 // Half length of the legs a, half height h, size of the turns r.
 const eight = (cx, cz, a, h, r) => [[-a, -h], [0, 0], [a, h], [a + 0.75 * r, 0.75 * h], [a + r, 0], [a + 0.75 * r, -0.75 * h], [a, -h], [0, 0], [-a, h], [-a - 0.75 * r, 0.75 * h], [-a - r, 0], [-a - 0.75 * r, -0.75 * h]].map(([u, v]) => [cx - WIND[1] * u - WIND[0] * v, cz + WIND[0] * u - WIND[1] * v]);
+// The Friday evening race off Crissy Field, as the clubs of the Marina sail it until the end of September: five yachts along the beach and five out before the bridge, one behind the other on the same course (at: head starts). Nobody sails close to where the two legs of an eight cross while another is there: all five pass it within a quarter of a round.
+const race = (name, T, p, heads, types = ['sloopB', 'sloopA', 'sloopC', 'sloopA', 'sloopB']) => heads.map((at, i) => ({ name: `${name} ${i + 1}`, type: types[i], T, at, tint: (i >> 1) & 1, ...(i ? { like: `${name} 1` } : { p }) }));
 export const COURSES = [
   { name: 'sloop A', type: 'sloopA', T: 400, at: 70, p: eight(-335, -1705, 185, 50, 56) },
   { name: 'sloop B', type: 'sloopB', T: 320, at: 60, p: eight(210, -1660, 165, 46, 50) },
@@ -13,6 +15,8 @@ export const COURSES = [
   { name: 'sloop D', type: 'sloopA', T: 480, at: 300, tint: 1, p: eight(-1200, -3230, 235, 62, 70) },
   { name: 'sloop E', type: 'sloopB', T: 400, at: 250, tint: 1, p: eight(800, -2790, 210, 56, 62) },
   { name: 'sloop F', type: 'sloopC', T: 400, at: 300, tint: 1, p: eight(-3450, -1640, 190, 52, 58) },
+  ...race('race off the beach', 400, eight(-3898, -1147, 131, 34, 41), [146, 122, 98, 74, 50], ['sloopA', 'sloopB', 'sloopA', 'sloopC', 'sloopB']),
+  ...race('race at the Gate', 400, eight(-4317, -2095, 228, 59, 71), [23, 3, 387, 366, 350]),
   { name: 'ferry 1', type: 'ferry', T: 1200, at: 188, p: [[2900, -80], [2430, -900], [1450, -1770], [200, -2210], [-1100, -2560], [-2350, -3220], [-3450, -4350], [-3900, -4950], [-4130, -4880], [-3850, -4250], [-2650, -2950], [-1200, -2250], [150, -1960], [1300, -1520], [2180, -780], [2660, -40], [2800, 40]] },
   { name: 'ferry 2', type: 'ferry', T: 1200, at: 588, tint: 1, like: 'ferry 1' },
   { name: 'Alcatraz boat', type: 'excursion', T: 1200, at: 95, p: [[1395, -905], [1160, -1290], [760, -1800], [330, -2330], [95, -2560], [-2, -2652], [-5, -2690], [40, -2690], [150, -2600], [430, -2330], [860, -1800], [1260, -1290], [1455, -960], [1445, -900]], stops: [[-5, -2675, 150], [1425, -885, 200]] },
