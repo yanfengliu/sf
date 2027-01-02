@@ -16,7 +16,7 @@ ${kinds ?? ''}${kinds ? '#if 0\n' : ''}vec4 kinds(float y, vec3 n, vec3 cover, f
 ${kinds ? '#endif\n' : ''}float grassy(float y, vec3 n, vec3 cover) { return 0.85 * smoothstep(0.80, 0.90, n.y) * smoothstep(5.0, 9.0, y) * (1.0 - cover.b); }
 `;
 const vertOf = ({ box: { w, h }, kinds }) => /* glsl */`
-uniform highp sampler2D tRise; uniform sampler2D tNear; uniform vec4 uEye; uniform float uReach[${LEVELS}];
+uniform highp sampler2D tRise; uniform sampler2D tNear; uniform vec4 uEye; uniform float uReach[${LEVELS}];${kinds ? ' uniform float uFilm;' : ''}
 #ifndef SHADOW
 out vec3 vBase, vAt;
 #endif
@@ -26,21 +26,25 @@ void main() {
   int n = int(listed() & 0xFFFFFu), l = n >> 16; float s = ${FINE}.0 * float(1 << l), c = s / ${CELLS}.0; ivec2 v = ivec2(gl_VertexID % ${CELLS + 1}, gl_VertexID / ${CELLS + 1}); vec2 p = WEST + vec2(n & 511, n >> 9 & 127) * s + vec2(v) * c;
   float y = texelFetch(tRise, clamp(ivec2(p - WEST), ivec2(0), ivec2(${w - 1}, ${h - 1})), 0).r, close = textureLod(tNear, (p - WEST) / WIDE, 0.0).r * 2.55, r = uReach[l] * uEye.w, m = l == ${LEVELS - 1} ? 0.0 : sat((distance(vec3(p.x, y, p.y), uEye.xyz) / close - 0.72 * r) / (0.28 * r)); if (m > 0.0) p -= vec2(v & 1) * c * m; y = lie(p); c *= 1.0 + m;
   vec2 uv = (p - WEST) / WIDE; vec3 b = vec3(p.x, y, p.y), N = upright(textureLod(tSkin, uv, 2.0)); float e = textureLod(tEdge, uv, 0.0).r * 31.75; Say o = Say(0.0, 0.0, 0.0, 0.0, vec2(0.5)); vec3 cover = textureLod(tCover, uv, 0.5).rgb, S = upright(textureLod(tSkin, uv, 1.5));${kinds ? ' gAt = p;' : ''} vec4 k = kinds(y, S, cover, spit(p)); k.xyz *= smoothstep(0.0, 7.0, e);
-  vec3 D = normalize(N + vec3(0.0, 1.5 * k.z, 0.0)), bend = folds(b - MID), at = b + D * broad(b - MID, bend, k, grassy(y, S, cover), c * 1.6, o); if (o.block > 0.0) { k.x = 1.0; k.yw = vec2(0.0); } vec3 g = at + D * fine(at - MID, bend, k, c * 2.4, o); if (e < 0.0) g.y -= 0.06 - 0.5 * e + 0.02 * e * e;
+  vec3 D = normalize(N + vec3(0.0, 1.5 * k.z, 0.0)), bend = folds(b - MID), at = b + D * broad(b - MID, bend, k, grassy(y, S, cover), c * 1.6, o); if (o.block > 0.0) { k.x = 1.0; k.yw = vec2(0.0); } vec3 g = at${kinds ? '; if (uFilm > 0.5) g += ' : ' + '}D * fine(at - MID, bend, k, c * 2.4, o); if (e < 0.0) g.y -= 0.06 - 0.5 * e + 0.02 * e * e;
 #ifndef SHADOW
   vBase = b; vAt = at;
 #endif
   emit(g, g, N);
 }`;
 const birdsOf = ({ perch }) => `const vec4 PERCH[3] = vec4[3](${perch.map(p => `vec4(${p.map(v => v.toFixed(2)).join(', ')})`).join(', ')});`;
-const fragOf = ({ tint: C, kinds, skin }) => /* glsl */`
+// Live, a place with ledges asks its rules once for each pixel and takes the slope from the pixels beside it; a recording (uFilm) asks three times, which is smoother and costs three times as much.
+const ONCE = /* glsl */`
+uniform float uFilm; vec3 tilted(vec3 N, float h, vec3 dx, vec3 dy) { vec3 a = cross(dy, N), b = cross(N, dx); float det = dot(dx, a); vec3 g = sign(det) * (dFdx(h) * a + dFdy(h) * b); return normalize(max(abs(det), 1e-9) * N - g); }
+`;
+const fragOf = ({ tint: C, kinds, skin }) => /* glsl */`${kinds ? ONCE : ''}
 in vec3 vBase, vAt; uniform float uShow;
 void main() {
   if (uShow < 0.999 && ign(gl_FragCoord.xy, uFrameNo) >= uShow) discard;
-  vec2 uv = (vBase.xz - WEST) / WIDE; vec3 q = vBase - MID, dx = dFdx(vBase), dy = dFdy(vBase); float px = clamp(pow(dot(dx, dx) * dot(dy, dy), 0.25), 0.002, 30.0), c = px * 0.8, e = texture(tEdge, uv).r * 31.75;
+  vec2 uv = (vBase.xz - WEST) / WIDE; vec3 q = vBase - MID, dx = dFdx(vBase), dy = dFdy(vBase); float px = clamp(pow(dot(dx, dx) * dot(dy, dy), 0.25), 0.002, 30.0), c = px * ${kinds ? '(uFilm > 0.5 ? 0.8 : 1.5)' : '0.8'}, e = texture(tEdge, uv).r * 31.75;${kinds ? ' bool film = uFilm > 0.5; int turns = film ? uThree : 1;' : ''}
   vec3 N = upright(texture(tSkin, uv)), S = upright(textureLod(tSkin, uv, max(1.5, log2(px)))); vec3 cover = texture(tCover, uv).rgb; float bare = spit(vBase.xz);${kinds ? ' gAt = vBase.xz; float leafy = 0.0;' : ''} vec4 k = kinds(vBase.y, S, cover, bare); k.xyz *= smoothstep(0.0, 7.0, e);
-  vec3 T = normalize(vec3(N.y, -N.x, 0.0)), B = cross(N, T), h = vec3(0), bend = folds(q); float E = max(0.03, px * 0.7), dry = grassy(vBase.y, S, cover); Say o = Say(0.0, 0.0, 0.0, 0.0, vec2(0.5)), no = o; for (int i = 0; i < uThree; i++) { h[i] = broad(i == 0 ? q : q + (i == 1 ? T : B) * E, bend, k, dry, c, no); if (i == 0) o = no;${kinds ? ' if (i == 0) leafy = gLeaf;' : ''} }${kinds ? ' gLeaf = leafy;' : ''} if (o.block > 0.0) { k.x = 1.0; k.yw = vec2(0.0); o.hue.y = o.block; } float d = h.x; vec3 n = normalize(N - (T * (h.y - d) + B * (h.z - d)) / E), p = vAt - MID;
-  if (c < 0.7) { T = normalize(vec3(n.y, -n.x, 0.0)); B = cross(n, T); E = max(0.004, px * 0.7); no = o; for (int i = 0; i < uThree; i++) { h[i] = fine(i == 0 ? p : p + (i == 1 ? T : B) * E, bend, k, c, no); if (i == 0) o = no; } d += h.x; n = normalize(n - (T * (h.y - h.x) + B * (h.z - h.x)) / E); }
+  vec3 T = normalize(vec3(N.y, -N.x, 0.0)), B = cross(N, T), h = vec3(0), bend = folds(q); float E = max(0.03, px * 0.7), dry = grassy(vBase.y, S, cover); Say o = Say(0.0, 0.0, 0.0, 0.0, vec2(0.5)), no = o; for (int i = 0; i < ${kinds ? 'turns' : 'uThree'}; i++) { h[i] = broad(i == 0 ? q : q + (i == 1 ? T : B) * E, bend, k, dry, c, no); if (i == 0) o = no;${kinds ? ' if (i == 0) leafy = gLeaf;' : ''} }${kinds ? ' gLeaf = leafy;' : ''} if (o.block > 0.0) { k.x = 1.0; k.yw = vec2(0.0); o.hue.y = o.block; } float d = h.x; vec3 n = ${kinds ? 'film ? ' : ''}normalize(N - (T * (h.y - d) + B * (h.z - d)) / E)${kinds ? ' : tilted(N, d, dx, dy)' : ''}, p = vAt - MID;
+  if (c < 0.7) { T = normalize(vec3(n.y, -n.x, 0.0)); B = cross(n, T); E = max(0.004, px * 0.7); no = o; for (int i = 0; i < ${kinds ? 'turns' : 'uThree'}; i++) { h[i] = fine(i == 0 ? p : p + (i == 1 ? T : B) * E, bend, k, c, no); if (i == 0) o = no; } d += h.x; n = ${kinds ? 'film ? ' : ''}normalize(n - (T * (h.y - h.x) + B * (h.z - h.x)) / E)${kinds ? ' : tilted(n, h.x, dx, dy)' : ''}; }
 ${skin ? skin(C) + '#if 0\n' : ''}  vec3 w = bedded(p + bend); float t = w.x, l = w.y + 0.55 * w.z;
   /* chert red and brown, greenstone between it in bands that follow the beds, every block a little lighter or darker than the next; where a face lies flatter, dust and earth have settled; streaks of rust run down the slope */
   float band = 0.55 * beds(vec2(t * 0.085, l * 0.011), 0.35) + 0.45 * beds(vec2(t * 0.31 + 5.0, l * 0.03), 0.25), tone = exp2((cover.r - 0.5) * 1.5), by = mix(0.5, beds(vec2(t * 1.1, l * 0.1), 0.15), on(0.9, c)), run = n3(vec3(q.x, q.y * 0.06, q.z) * 0.42 + 9.0), low = clamp(0.5 + d / 2.2, 0.0, 1.0); by = mix(by, beds(vec2(t * 3.3, l * 0.5), 0.2), 0.45 * on(0.30, c)); if (c < 0.1) by = mix(by, beds(vec2(t * 9.0, l * 0.9), 0.12), 0.5 * on(0.11, c)); /* ribbons: hard layers as wide as a hand, dark seams of shale between them */
