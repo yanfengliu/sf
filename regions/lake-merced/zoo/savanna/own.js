@@ -1,0 +1,66 @@
+// Trees, trunks, stones, leaves and hay of the Savanna for eyes close by, in a material of their own: wood with fibres, cracks and bark, stone with grain and lichen, leaves that let light through and tremble, flat sprays of cypress cut out of cards. The shapes are those of index.js, gathered by make.js in the field's helper; famous.js has the coarse ones, which hide while these stand.
+import * as THREE from 'three';
+import { FLAG, gMaterial } from '../../../../src/engine/materials.js';
+import { Tiles } from '../../../../src/engine/batch.js';
+import { compiled } from '../../../../src/engine/common.js';
+// Kinds, as make.js writes them: 0 wood, 1 leaf, 2 stone, 3 hay, 4 a card with a spray of cypress.
+const VERT = /* glsl */`
+in vec3 position; in vec4 normal, aCol, aKind; in vec2 uv;
+out vec3 vT; flat out vec2 vK;
+#ifndef SHADOW
+out vec4 vC; out float vAo;
+#endif
+void main() {
+  vec2 k = floor(aKind.xy * 255.0 + 0.5); vK = k; int kind = int(k.x); vec3 p = position, q = p; float turn = floor(uv.x / 10.0), a = uv.x - turn * 10.0; vT = kind == 0 ? vec3(cos(a), sin(a), 0.0) * turn * 0.001 + vec3(0.0, 0.0, uv.y) : vec3(uv, 0.0); // of wood the angle and the radius come in one number
+#ifdef LEAF
+  if (kind != 3) { float ph = dot(position, vec3(3.1, 4.7, 2.3)), w = (kind == 1 ? 0.007 : 0.010) * (0.3 + uWind.z), s0 = sin(uTime * 7.0 + ph) * 0.6 + sin(uTime * 2.3 + ph * 0.31), s1 = sin(uPrevTime * 7.0 + ph) * 0.6 + sin(uPrevTime * 2.3 + ph * 0.31); vec3 d = vec3(uWind.x, 0.35, uWind.y) * w; p += d * s0; q += d * s1; }
+#endif
+#ifndef SHADOW
+  vC = aCol; vAo = max(normal.w, 0.0);
+#endif
+  emit(p, q, normalize(normal.xyz)); }`;
+// A spray of cypress on a card, x from -1 to 1, y from 0 at its foot to 1: a rib, fingers to both sides. -> how far inside, below 0: nothing there
+const SPRAY = /* glsl */`
+float sprayAt(vec2 q, float s) { float y = q.y, side = q.x < 0.0 ? -1.0 : 1.0, x = abs(q.x), best = 0.045 * (1.1 - y) - x, n = 8.0, odd = side > 0.0 ? 0.5 : 0.0, i = floor((y - x * 0.62) * n - odd + 0.5); for (float k = -1.0; k <= 1.0; k += 1.0) { float j = i + k, b = (j + odd) / n; if (b < 0.0 || b > 0.97) continue; float h = fract(sin(j * 12.9898 + s * 4.1 + side * 3.7) * 43758.5453), L = (0.96 - 0.62 * b) * (0.60 + 0.45 * h) * smoothstep(-0.10, 0.22, b), t = x / max(L, 0.01); if (t > 1.0) continue; float d = abs(y - b - x * (0.48 + 0.28 * h) + 0.10 * x * x) * 0.85, w = 0.058 * (1.0 - 0.60 * t) * (0.62 + 0.38 * abs(sin(x * 30.0 + h * 9.0))); best = max(best, w - d); } return best; }`;
+const HEAD = /* glsl */`
+in vec3 vT; in vec4 vC; in float vAo; flat in vec2 vK;
+vec3 light(vec3 c) { return c * (c * (c * 0.305306 + 0.682171) + 0.012523); } // a colour as light knows it`;
+const FRAG = HEAD + /* glsl */`
+float low(vec3 q) { return vnoise3(q); }
+// How high wood stands at a place: c on the round of the limb, v along it, in metres. bark: 0 bare and grey, 1 under bark. f1, f2: how much of the finer and the finest can be seen
+float wood(vec2 c, float v, float s, float bark, float f1, float f2, out float crack, out float fibre) {
+  float bend = low(vec3(c * 7.0, v * 1.7 + s)) - 0.5, a = low(vec3(c * 58.0 + bend * 2.0, v * 2.3 + s * 3.0)), b = f2 > 0.0 ? low(vec3(c * 165.0, v * 6.5 + s)) : 0.5, r = abs(low(vec3(c * 19.0 + bend * 2.4, v * 0.75 + s * 7.0)) - 0.5), m = smoothstep(0.34, 0.62, low(vec3(c * 5.0 + 3.0, v * 0.9 + s)));
+  crack = (1.0 - smoothstep(0.010, 0.060, r)) * mix(m, 0.6, bark); fibre = 0.62 * a + 0.38 * mix(0.5, b, f2); float bare = 0.0045 * fibre * f1 - 0.011 * crack; if (bark < 0.01) return bare;
+  float p = abs(low(vec3(c * 24.0 + bend * 3.0, v * 2.6 + s * 5.0)) - 0.5); return mix(bare, 0.016 * smoothstep(0.02, 0.20, p) + 0.004 * fibre * f1 - 0.006 * crack, bark); }
+float grain(vec3 q, float px) { float h = 0.030 * low(q * 7.3) + 0.0135 * low(q * 19.0 + 4.0) + 0.0052 * low(q * 53.0 + 9.0) * sat(1.5 - px * 45.0), n = sat(1.4 - px * 130.0); if (n > 0.0) h += n * (0.0021 * low(q * 148.0) + 0.0009 * low(q * 330.0)); return h - 0.020 * (1.0 - smoothstep(0.0, 0.022, abs(low(q * 3.7 + 30.0) - 0.5))); }
+void main() {
+  float s = vK.y * 0.37, px = length(fwidth(vWorld)) * 0.6, ao = vAo; vec3 alb = light(vC.rgb), N = normalize(vN), N0 = N;
+  if (int(vK.x) == 0) {
+    vec3 dx = dFdx(vWorld), dy = dFdy(vWorld), B = (cross(dy, N) * dFdx(vT.z) + cross(N, dx) * dFdy(vT.z)) * sign(dot(dx, cross(dy, N)) + 1e-20); float lb = length(B); B = lb > 1e-12 ? B / lb : vec3(0, 1, 0); vec3 T = cross(B, N);
+    vec2 c = vT.xy; float R = max(length(c), 0.003), e = max(0.0016, px * 0.9), f1 = sat(1.5 - px * 48.0), f2 = sat(1.35 - px * 190.0), bark = smoothstep(0.155, 0.075, dot(alb, vec3(0.3, 0.6, 0.1))), cr, fi, c1, f3; vec2 t2 = vec2(-c.y, c.x) / R;
+    float h = wood(c, vT.z, s, bark, f1, f2, cr, fi), hx = wood(c + t2 * e, vT.z, s, bark, f1, f2, c1, f3), hy = wood(c, vT.z + e, s, bark, f1, f2, c1, f3), k = smoothstep(0.006, 0.05, R) * sat(1.6 - px * 22.0); vec2 g = clamp(vec2(hx - h, hy - h) / e, -1.6, 1.6) * k; N = normalize(N - T * g.x - B * g.y);
+    float broad = low(vec3(c * 3.3 + 5.0, vT.z * 0.8 + s)), streak = low(vec3(c * 30.0, vT.z * 0.5 + s * 2.0)); alb *= (0.66 + 0.62 * mix(0.5, fi, k)) * (0.84 + 0.32 * broad); alb = mix(alb, alb * vec3(1.10, 0.90, 0.72), 0.60 * smoothstep(0.48, 0.78, streak) * (1.0 - bark)); alb = mix(alb, vec3(0.345, 0.325, 0.295) * (0.75 + 0.5 * fi), 0.30 * sat(N0.y * 1.2) * (1.0 - bark)); alb *= 1.0 - 0.74 * cr * k; ao *= 1.0 - 0.5 * cr * k;
+    float li = smoothstep(0.60, 0.72, low(vWorld * 6.3 + 3.0)) * smoothstep(0.42, 0.60, low(vWorld * 37.0)) * sat(0.6 + N0.y); alb = mix(alb, vec3(0.27, 0.285, 0.185), 0.45 * li * k); writeG(alb, N, 0.90, 0.0, ${FLAG.DEFAULT}.0, 0.0, ao); return; }
+  vec3 q = vWorld + s * 3.7; const vec2 k = vec2(1.0, -1.0); float e = max(0.0022, px * 0.75), h0 = grain(q + k.xyy * e, px), h1 = grain(q + k.yyx * e, px), h2 = grain(q + k.yxy * e, px), h3 = grain(q + k.xxx * e, px); vec3 g = (k.xyy * h0 + k.yyx * h1 + k.yxy * h2 + k.xxx * h3) / (4.0 * e); g -= N * dot(g, N); N = normalize(N - clamp(g, -1.5, 1.5)); float h = (h0 + h1 + h2 + h3) * 0.25;
+  float n1 = low(q * 4.1), n2 = low(q * 27.0), sp = sat(1.5 - px * 240.0); alb *= clamp(0.70 + 22.0 * (h - 0.012), 0.35, 1.35) * (0.84 + 0.32 * n1); if (sp > 0.0) alb *= 1.0 + sp * (0.50 * smoothstep(0.62, 0.80, low(q * 410.0)) - 0.42 * smoothstep(0.64, 0.80, low(q * 290.0 + 7.0)));
+  float li = smoothstep(0.56, 0.68, low(q * 5.2 + 9.0) + 0.16 * (n2 - 0.5)) * sat(0.35 + N0.y * 1.1), ye = smoothstep(0.70, 0.78, low(q * 8.7 + 21.0) + 0.14 * (n2 - 0.5)) * sat(N0.y + 0.2); alb = mix(alb, vec3(0.315, 0.315, 0.250) * (0.72 + 0.56 * n2), 0.55 * li); alb = mix(alb, vec3(0.36, 0.235, 0.055) * (0.7 + 0.6 * n2), 0.50 * ye); ao *= 0.72 + 0.28 * smoothstep(-0.004, 0.022, h); writeG(alb, N, 0.93, 0.0, ${FLAG.DEFAULT}.0, 0.0, ao); }`;
+const LEAVES = HEAD + SPRAY + /* glsl */`
+void main() {
+  int kind = int(vK.x); vec3 alb = light(vC.rgb), N = normalize(vN); if (!gl_FrontFacing) N = -N;
+  if (kind == 4) { vec2 q = vT.xy; float w = max(fwidth(q.x), fwidth(q.y)), d = sprayAt(q, vK.y * 0.37); if (d < -0.35 * w) discard; alb *= 0.74 + 0.5 * smoothstep(0.0, 0.04, d); alb = mix(alb, alb * vec3(1.35, 1.22, 0.80), smoothstep(0.55, 1.0, q.y)); N = normalize(N + vec3(0.0, 0.35, 0.0)); writeG(alb, N, 0.62, 0.5, ${FLAG.FOLIAGE}.0, 0.24, vAo); return; }
+  if (kind == 1) { alb *= 0.90 + 0.22 * smoothstep(0.30, 0.02, abs(vT.x)) + 0.10 * vT.y; writeG(alb, N, 0.48, 0.5, ${FLAG.FOLIAGE}.0, 0.44, vAo); return; }
+  writeG(alb, N, 0.72, 0.5, ${FLAG.FOLIAGE}.0, 0.22, vAo); }`;
+const SHADE = 'in vec3 vT; flat in vec2 vK;' + SPRAY + ' void main() { if (int(vK.x) == 4 && sprayAt(vT.xy, vK.y * 0.37) < 0.0) discard; }';
+
+export class Things {
+  constructor(sf) { this.sf = sf; this.sets = []; }
+  // d: the two heaps of make.js, what is solid and what is thin. Resolves when their programs are built
+  async open([solid, thin]) {
+    const E = this.sf.engine, mats = [gMaterial({ name: 'zoo things', vert: VERT, frag: FRAG }), gMaterial({ name: 'zoo leaf', vert: VERT, frag: LEAVES, shadowFrag: SHADE, side: THREE.DoubleSide, defines: { LEAF: 1 } })]; await compiled(E.r, ...mats.flatMap(m => [m.main, m.shadow]));
+    for (const [i, d] of [solid, thin].entries()) { const geo = new THREE.BufferGeometry(), put = (n, a, k, norm = false) => geo.setAttribute(n, new THREE.BufferAttribute(a, k, norm)); put('position', d.position, 3); put('normal', d.normal, 4, true); put('uv', d.uv, 2); put('aCol', d.aCol, 4, true); put('aKind', d.aKind, 4, true); geo.setIndex(new THREE.BufferAttribute(d.index, 1)); this.sets.push(new Tiles(E, mats[i], { geo, start: d.start, count: d.count }, d.ball, { name: mats[i].main.name })); }
+    this.here = true; this.show(false);
+  }
+  show(on) { this.on = on; for (const t of this.sets) for (const m of t.meshes) m.visible = on; }
+  // While these stand, the coarse ones of famous.js hide: no size is small enough for them any more (until, in landmarks/stream.js).
+  update(near) { if (!this.here) return; if (near !== this.on) this.show(near); const w = this.sf.dress?.landmarks?.works?.list.find(w => w.id === 'savanna'); for (const v of [w?.near, w?.far]) if (v?.until && v.hides !== near) { v.hides = near; v.names.forEach((n, i) => { if (n === 'savanna from afar') v.until[i] = near ? 1e-6 : 0; }); } }
+}
