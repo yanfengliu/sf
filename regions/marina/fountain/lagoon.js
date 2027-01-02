@@ -28,12 +28,12 @@ void main() {
   vec3 own = mix(vB, vec3(0.062, 0.063, 0.021), 0.8), body = own * (0.72 + 0.36 * cloud) * (0.70 + 0.60 * murk) * (1.0 - 0.32 * weed), mud = body * 0.45 + vec3(0.034, 0.030, 0.016); body = mix(body, mud, 0.85 * exp(-off * 0.75) * (0.7 + 0.6 * vnoise(p * 0.55)));
   float air = exp(-r * r / (3.4 * uJetFoot.z * uJetFoot.z)) * (0.55 + 0.9 * murk) + 0.10 * exp(-r / 6.0); body = mix(body, vec3(0.120, 0.172, 0.150), sat(air)); body *= 1.0 - jetShade(p - uJetAt.xz, uSunDir, uJetGo.x * uJetGo.x / 19.62);
   vec2 foam = r < 5.5 * uJetFoot.z ? foamOf(j, dx, dy, t, wide) : vec2(0.0);
-  foam.x = 1.0 - pow(1.0 - min(foam.x, 0.995), 1.0 + 1.5 * foam.y + 1.2 * smoothstep(0.35, 0.08, abs(eye.y))); // rafts stand up: seen at a low angle they hide the water between them
+  foam.x = 1.0 - pow(1.0 - min(foam.x, 0.995), 1.0 + 1.1 * foam.y + 0.6 * smoothstep(0.35, 0.08, abs(eye.y))); // rafts stand up: seen at a low angle they hide the water between them
   s *= min(1.0, 0.95 / max(length(s), 1e-4)); vec3 N = normalize(vec3(-s.x, 1.0, -s.y));
 #ifdef BOIL
-  N = normalize(vec3(vUp.xz / max(vUp.y, 0.2) + N.xz, 1.0)).xzy; float peak = vP.w; foam.x = max(foam.x, smoothstep(0.008, 0.055, peak) * 0.97);
+  N = normalize(vec3(vUp.xz / max(vUp.y, 0.2) + N.xz, 1.0)).xzy; float peak = vP.w; foam.x = max(foam.x, smoothstep(0.012, 0.070, peak) * (0.66 + 0.32 * foam.y)); foam.x *= 1.0 - 0.34 * smoothstep(0.070, 0.016, peak) * (1.0 - 0.5 * foam.y); // white on the lumps, water between them: in the shade nothing else would tell them apart
 #endif
-  if (foam.x > 0.01) { vec4 e = texture(tS3, p / 0.31 + 0.2); vec2 f = vec2(vnoise(p * 70.0), vnoise(p * 70.0 + 50.0)) - 0.5; N = normalize(N + vec3(-e.x, 0.0, -e.y) * 1.3 * foam.x + vec3(f.x, 0.0, f.y) * 0.9 * foam.y * smoothstep(0.03, 0.006, wide)); foam.x *= 0.86 + 0.14 * foam.y; }
+  if (foam.x > 0.01) { vec4 e = texture(tS3, p / 0.31 + 0.2); vec2 f = vec2(vnoise(p * 70.0), vnoise(p * 70.0 + 50.0)) - 0.5; N = normalize(N + vec3(-e.x, 0.0, -e.y) * 1.3 * foam.x + vec3(f.x, 0.0, f.y) * 0.9 * foam.y * smoothstep(0.03, 0.006, wide)); foam.x *= 0.78 + 0.22 * foam.y; }
   // Dust, pollen and crumbs of leaves that the breeze has pushed together in the calm lanes
   if (dist < 22.0 && foam.x < 0.3) { vec2 g = p / 0.045, k = floor(g); vec2 h = hash22(k), h2 = hash22(k + 91.7); float there = lane * 0.30 * vnoise(p * 1.3 + 5.0) * (0.3 + 1.4 * vnoise(p * 6.0)) + 0.012, size = 0.0012 + 0.0042 * h2.x * h2.x, l = length((g - k - 0.2 - 0.6 * h2) * 0.045); if (h.x < there && smoothstep(size + wide * 0.6, size - wide * 0.6, l) * min(1.0, size * 2.2 / wide) > ign(gl_FragCoord.xy, uFrameNo + 3.0)) { writeG(mix(vec3(0.16, 0.13, 0.07), vec3(0.30, 0.29, 0.16), h.y), vec3(0.0, 1.0, 0.0), 0.7, 0.0, ${FLAG.DEFAULT}.0, 0.0, 1.0); return; } }
   writeG(body, N, sqrt(v * 0.5) * 2.0, 1.0, ${FLAG.WATER}.0, foam.x, 1.0);
