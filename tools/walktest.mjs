@@ -72,6 +72,7 @@ try {
   await state();
   await key.down('ShiftLeft');
   await page.waitForFunction(() => sf.controls.shoulder.driver.run > .8);
+  for (let k = 0; k < 40 && (await state()).speed <= 3; k++) await wait(250); // a busy computer draws few pictures a second, and the walker gains speed from picture to picture
   assert.ok((await state()).speed > 3);
   await key.up('ShiftLeft'); await key.up('w');
   await page.waitForFunction(() => !sf.controls.shoulder.driver.active);
