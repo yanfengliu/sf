@@ -10,6 +10,7 @@ const ASHLAR = { joint: [0.92, 0.41, 0.012, 0.22], weather: [0.13, 0.22, 0.12, 0
 plain('silAshlar', 'stone', ASHLAR);
 plain('silRubble', 'stone', { joint: [0.42, 0.27, 0.028, 0.4], weather: [0.2, 0.2, 0.14, 0] });
 plain('silSlate', 'stone', { joint: [0.25, 0.19, 0.008, 0.3], weather: [0.14, 0.1, 0.09, 0] });
+plain('silLead', 'concrete', { joint: [0.23, 0.31, 0.018, 0.6], weather: [0, 0, 0, 0] }); // leaded church glass, dark from outside
 const KINDS = { S: { kind: 'stone', ...ASHLAR }, B: { kind: 'brick', ...BRICK }, P: { kind: 'concrete', ...STUCCO } };
 const SHAPES = {
   Tall: { cell: [3.5, 9], open: [0.35, 0.2, 0.65, 0.85], depth: 0.38, panes: [2, 9], bar: [0.05, 0.04], glass: '#262d44', frame: '#8f897c', arch: 0.075, lit: -0.35 },
@@ -113,13 +114,13 @@ export class Church {
       g.use(col, { sty });
       if (side === door) {
         const dw = Math.min(3, w * 0.42), dr = dw * (open.point ? 0.75 : 0.5), ds = y0 + 3.2, wy = Math.max(ds + dw / 2 + 1.6, b0 * 0.36), ws = Math.max(wy + 2, b0 * 0.72);
-        pierce(g, -h, h, y0, b0, 0, [{ x: 0, w: dw, sill: y0, spring: ds, rise: dr, point: open.point ?? 0, depth: 0.75, seg: this.near ? 10 : 4, back: pane(STY.timber, this.c.door ?? 0x4a2d20, { nx: 2 }) }, { x: 0, w: dw, sill: wy, spring: ws, rise: dr, point: open.point ?? 0, depth: 0.45, seg: this.near ? 10 : 4, back: pane(STY.glass, GLASS, { ex: 5 }) }]);
+        pierce(g, -h, h, y0, b0, 0, [{ x: 0, w: dw, sill: y0, spring: ds, rise: dr, point: open.point ?? 0, depth: 0.75, seg: this.near ? 10 : 4, back: pane(STY.timber, this.c.door ?? 0x4a2d20, { nx: 2 }) }, { x: 0, w: dw, sill: wy, spring: ws, rise: dr, point: open.point ?? 0, depth: 0.45, seg: this.near ? 10 : 4, back: pane(STY.silLead, GLASS, { ex: 5 }) }]);
         if (this.near) { g.use(trim, { sty: STY.silAshlar }); hood(g, 0, ds, dw + 0.5, dr + 0.25, 0, { t: 0.28, d: 0.24, point: open.point ?? 0 }); hood(g, 0, ws, dw + 0.3, dr + 0.15, 0, { t: 0.2, d: 0.16, point: open.point ?? 0 });
         g.use(0x9d988d, { sty: STY.concrete }); for (let k = 0; k < 6; k++) g.box(-dw / 2 - 0.4 - k * 0.05, -1.2, k * 0.3 - 0.05, dw / 2 + 0.4 + k * 0.05, y0 - k * y0 / 6, (k + 1) * 0.3, 'bk'); }
       } else {
         g.wall(-h, 0, h, 0, y0, b0);
         const slits = [b0 * 0.42, b0 * 0.7].filter(y => y > 3 && y + 2.2 < b0);
-        for (const y of slits) { g.use(GLASS, { sty: STY.glass }); g.quad(-0.32, y, 0.025, 0.32, y, 0.025, 0.32, y + 1.7, 0.025, -0.32, y + 1.7, 0.025); g.use(trim, { sty: STY.silAshlar }); g.box(-0.52, y - 0.2, 0, 0.52, y, 0.18); g.box(-0.48, y + 1.7, 0, 0.48, y + 1.96, 0.14); }
+        for (const y of slits) { g.use(GLASS, { sty: STY.silLead, rough: 0.25 }); g.quad(-0.32, y, 0.025, 0.32, y, 0.025, 0.32, y + 1.7, 0.025, -0.32, y + 1.7, 0.025); g.use(trim, { sty: STY.silAshlar }); g.box(-0.52, y - 0.2, 0, 0.52, y, 0.18); g.box(-0.48, y + 1.7, 0, 0.48, y + 1.96, 0.14); }
       }
       if (clock) { g.use(CROSS, { sty: STY.smooth }); hoop(g, 0, b0 - 1.9, [[1.15, 0.02], [1.05, 0.12], [0, 0.1]], this.near ? 20 : 8); g.use(0x22201c, { sty: STY.dark }); g.box(-0.05, b0 - 1.95, 0.11, 0.05, b0 - 1.05, 0.15); g.box(-0.05, b0 - 1.95, 0.11, 0.62, b0 - 1.85, 0.15); }
     });
@@ -177,7 +178,7 @@ export class Church {
   // The front of a nave: a wall in the plane at (u, v) facing `side`, w wide, with a gable from eave to ridge, doors with steps, windows and a rose.
   front({ side = this.c.front, u, v, w, eave, ridge, col, mat = 'stucco', trim = col, doors = [], windows = [], rose = null, coping = true, cross = true }) {
     const g = this.face(u, v, side), W = w / 2, [pn] = MAT[mat], top = x => eave + Math.max(0, ridge - eave) * (1 - Math.abs(x) / W);
-    const seg = this.near ? 10 : 4, low = doors.map(d => ({ seg, depth: 0.8, back: pane(STY.timber, this.c.door ?? 0x4a2d20, { nx: 2 }), rise: d.w / 2, point: 0, ...d })), high = windows.map(q => ({ seg, depth: 0.5, back: pane(STY.glass, GLASS, { nx: 1, ny: 1, ex: 5 }), rise: q.w / 2, point: 0, ...q })), holes = [...low, ...high];
+    const seg = this.near ? 10 : 4, low = doors.map(d => ({ seg, depth: 0.8, back: pane(STY.timber, this.c.door ?? 0x4a2d20, { nx: 2 }), rise: d.w / 2, point: 0, ...d })), high = windows.map(q => ({ seg, depth: 0.5, back: pane(STY.silLead, GLASS, { nx: 1, ny: 1, ex: 5 }), rise: q.w / 2, point: 0, ...q })), holes = [...low, ...high];
     const row = (y0, T, H, peak) => { g.use(col, { sty: STY[pn] }); if (peak && !H.some(o => Math.abs(o.x) < o.w / 2)) { pierce(g, -W, 0, y0, T, 0, H.filter(o => o.x < 0)); g.use(col, { sty: STY[pn] }); pierce(g, 0, W, y0, T, 0, H.filter(o => o.x > 0)); } else pierce(g, -W, W, y0, T, 0, H); };
     if (low.length && high.length) { const m = (Math.max(...low.map(d => d.spring + d.rise)) + Math.min(...high.map(q => q.sill))) / 2; row(-1.2, m, low, false); row(m, top, high, ridge > eave); } else row(-1.2, top, holes, ridge > eave);
     g.use(col, { sty: STY[pn] }); if (ridge > eave) g.tri(W, eave, -0.5, -W, eave, -0.5, 0, ridge, -0.5);
