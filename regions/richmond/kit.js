@@ -101,7 +101,8 @@ export function acanthus(G, r0, y0, h, w, out, { m = 4, n = 5, lean = 0.06 } = {
 // Band w wide and t thick along points [out, y] in the upright plane that looks towards the angle a (0: +z).
 export function coil(G, L, w, t, a, { x = 0, z = 0 } = {}) {
   const c = Math.cos(a), s = Math.sin(a), n = L.length, N = L.map((p, i) => { const q = L[Math.max(0, i - 1)], r = L[Math.min(n - 1, i + 1)], dx = r[0] - q[0], dy = r[1] - q[1], l = H(dx, dy) || 1; return [-dy / l, dx / l]; }), P = (i, e, k) => { const u = L[i][0] - N[i][0] * k, y = L[i][1] - N[i][1] * k; return [x + u * s + e * w / 2 * c, y, z + u * c - e * w / 2 * s]; };
-  for (let i = 0; i + 1 < n; i++) { G.quad(...P(i, 1, 0), ...P(i + 1, 1, 0), ...P(i + 1, -1, 0), ...P(i, -1, 0)); G.quad(...P(i, 1, t), ...P(i + 1, 1, t), ...P(i + 1, 1, 0), ...P(i, 1, 0)); G.quad(...P(i + 1, -1, t), ...P(i, -1, t), ...P(i, -1, 0), ...P(i + 1, -1, 0)); G.quad(...P(i, -1, t), ...P(i + 1, -1, t), ...P(i + 1, 1, t), ...P(i, 1, t)); }
+  const Q = (a, b, c, d) => t > 0 ? G.quad(...d, ...c, ...b, ...a) : G.quad(...a, ...b, ...c, ...d); // its faces look outward to whichever side it is thick
+  for (let i = 0; i + 1 < n; i++) { Q(P(i, 1, 0), P(i + 1, 1, 0), P(i + 1, -1, 0), P(i, -1, 0)); Q(P(i, 1, t), P(i + 1, 1, t), P(i + 1, 1, 0), P(i, 1, 0)); Q(P(i + 1, -1, t), P(i, -1, t), P(i, -1, 0), P(i + 1, -1, 0)); Q(P(i, -1, t), P(i + 1, -1, t), P(i + 1, 1, t), P(i, 1, t)); }
 }
 // Points of a spiral round (cx, cy) from radius r0 at the angle a0 to r1 at a1 (degrees).
 export const spiral = (cx, cy, r0, r1, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, a = (a0 + (a1 - a0) * t) * Math.PI / 180, r = r0 + (r1 - r0) * Math.pow(t, 0.8); return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
