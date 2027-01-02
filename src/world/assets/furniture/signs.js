@@ -141,8 +141,9 @@ export function onPost(k, keys, { clear = 2.13, gap = 0.02, backs = [], sticker 
 }
 // Small sticker on a flat face looking to +z.
 const STH = { st_hello: 0.667, st_tri: 1.1, st_face: 1 }; export function stick(k, key, w, x, y, z, a = 0) { k.use({ color: '#cccccc', rough: 0.5, decal: pic(key) }).at({ p: [x, y, z], r: [0, 0, a] }, () => { if (key !== 'st_face') return k.pic(w, w * STH[key], 0, 0, 0); const c = k.v(0, 0, 0, 0, 0, 1, 0.5, 0.5), p = Array.from({ length: 12 }, (_, i) => { const t = i / 12 * PI * 2; return k.v(Math.cos(t) * w / 2, Math.sin(t) * w / 2, 0, 0, 0, 1, 0.5 + Math.cos(t) * 0.46, 0.5 + Math.sin(t) * 0.46); }); p.forEach((q, i) => k.face(c, q, p[(i + 1) % 12])); }); }
-// Middle heights of plates hung one below the other, counted from the middle of the first.
-export const stackOf = keys => { let y = 0; return keys.map((key, i) => { if (i) y -= (FACES[keys[i - 1]].h + FACES[key].h) / 2 + 0.02; return y; }); };
+// Middle heights of plates hung one below the other, counted from hang, where the first is meant to be on its pole. Nobody walks into a plate: a stack whose lowest edge would hang lower than CLEAR above the sidewalk is moved up as a whole, and its first plate with it.
+const CLEAR = 2.13;
+export const stackOf = (keys, hang = Infinity) => { let y = 0; const L = keys.map((key, i) => { if (i) y -= (FACES[keys[i - 1]].h + FACES[key].h) / 2 + 0.02; return y; }), up = Math.max(0, CLEAR - (hang + y - FACES[keys.at(-1)].h / 2)); return up ? L.map(v => v + up) : L; };
 // Sticker bent round a pole of radius r, centred at height y and angle a (0 faces +z).
 export function wrap(k, r, y, w, h, a = 0, n = 4) { const e = w / r; for (let i = 0; i < n; i++) { const a0 = a - e / 2 + e * i / n, a1 = a0 + e / n, v = (t, yy, u, s) => k.v(Math.sin(t) * r, yy, Math.cos(t) * r, Math.sin(t), 0, Math.cos(t), u, s); k.q4(v(a0, y - h / 2, i / n, 0), v(a1, y - h / 2, (i + 1) / n, 0), v(a1, y + h / 2, (i + 1) / n, 1), v(a0, y + h / 2, i / n, 1)); } }
 
@@ -177,10 +178,11 @@ export function wordFace(txt, { w = 18, h = 18, color = INK.black, ground = INK.
 /* Any sign, ready for LodSet.
    code   a face name ('STOP'), a city sign code ('R1-1.0002'), or 'D3-1' for a street name; an array stacks signs from the top down
    text   the name for a street-name blade, or free wording (lines split by \n) for a plain plate
-   mount  'post' (default), 'pole' (straps for a pole of radius `pole`, origin on its axis) or 'plate' (bare plate) */
-export function streetSign({ text: txt, code = txt ? 'TEXT' : 'STOP', legend = '', block = null, dir = 1, caps = false, mount = 'post', pole = 0.0302, clear = 2.13, size = {}, sticker = null, far = [16, 50, 170] } = {}) {
+   mount  'post' (default), 'pole' (straps for a pole of radius `pole`, origin on its axis) or 'plate' (bare plate)
+   hang   for 'pole': how high above the sidewalk the origin will be, see stackOf */
+export function streetSign({ text: txt, code = txt ? 'TEXT' : 'STOP', legend = '', block = null, dir = 1, caps = false, mount = 'post', pole = 0.0302, clear = CLEAR, hang, size = {}, sticker = null, far = [16, 50, 170] } = {}) {
   const one = c => faceOf(c) ?? (/^D3-1/.test(c) ? nameFace(txt || legend, caps) : c === 'TEXT' ? wordFace(txt, size) : faceFor({ sign_code: c, legend }) || (txt ? wordFace(txt, size) : 'NO_PARKING')), keys = (Array.isArray(code) ? code : [code]).map(one), name = keys[0].startsWith('name:');
-  return bake(k => { if (mount === 'post' && name) { const h = clear + 0.35; k.front(() => { post(k, h); k.at({ p: [0, h - 0.16, 0] }, () => nameBlade(k, keys[0], { block, dir })); }); } else if (mount === 'post') onPost(k, keys, { clear, sticker }); else if (name) k.front(() => nameBlade(k, keys[0], { pole: Array.isArray(pole) ? pole[0] : pole, block, dir })); else k.front(() => stackOf(keys).forEach((y, i) => k.at({ p: [0, y, 0] }, () => plate(k, keys[i], { pole: mount === 'plate' ? 0 : Array.isArray(pole) ? pole[i] : pole, straps: mount !== 'plate' })))); }, far);
+  return bake(k => { if (mount === 'post' && name) { const h = clear + 0.35; k.front(() => { post(k, h); k.at({ p: [0, h - 0.16, 0] }, () => nameBlade(k, keys[0], { block, dir })); }); } else if (mount === 'post') onPost(k, keys, { clear, sticker }); else if (name) k.front(() => nameBlade(k, keys[0], { pole: Array.isArray(pole) ? pole[0] : pole, block, dir })); else k.front(() => stackOf(keys, hang).forEach((y, i) => k.at({ p: [0, y, 0] }, () => plate(k, keys[i], { pole: mount === 'plate' ? 0 : Array.isArray(pole) ? pole[i] : pole, straps: mount !== 'plate' })))); }, far);
 }
 
 // ---- catalogue
