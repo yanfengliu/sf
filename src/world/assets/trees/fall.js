@@ -36,17 +36,18 @@ export const ROOTS = 6, STOPS = 10; // roots one tree has at most; places that s
 const PALMS = new Set(['fan', 'phoenix', 'cordyline']), STRONG = { ficus: 1.35, magnolia: 1.2 };
 // tree: x, z, r (radius of the trunk at the ground), seed, kind. ask: height(x, z), soft(x, z): does something grow there?
 // put(points) takes one root: STOPS times x, y, z of its middle and its radius there.
-export function* creep({ x, z, r, seed, kind }, { height, soft }, put) {
+// old: the wood made for an old pollard has its broad foot already; its roots leave that foot and dive at once.
+export function* creep({ x, z, r, seed, kind, old = false }, { height, soft }, put) {
   if (r < 0.11 || PALMS.has(kind) || !soft(x, z)) return; const g = rng(5 + Math.floor(seed * 65536) * 11 + Math.floor(Math.abs(x) * 19) + Math.floor(Math.abs(z) * 23)), n = 3 + Math.floor(g() * (ROOTS - 2.01)), a0 = g() * 2 * Math.PI, strong = STRONG[kind] ?? 1, foot = height(x, z); if (foot == null) return;
   for (let i = 0; i < n; i++) {
-    yield; const big = 0.55 + 0.75 * g(), a = a0 + (i + 0.55 * (g() - 0.5)) / n * 2 * Math.PI, thick = Math.min(0.085, r * 0.26 * big * strong), bend = 1.1 * (g() - 0.5), p1 = g(), p2 = g() * 6.28; const all = Math.min(3.4, r * 9 * big * strong), D = 0.1; let long = all;
+    yield; const big = 0.55 + 0.75 * g(), a = a0 + (i + 0.55 * (g() - 0.5)) / n * 2 * Math.PI, thick = Math.min(0.085, r * 0.26 * big * strong), bend = 1.1 * (g() - 0.5), p1 = g(), p2 = g() * 6.28; const all = old ? r * (2.6 + 1.6 * big) : Math.min(3.4, r * 9 * big * strong), D = 0.1; let long = all;
     // It winds slowly, one way and then the other, never more sharply than thick wood can.
     const way = [[x + Math.cos(a) * 0.75 * r, z + Math.sin(a) * 0.75 * r]], turn = (bend > 0 ? -0.34 : 0.34) * (0.6 + 0.8 * p1), often = 2.7 + 1.5 * p1; for (let d = D / 2; d < all + 0.3; d += D) { const b = a + bend * d / all + turn * Math.sin(d * often), q = way[way.length - 1]; way.push([q[0] + Math.cos(b) * D, q[1] + Math.sin(b) * D]); }
     const at = d => { const k = Math.min(way.length - 2, Math.floor(d / D)), f = d / D - k, q = way[k], w = way[k + 1]; return [q[0] + (w[0] - q[0]) * f, q[1] + (w[1] - q[1]) * f]; };
     for (let d = r; d < long + 0.2; d += 0.25) if (!soft(...at(d))) { long = d - 0.35; break; } if (long < r * 2) continue; // it goes under where the ground is paved
     const P = []; let lost = false; for (let k = 0; k < STOPS; k++) {
       const t = k / (STOPS - 1), [px, pz] = at(t * long), y = height(px, pz); if (y == null || Math.abs(y - foot) > 0.6 * (r + t * long)) { lost = true; break; } const w = thick * (1.12 - 0.80 * t), s = Math.min(1, Math.max(0, (t - 0.05) / 0.5));
-      P.push(px, y + thick * (0.12 - 0.50 * s * s * (3 - 2 * s) - 0.75 * Math.max(0, (t - 0.6) / 0.4) ** 1.5 + 0.54 * Math.sin(t * 10 + p2) * Math.min(1, t * 4) * Math.sqrt(1 - t)) + (k ? 0 : 0.5 * r), pz, k ? w : w * 1.5); // its middle, against the ground: up the trunk at first, then more than half in the ground, now and then all but its back, in the end below it
+      P.push(px, y + thick * (0.12 - 0.50 * s * s * (3 - 2 * s) - 0.75 * Math.max(0, (t - 0.6) / 0.4) ** 1.5 + (old ? 0.1 : 0.54) * Math.sin(t * 10 + p2) * Math.min(1, t * 4) * Math.sqrt(1 - t)) + (k ? 0 : 0.5 * r), pz, k ? w : w * 1.5); // its middle, against the ground: up the trunk at first, then more than half in the ground, now and then all but its back, in the end below it
     } if (!lost) put(P);
   }
 }
