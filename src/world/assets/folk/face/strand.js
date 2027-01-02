@@ -6,6 +6,7 @@ import { SLOTS } from '../deform.js';
 import { PLACE, UNIFORMS, ROOM } from './look.js';
 import { HALF } from './light.js';
 import { TURN, PITCH, FLAT, TIGHT } from './curls.js';
+import { CLOSED } from './locks.js';
 export const RINGS = 6; const num = v => v.toFixed(4);
 export const STRAND_VERT = PLACE + /* glsl */`in vec3 position; in uvec4 aI; in vec4 aD, aB, aC, aK, aP; uniform float uPx, uNear; out vec4 vHair; out vec3 vT; flat out vec3 vCol; flat out vec4 vKind; flat out vec3 vP, vQ; // uPx: size of a dot at one metre. aK: light from behind, how glossy, how much hairs of its kind are gathered into fewer and stronger ones from afar, a number of its own. aP, aC.a, aK.x: how much light from the six sides gets to its root, as for the skin there (shade.js)
 void main() {
@@ -24,8 +25,9 @@ export const STRAND_FRAG = /* glsl */`precision highp int; in vec4 vHair; in vec
 void main() {
   if (uHead.z < 0.999 && faded(uFrameNo)) discard; float r = fract(ign(gl_FragCoord.xy, uFrameNo) + vHair.w * 7.31); if (r > vHair.y) discard;
   vec3 N = normalize(vN), T = normalize(vT), V = -normalize(fromCam()), c = vCol * (1.0 - 0.30 * vHair.x * vHair.x) * mix(0.8, 1.1, vHair.z); float brow = step(0.3, vKind.y) * step(0.3, vKind.z) * step(vKind.z, 0.8), lay = mix(0.75, 1.40, vHair.z) * mix(1.0, vKind.y < 0.5 ? 0.25 : 0.45, brow); // towards its tip a hair is out of the shade of the others. Hairs of a brow lie close on the skin: in the sun each of them shone like one that stands alone, and black brows were grey
-  if (uLit.w > 0.5) { vec3 o; if (uLit.w < 1.5) o = c * uLit.rgb * fall(N); else { vec3 dif, spec; hairByRoom(c, N, T, V, mix(0.5, 0.3, vKind.y), min(lay * (0.8 + 0.4 * vHair.w), 1.5), vHair.w - 0.5, dif, spec); o = c * dif + spec;
-      for (int i = 0; i < ${T.LIGHTS + T.LAMPS}; i++) { bool win = i < ${T.LIGHTS}; vec3 E = lt(win ? ${HALF.WIN} + i : ${HALF.LAMP} + i - ${T.LIGHTS}).rgb; if (E.r + E.g + E.b < 1e-7) continue; vec3 L = lt(win ? ${HALF.WAY} + i : ${HALF.TO} + i - ${T.LIGHTS}).xyz; o += E * (smoothstep(0.1, 0.9, open(L)) * pow(max(0.0, -dot(V, L)), 5.0) * 0.5) * sqrt(c); } } // light from behind comes through a single hair
+  float thick = step(abs(vKind.z - ${num(CLOSED)}), 0.02), dark = 1.0 - smoothstep(0.04, 0.20, dot(c, vec3(0.2126, 0.7152, 0.0722))); // locks (locks.js) lie one on the other: of black hair only the topmost strands shine, and no light comes through from behind. As if each of them stood alone, a child had grey hair
+  if (uLit.w > 0.5) { vec3 o; if (uLit.w < 1.5) o = c * uLit.rgb * fall(N); else { vec3 dif, spec; hairByRoom(c, N, T, V, mix(0.5, 0.3, vKind.y), min(lay * (0.8 + 0.4 * vHair.w), 1.5) * (1.0 - 0.52 * thick * dark), vHair.w - 0.5, dif, spec); o = c * dif + spec;
+      for (int i = 0; i < ${T.LIGHTS + T.LAMPS}; i++) { bool win = i < ${T.LIGHTS}; vec3 E = lt(win ? ${HALF.WIN} + i : ${HALF.LAMP} + i - ${T.LIGHTS}).rgb; if (E.r + E.g + E.b < 1e-7) continue; vec3 L = lt(win ? ${HALF.WAY} + i : ${HALF.TO} + i - ${T.LIGHTS}).xyz; o += E * (smoothstep(0.1, 0.9, open(L)) * pow(max(0.0, -dot(V, L)), 5.0) * 0.5) * sqrt(c) * (1.0 - 0.9 * thick * dark); } } // light from behind comes through a single hair
     given(o, c, max(o, vec3(1e-4)), N, 1.0, r); return; }
   // The light pass knows the way of a hair as an angle around the normal, so the normal has to stand across the hair: one that stands off the head would lie along the eye for it, and be black.
   vec3 F = V - T * dot(V, T); N = normalize(N - T * dot(N, T) + 0.3 * F / max(length(F), 0.05)); vec3 X = normalize(abs(N.y) < 0.9 ? vec3(N.z, 0.0, -N.x) : vec3(0.0, -N.z, N.y)), Y = cross(N, X), t = T; float an = atan(dot(t, Y), dot(t, X)) / (2.0 * PI), r2 = fract(r * 13.7 + 0.31);
