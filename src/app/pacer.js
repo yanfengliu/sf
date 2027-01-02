@@ -91,9 +91,12 @@ export class Pacer {
     this.list[n % 48] = ms;
     if (!n || n >= 11 && (n + 1) % 4 === 0) this.gpu = this.percentile(this.list, .4);
   }
+  // A level of quality can fix how many of its pixels a picture has each way (levels.js): then only how often one is drawn follows the card. null: both do again.
+  hold(scale) { if ((this.fixed ?? null) === scale) return; this.fixed = scale; this.rescale(scale ?? 1, performance.now()); }
   // Best [refreshes per frame, resolution scale] whose cost stays below `share` of the time there is. About 60% of a frame's cost follows the number of pixels.
   plan(share, patience = 1) {
     const T = this.refresh, slow = slowest(T);
+    if (this.fixed) { let n = 1; while (n < slow && Math.max(this.cpu, this.gpu) > n * T * share) n++; return [n, this.fixed]; }
     // Native cost estimated from the actual render scale. CPU-only
     // pressure can't be fixed by reducing the number of pixels.
     const full = this.gpu / (.4 + .6 * this.e.scale ** 2);
