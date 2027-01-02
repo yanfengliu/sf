@@ -198,6 +198,8 @@ Four things spoil such a measurement, and each of them did. A picture of fewer t
 
 Needles and scales are airy. grow.js takes a shoot for a solid thing when it counts how open a place in the crown is; for leaves that fits, but pines and cypresses had a quarter of the light of a broadleaf tree in the shade, real ones have a good half. `AIRY` in foliage-specs.js lifts them.
 
+Still open: this holds for light and colour. Broadleaf trees and olives lose part of their leaves between 60 and 110 metres, so their crowns look thinner there than close up; the next step would be to keep the covered area the same.
+
 ### Needles and scales
 
 Sprigs of conifers are photographed about half as large as they are drawn, or a crown would need four times as many. So the photograph shows needles half as long as they grow and twice as many: `brushes()` for a pine, whose twig forks and carries a brush at every end, `frond()` for a redwood, whose sprays are flat, with two rows of needles on every side twig and hanging tips, and finer cords for a cypress. Before, a redwood looked like a fir of whips and the sky stood between them.
