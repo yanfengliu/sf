@@ -34,7 +34,7 @@ Frame: origin −2541.88, −142.31 (middle of the rotunda), turned 99.45°; x r
 - **Exhibition hall.** Same middle of the circle. Inner wall 114.8, cornice at 13.9 to 14.35, parapet 15.3; roof in three strips to 18.05, 19.62 and a ridge of 20.46; outer wall 155.98; ends at ±56.7° with five arches. Doors along the inner wall at 0, ±7.9, ±49.4, ±69.2, ±89.1, ±108.8 m.
 - **Lagoon.** Water at 1.64. Boulders along the rotunda and the colonnades, bank behind them 2.3 to 2.55; a stone kerb along Baker Street, 2.03 to 2.18. Path round the lagoon 4 m wide. The horseshoe path between colonnade and hall lies at 102.9 to 106.1 from the middle of the circle. Two flights of steps to Bay Street: 3.52 to 4.29 (5 risers) and 4.36 to 4.86 (3 risers), 6.2 m wide.
 - **Trees.** 81 trees and 49 bushes, each where the scan shows its crown, with its height and radius (tallest 34 m, behind the north end).
-- **Colours.** From *San Francisco (39226585170)*, *(39226593540)* and *Palace of Fine Arts (16794p)*, each patch against a grey thing in the same light: walls and mouldings warm ochre (red 1.4 to 1.9 times the green, blue 0.73 to 0.9 of it), outer shafts of the rotunda brick red and half as light as the wall, shafts of the colonnades and their boxes greyer than the rotunda, dome nearly white. The lagoon itself is olive: sRGB 70 76 49 where nothing bright is mirrored.
+- **Colours.** From *San Francisco (39226585170)*, *(39226593540)* and *Palace of Fine Arts (16794p)*, each patch against a grey thing in the same light: walls and mouldings warm ochre (red 1.4 to 1.9 times the green, blue 0.73 to 0.9 of it), outer shafts of the rotunda brick red (in the shade red 2.4 to 2.7 times the green; in the morning sun terracotta, about as light as the wall), shafts of the colonnades and their boxes greyer than the rotunda, dome nearly white. The lagoon itself is olive: sRGB 70 76 49 where nothing bright is mirrored.
 
 ### Photographs
 All in `data/raw/photos/landmarks/fine-arts*`, with authors in `credits.json`. By day: *San Francisco (CA, USA), Palace of Fine Arts -- 2022 -- 0906, 0916, 0920* (CC BY-SA 4.0), *San Francisco (38285825651), (26164591557), (27164098178), (39226585170), (40326823054)* (CC BY-SA 2.0), *Palace of Fine Arts. View from north-east, south-east; View of colonnade from north-east, south-east* (CC BY-SA 4.0), *Palace of Fine Arts - March 2018 (1476), (1489), (1551), (1598)* (CC BY-SA 4.0). Reliefs: *Reliefs - Palace of Fine Arts - DSC02444 to DSC02466* (public domain). At night: *Nighttime at the Palace of Fine Arts* (CC BY-SA 4.0), *Rotunda lit* (CC BY-SA 3.0), *View of the Palace of Fine Arts Dome 1, 2* (CC BY-SA 4.0). Hall: *Palace of Fine Arts Theatre @ San Francisco …* (CC BY 2.0), plan of 1915 (CC BY-SA 3.0).
@@ -71,11 +71,11 @@ One jet, 5.0 m high, at palace (−95.2, 68.8), which is (−2458.6, −59.7) in
 | file in `fountain/` | what |
 | --- | --- |
 | `flight.js` | where every drop is at a given second: strands that leave the mouth, tear into clots and beads, sway in the wind, fall; the splash where they land. All of it follows from the second alone, so a film recorded in pieces fits together |
-| `light.js` | the light a clear drop sends on, towards and away from the sun |
+| `light.js` | the light a clear drop sends on, towards and away from the sun; with the sun behind the camera torn water full of bubbles is white, brighter than clear drops would be |
 | `index.js` | `Fountain`: two textures with all drops, drawn as streaks behind and before the stream, the stream itself, mist, the mirror card |
 | `foot.js` | where it comes down: fourteen waves that run out, rings of single drops, foam, water that boils |
 | `lagoon.js` | the lagoon's water from close by: its own share of the ponds' mesh with a material of its own |
-| `drift.js` | leaves and twigs that float |
+| `drift.js` | leaves, twigs and a few feathers that float: small rafts, in loose lines along the wind and heaped along the shore (`LINES` and `heaps` in `place.js`) |
 | `place.js` | what the city loads within 400 m (`near` in `src/world/jets.list.js`); farther off the old streaks stay |
 | `test.mjs` | what must hold without a page: no seam in the clock, height, speed of the waves, the gust on the beat |
 | `stage.js` | the piece alone: `stage.html?asset=../../../regions/marina/fountain/stage&region=marina` |
@@ -83,6 +83,8 @@ One jet, 5.0 m high, at palace (−95.2, 68.8), which is (−2458.6, −59.7) in
 - Another fountain can use it: an entry of `src/world/jets.list.js` gets `jet: { up, mouth, at, wide, breeze, foot, wild }` (height in metres, radius and height of the mouth, width, breeze in m/s, radius of the boil, how wild it is there) and `near`, a module whose `open(engine, fountain)` builds `new Fountain(engine, fountain)`.
 - The clock is the city's, modulo 256 seconds. A gust bends the jet at second 234.4, which is the strong beat of the film's shot.
 - The page draws 2,200 strands of 24 drops and 12,288 drops of the splash, a recording 10,880 and 65,536.
+- In a recording the water of every lake follows six mirrored faces a moment, live two (`seaLight` in `src/engine/sea.js`). With two, far water was a grain of single dots.
+- The film takes the jet at 9:12 on 25 September. Then the sun stands behind the camera and nothing shades the jet; in the evening the south colonnade and the trees before it do, from about 18:30 on.
 
 ## For the film
 - Baker Street at the horseshoe hedge, eye (−2424.5, 3.7, −98.8) towards (−2541.9, 24, −142.3): gunnera in front, the rotunda in the water, sun from the left until noon.

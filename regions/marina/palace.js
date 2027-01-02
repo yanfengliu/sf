@@ -17,7 +17,7 @@ plain('pfaCast', 'stone', { weather: [0.26, 0.34, 0.2, 0.75], more: [0, 0, 0, 0.
 plain('pfaCarved', 'stone', { weather: [0.26, 0.2, 0.26, 0.75], more: [0, 0, 0, 0.35, ...UPPER], fine: { ...AGED, soot: 0.95, grow: 0.9 } });
 plain('pfaShaft', 'stone', { joint: [0, 2.75, 0.016, 0.36], weather: [0.34, 0.36, 0.18, 0.75], more: [0, 0.05, 0, 0.42, 25.0, 3.0, 17.6, 2.4], fine: { ...AGED, soot: 0.4, grow: 0.5, foot: [3.0, 1.3] } });
 plain('pfaDome', 'stone', { joint: [1, 0, 0.010, 0.16], weather: [0.16, 0.28, 0.1, 0.2], fine: { ...AGED, pit: 0.2, soot: 0.3, grow: 0.5 } });
-export const C = { wall: 0xb58d60, cast: 0xb68b5c, light: 0xbf9a6c, dark: 0x7b5c3a, base: 0xab865a, red: 0x8e4a38, leaf: 0xb8925f, dome: 0xefe6d2, box: 0xb29d7f, flash: 0xc9c3b2, panel: 0xe2d2ae, rib: 0xc08a48, stucco: 0xc2a27c, soil: 0x4d4632 };
+export const C = { wall: 0xb58d60, cast: 0xb68b5c, light: 0xbf9a6c, dark: 0x7b5c3a, base: 0xab865a, red: 0x9a5637, leaf: 0xb8925f, dome: 0xefe6d2, box: 0xb29d7f, flash: 0xc9c3b2, panel: 0xe2d2ae, rib: 0xc08a48, stucco: 0xc2a27c, soil: 0x4d4632 };
 export const S = STY;
 
 // ---- small things that repeat ----
