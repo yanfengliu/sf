@@ -221,7 +221,7 @@ export function grow(D, box, hand = null, yard = null) {
   thresholds?.fit(px, pz, used, ly, wy);
   // ---- corners as the material wants them
   const O = new Out(), acc = [0, 1, 2, 3, 4, 5].map(() => new Float32Array(np * 3)), yOf = [ry, wy, ly, wy, wy, wy], road = new Map(), other = [null, 0, 0, 0, 0, 0].map(q => q === 0 ? new Int32Array(np).fill(-1) : null);
-  const inJ = (x, z) => { let k = 0; for (const j of J) { const dx = j.x - x, dz = j.z - z, r = j.r + 6; if (dx * dx + dz * dz < r * r) k = Math.max(k, 1 - ease(j.r, r, Math.hypot(dx, dz))); } return k; };
+  const inJ = (x, z) => { let k = 0; for (const j of J) { const dx = j.x - x, dz = j.z - z, r = j.r + 24; if (dx * dx + dz * dz < r * r) k = Math.max(k, Math.min(1, (r - Math.hypot(dx, dz)) / 24)); } return k; }; // 1 in a junction, 0 from 24 metres before it
   // A bare road edge can share an endpoint with a curb, for example
   // where a service lane meets the pavement. The lip tapers to nothing
   // at the joint. Insetting just the lot there leaves an unfilled wedge.

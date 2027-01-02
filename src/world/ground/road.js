@@ -4,6 +4,7 @@
 
 // Noise with its slope in one look at the picture of chance numbers (engine/common.js): x the value, yz how it rises.
 export const SLOPES = /* glsl */`
+vec2 chanced(vec2 i) { return texelFetch(tNoise, ivec2(i) & 255, 0).xw; } // two chance numbers for a square of any grid, from the picture of them: the driver copies every function to every place where it is called, and working them out takes it four times as long
 vec3 vrise(vec2 p) { vec2 i = floor(p), f = p - i, u = f * f * (3.0 - 2.0 * f), d = 6.0 * f * (1.0 - f); vec4 c = texelFetch(tNoise, ivec2(i) & 255, 0); vec2 a = mix(c.xz, c.yw, u.x); return vec3(mix(a.x, a.y, u.y), d.x * mix(c.y - c.x, c.w - c.z, u.y), d.y * (a.y - a.x)); }
 `;
 
@@ -19,11 +20,11 @@ export const LINED = /* glsl */`
   if (lined && px < 0.14) {
     vec3 e, on, seal, wide; float i0, i1, i2;
     if (slabs) {
-      i0 = floor(rd.y / 6.1 + 0.5); i1 = floor(rd.x / 3.35 + 0.5); vec2 q = floor(rd / vec2(3.35, 6.1)), h = hash22(q + 11.0), v = rd - (q + 0.5) * vec2(3.35, 6.1); i2 = q.x + q.y * 7.0;
+      i0 = floor(rd.y / 6.1 + 0.5); i1 = floor(rd.x / 3.35 + 0.5); vec2 q = floor(rd / vec2(3.35, 6.1)), h = chanced(q + 11.0), v = rd - (q + 0.5) * vec2(3.35, 6.1); i2 = q.x + q.y * 7.0;
       e = vec3(rd.y - i0 * 6.1 + bend.y * 0.010, (inG ? abs(rd.x) - 3.35 : rd.x - i1 * 3.35) + bend.x * 0.010, v.y - (h.x - 0.5) * 2.2 - (h.y - 0.5) * 0.9 * v.x - 0.70 * (vnoise(vec2(rd.x * 0.8, i2)) - 0.5) - 0.20 * (vnoise(vec2(rd.x * 2.9, i2 + 5.0)) - 0.5) + bend.y * 0.060);
       on = vec3(1.0, lat > 90.0 ? 0.0 : 1.0, step(0.62, fract(h.x * 7.3 + h.y * 3.1))); seal = vec3(smoothstep(0.30, 0.42, vnoise(vec2(rd.x * 0.9, i0 * 5.1))), smoothstep(0.30, 0.42, vnoise(vec2(rd.y * 0.45, i1 * 5.1 + 40.0))), step(0.45, h.y)); wide = vec3(0.35, 0.35, 1.0);
     } else {
-      i0 = floor(rd.y / 5.3); float j0 = floor(rd.x / 9.4 + 0.5), s1 = rd.x + lanes2, mid0 = rd.x - j0 * 9.4; vec2 h = hash22(vec2(i0 + 17.0, j0 * 7.0 + 3.0)); i1 = floor(s1 / 3.3 + 0.5); i2 = floor(s1 / 1.65);
+      i0 = floor(rd.y / 5.3); float j0 = floor(rd.x / 9.4 + 0.5), s1 = rd.x + lanes2, mid0 = rd.x - j0 * 9.4; vec2 h = chanced(vec2(i0 + 17.0, j0 * 7.0 + 3.0)); i1 = floor(s1 / 3.3 + 0.5); i2 = floor(s1 / 1.65);
       e = vec3(rd.y - (i0 + 0.22 + 0.56 * h.x) * 5.3 - 0.95 * (vnoise(vec2(rd.x * 0.55, i0 * 7.3 + j0)) - 0.5) - 0.24 * (vnoise(vec2(rd.x * 2.3, i0 * 3.1 + 9.0)) - 0.5) - (h.y - 0.5) * 0.30 * mid0 + bend.y * 0.055,
         s1 - i1 * 3.3 + 0.07 * (vnoise(vec2(rd.y * 0.31, i1 * 9.1)) - 0.5) + bend.x * 0.022, s1 - (i2 + 0.5) * 1.65 - 0.62 * (vnoise(vec2(rd.y * 0.27, i2 * 7.7)) - 0.5) - 0.18 * (vnoise(vec2(rd.y * 1.7, i2 * 3.3)) - 0.5) + bend.x * 0.055);
       on = vec3(smoothstep(0.40, 0.58, vnoise(vec2(rd.x * 0.40 + h.y * 50.0, i0 * 5.7))) * smoothstep(4.7, 4.0, abs(mid0)), smoothstep(0.42, 0.60, vnoise(vec2(rd.y * 0.13, i1 * 5.3 + 3.0))), smoothstep(0.63, 0.73, vnoise(vec2(rd.y * 0.094 + 30.0, i2 * 4.9)))) * aged;
@@ -38,10 +39,10 @@ export const LINED = /* glsl */`
 
 // What traffic has made of it. ab: metres from the middle of the lane, plus 1.65. run: how much of this there is here.
 export const DRIVEN = /* glsl */`
-      float run = lat > 90.0 ? 0.0 : 1.0 - 0.8 * jn, off = abs(ab - 1.65), drag = vnoise(vec2(rd.x * 1.3, rd.y * 0.09 + 3.0)), wheel = exp(-sq((off - 0.80) / 0.31)) * (0.50 + 0.80 * drag) * run, crown = exp(-sq(off / 0.45)) * run, wait = smoothstep(0.0, 0.45, jn) * smoothstep(1.0, 0.72, jn), side = lat < 0.0 ? 7.0 : 31.0;
-      float drip = smoothstep(0.34, 0.74, 0.62 * vnoise(vec2(rd.x * 1.9, rd.y * 0.21)) + 0.38 * n2) * crown * (0.30 + 0.70 * wait); c *= 1.0 - 0.15 * wheel + 0.055 * crown * (1.0 - wait) - 0.34 * drip; rough -= 0.10 * wheel + 0.08 * drip; float slick = 0.45 * wheel;
+      float run = lat > 90.0 ? 0.0 : 1.0 - 0.8 * jn, off = abs(ab - 1.65), drag = vnoise(vec2(rd.x * 9.0, rd.y * 0.055 + 3.0)), wheel = exp(-sq((off - 0.80) / 0.31)) * (0.74 + 0.40 * drag) * run, crown = exp(-sq(off / 0.45)) * run, wait = ahead < 90.0 ? smoothstep(23.0, 9.0, ahead) * smoothstep(1.5, 5.0, ahead) : smoothstep(0.0, 0.45, jn) * smoothstep(1.0, 0.72, jn), side = lat < 0.0 ? 7.0 : 31.0;
+      float drip = smoothstep(0.34, 0.74, 0.50 * vnoise(vec2(rd.x * 3.1, rd.y * 0.075)) + 0.28 * vnoise(vec2(rd.x * 11.0, rd.y * 0.30)) + 0.22 * n3) * crown * (0.30 + 0.70 * wait); c *= 1.0 - 0.21 * wheel + 0.075 * crown * (1.0 - wait) - 0.15 * crown * wait * (0.6 + 0.8 * n1) - 0.36 * drip; rough -= 0.10 * wheel + 0.08 * drip; float slick = 0.45 * wheel;
       // Where cars stand for the night: one dark place under each engine, some old and pale, some fresh, and drops around it.
-      float stand = smoothstep(2.6, 2.0, dc) * smoothstep(0.30, 0.60, dc) * (1.0 - jn), bi = floor(rd.y / 6.3); vec2 bh = hash22(vec2(bi, side)), bo = vec2(dc - 1.22 - 0.30 * (bh.y - 0.5), (rd.y - (bi + 0.30 + 0.40 * bh.x) * 6.3) * 0.72); float bd = length(bo) + 0.24 * (n3 - 0.5) + 0.10 * (n4 - 0.5), br = 0.13 + 0.30 * fract(bh.y * 9.7), much = smoothstep(0.30, 1.0, fract(bh.x * 7.7 + bh.y * 3.1)), pool = stand * much * (0.55 * smoothstep(br * 1.5, br * 0.4, bd) + 0.45 * smoothstep(br * 0.6, br * 0.1, bd));
+      float stand = smoothstep(2.6, 2.0, dc) * smoothstep(0.30, 0.60, dc) * (1.0 - jn), bi = floor(rd.y / 6.3); vec2 bh = chanced(vec2(bi, side)), bo = vec2(dc - 1.22 - 0.30 * (bh.y - 0.5), (rd.y - (bi + 0.30 + 0.40 * bh.x) * 6.3) * 0.72); float bd = length(bo) + 0.24 * (n3 - 0.5) + 0.10 * (n4 - 0.5), br = 0.13 + 0.30 * fract(bh.y * 9.7), much = smoothstep(0.30, 1.0, fract(bh.x * 7.7 + bh.y * 3.1)), pool = stand * much * (0.55 * smoothstep(br * 1.5, br * 0.4, bd) + 0.45 * smoothstep(br * 0.6, br * 0.1, bd));
       float dr = 0.007 + 0.034 * spot.z * spot.z, drop = smoothstep(dr, dr * 0.3, spot.x + (n4 - 0.5) * 0.022) * step(0.965 - 0.45 * max(stand * smoothstep(1.1, 0.3, bd) * much, drip), spot.w) * sat(1.4 - px * 40.0); pool = max(pool, drop * (0.35 + 0.5 * fract(spot.w * 37.0))); c *= 1.0 - 0.62 * pool; rough -= 0.16 * pool;
 `;
 
