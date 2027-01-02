@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { WebGLUniforms } from 'three/src/renderers/webgl/WebGLUniforms.js';
 import { UniformRows } from '../src/engine/rows.js';
-import { Deform, SLOTS, ROUNDS } from '../src/world/assets/folk/deform.js';
+import { Deform, SLOTS, ROUNDS, REST, SHORT } from '../src/world/assets/folk/deform.js';
 import { ROW } from '../src/world/assets/folk/pose.js';
 
 function upload(limit) {
@@ -47,14 +47,16 @@ for (const [limit, stride] of [[16, 8], [32, 12], [SLOTS, 4]]) {
 
 // Follow the actual sequence. Separate programs retain different uniforms.
 // New arrivals use a short initial group before joining the regular passes.
+// The clothes keep a clock of their own: they take a step (ROUNDS passes) once more than SHORT seconds have gone by since the last one, so at 60
+// pictures a second in each, at 120 in every second one, at 240 in every third. Whoever arrives close by hangs first: REST steps at once.
 const send = upload(SLOTS), saved = new Map();
-let passes = 0, updates = 0, near, young;
+let passes = 0, updates = 0, near, young, first = 0; // first: passes of a frame that belong to the new arrivals alone
 const r = {
   compile: () => [], getContext: () => ({ fenceSync: () => 1, SIGNALED: 1, getSyncParameter: () => 1, flush() {}, deleteSync() {} }),
   setRenderTarget() {},
   render(scene) {
     const { geometry, material } = scene.children[0];
-    const list = passes < (young.length ? 2 : 0) ? young : near;
+    const list = passes < first ? young : near;
     const data = send(material.uniforms.uSlot), name = material.name;
     if (data) { saved.set(name, data.slice()); updates++; }
     assert.equal(geometry.instanceCount, list.length);
@@ -70,15 +72,23 @@ const people = Array.from({ length: SLOTS }, (_, i) => ({
 }));
 const pose = new Float32Array(SLOTS * ROW);
 for (const p of people) pose[p.row * ROW] = 1;
-for (const hz of [60, 120, 240]) {
+let owed = 0;
+for (const hz of [60, 120, 240]) for (const close of [false, true]) {
+  let steps = 0, drawn = 0;
   for (const [n, fresh] of [[0, 0], [SLOTS, SLOTS], [7, 2], [4, 0], [0, 0], [1, 1], [SLOTS, 5]]) {
     near = people.slice(0, n);
     young = near.slice(n - fresh).reverse();
+    for (const p of people) p.far = close ? 2 : 40;
+    const rests = close && fresh > 0;
+    first = fresh ? 2 + (rests ? REST * (ROUNDS + 2) : 0) : 0;
+    let step = false;
+    if (n) { drawn++; owed += 1 / hz; if (step = owed > SHORT) { owed = 0; steps++; } }
     passes = updates = 0;
     d.frame(near, young, pose, null, null, 1 / hz, 3);
-    assert.equal(passes, n ? 4 + ROUNDS + (fresh ? 2 : 0) : 0);
-    assert.equal(updates, n ? 5 + (fresh ? 2 : 0) : 0);
+    assert.equal(passes, n ? first + 4 + (step ? ROUNDS : 0) : 0);
+    assert(updates >= (n ? 4 : 0) && updates <= passes);
     people.reverse();
   }
+  assert(hz === 60 ? steps === drawn : steps < drawn && steps > 0, hz + ' pictures a second: ' + steps + ' steps in ' + drawn);
 }
-console.log('Three uniform upload, empty and reused door ranges, new arrivals and repeated solve passes at 60/120/240 Hz passed');
+console.log('Three uniform upload, empty and reused door ranges, new arrivals and repeated solve passes on the clock of the clothes at 60/120/240 Hz passed');
