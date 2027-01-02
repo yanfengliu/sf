@@ -1,5 +1,5 @@
 // Surfaces with a drawn outline (courts, playgrounds, pools) as yard.bin keeps them, and whether a place lies on one.
-import { FINE, TURN } from './yards.js'; import { PATH } from './facts.js';
+import { FINE, TURN } from './yards.js'; import { LINE, PATH, lines } from './facts.js';
 // The outlines of a yard.bin: { look, rings, x0, z0, x1, z1 }.
 export function coats(Y, [x0, z0]) { const out = []; let o = 0; if (Y.on) for (let i = 0; i < Y.on.length; i++) { const r = []; for (let k = 0; k < Y.on[i]; k++, o += 2) r.push([x0 + Y.op[o] / FINE, z0 + Y.op[o + 1] / FINE]); if (Y.ok[i]) { const X = r.map(p => p[0]), Z = r.map(p => p[1]); out.push({ look: Y.ok[i], rings: [r], x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Z), z1: Math.max(...Z) }); } else out[out.length - 1]?.rings.push(r); }
   if (Y.football) infield(Y, out);
@@ -49,5 +49,6 @@ const strip = (x, z, dx, dz, from, to, h, look = 0) => { const r = [[from, -h], 
 // The slabs from the curb to the garages and the paths through parks and over hills, as flat.js lays them: nothing grows on them. Trodden earth is frayed at its edges, there the grass reaches in a little.
 export function slabs(D) { const out = []; if (D.dw) for (let i = 0; i < D.dw.length; i++) { const vx = D.dq[i * 2], vz = D.dq[i * 2 + 1], l = Math.hypot(vx, vz); if (l > 1) out.push(strip(D.dp[i * 2], D.dp[i * 2 + 1], vx / l, vz / l, 0, l, Math.min(D.dw[i] / 20, 2.6) + 0.1)); }
   if (D.pn) for (let i = 0, o = 0; i < D.pn.length; o += D.pn[i++]) { const k = D.pa[i * 4], hw = D.pa[i * 4 + 2] / 20; if (k !== PATH.STEPS) for (let j = o + 1; j < o + D.pn[i]; j++) { const x = D.pp[j * 2 - 2], z = D.pp[j * 2 - 1], vx = D.pp[j * 2] - x, vz = D.pp[j * 2 + 1] - z, l = Math.hypot(vx, vz); if (l > 0.05) out.push(strip(x, z, vx / l, vz / l, -hw * 0.3, l + hw * 0.3, k === PATH.EARTH ? Math.max(hw - 0.25, 0.15) : hw)); } }
+  if (D.ln) lines(D.lp, D.ln, (p, i) => { if (D.lk[i] === LINE.WALL) for (let j = 1; j < p.length; j++) { const [x, z] = p[j - 1], vx = p[j][0] - x, vz = p[j][1] - z, l = Math.hypot(vx, vz); if (l > 0.05) out.push(strip(x, z, vx / l, vz / l, -0.15, l + 0.15, 0.17)); } }); // the top of a retaining wall is level with the lawn behind it
   return out; }
 export function within(c, x, z) { if (x < c.x0 || x > c.x1 || z < c.z0 || z > c.z1) return false; let q = false; for (const r of c.rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i], [d, e] = r[j]; if ((b > z) !== (e > z) && x < (d - a) * (z - b) / (e - b) + a) q = !q; } return q; }
