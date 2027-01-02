@@ -27,10 +27,12 @@ export const DIALS = {
   lift: [0, false, 0, 1], // brings up what is much darker: 0.25 in a room, 0.15 at dusk
   crisp: [0, false, 0, 1], // how much of the finest maps of the sun's shade a wide picture gets for what passes within a few metres of the lens: washing, leaves, a hand. Two more maps are drawn with every picture meanwhile
   shade: [1, false, 0.5, 4], // how far the widest map of the sun's shade reaches, in times of its usual 520 metres to every side. Beyond it only what is a solid body throws shade: a bridge over water needs more
+  mist: [0, false, 0, 1], // 1: the fog in the Golden Gate is worked out anew for a recording, at full size, with its own stream round cliffs and towers and light that goes deep into it (engine/fog/film.js); it takes about 300 MB on the card and some seconds for every picture. Stands for a whole shot
   air: [0, false, -1e4, 1e4], // seconds of wind on top of the clock: how far the high clouds and the fog have moved on, for when hours pass in seconds
   speed: [1, true, 1e-3, 600], // of time: 0.05 is slow motion, 60 lets a minute pass in a second
   hour: [null, false, -24, 48], // where the sun stands. Left out, it goes along with the city's own time
   sun: [null, false, 1, 366], // the day of the year whose sun stands in the sky, where it is not the film's own day: on day 112 it goes down behind the southern tower of the Golden Gate Bridge. People, timetables and the moon keep their day
+  rays: [null, false, 0, 1], // 1: light that bounces, the true shade of the sun and mirror images of what really stands around, worked out by rays (engine/rays/film.js, docs/work/rays.md). Only finished pictures have it, and a shot takes some ten seconds longer to get ready. Left out, what the whole film says (rays beside samples), 0 without a word
   shutter: [null, false, 0, 360], // degrees: 180 is what films use, 0 freezes every movement
 };
 export const SENSOR = 36; // millimetres across
@@ -105,7 +107,7 @@ export function shotOf(shot, film = {}, ground = () => 0, take = null, start = 0
 // The whole film: its shots with their beginnings.
 export function filmOf(film, ground) {
   const take = film.camera ? lead(film.camera, ground, film.flow !== false, false, k => film[k], 'the film', true) : null, shots = []; let t = 0, since = 0; for (const s of film.shots ?? []) { const q = shotOf(s, film, ground, take, t); q.start = t; q.since = since; t += q.length; since += q.world(q.length); shots.push(q); } if (!shots.length) throw new Error('the film has no shots'); const [w, h] = film.size ?? [1920, 1080];
-  return { film, take, shots, length: t, size: [w, h], aspect: w / h, fps: film.fps ?? 60, samples: film.samples ?? 16, shutter: film.shutter ?? 180, at(t) { let q = this.shots[0]; for (const s of this.shots) if (t >= s.start - 1e-9) q = s; return q; }, world(t) { const q = this.at(t); return q.since + q.world(t - q.start); } }; // world: seconds that have passed in the city since the film began, whatever hour its chapters are
+  return { film, take, shots, length: t, size: [w, h], aspect: w / h, fps: film.fps ?? 60, samples: film.samples ?? 16, shutter: film.shutter ?? 180, rays: film.rays ?? 0, at(t) { let q = this.shots[0]; for (const s of this.shots) if (t >= s.start - 1e-9) q = s; return q; }, world(t) { const q = this.at(t); return q.since + q.world(t - q.start); } }; // world: seconds that have passed in the city since the film began, whatever hour its chapters are
 }
 export const CLOCK = 1000; // where the city's clock stands when a film of one take begins, so that waves, leaves and flags are the same in every take
 // The second of the film at which w seconds have passed in the city: world() the other way round.
@@ -138,7 +140,7 @@ const gcd = (a, b) => b ? gcd(b, a % b) : a;
 // grade: { ev, contrast, colour, cool, steady }, how the whole film is printed on top of that: stops brighter, times as much contrast and strength of colours, how far the camera goes along with the colour of the light (1: as it usually does, 0: not at all, evening sun stays as warm as it is), and how far contrast and colours stay those of full daylight where there is less light (0: a room looks flatter and paler, as an eye sees it, 1: as in the street).
 // mark: changes with whatever the light may depend on, not with the size and number of the pictures, how long the shutter is open or how the film is printed.
 // finer: in a finished recording houses, roofs and walls count as so many times as near, so their closer versions stand from so much farther away. One picture costs more then, which a film that is only played could not afford
-export const mark = ({ light, grade, name, size, fps, samples, finer, ...film }) => { let h = 2166136261; const s = JSON.stringify(film, (k, v) => k === 'shutter' ? undefined : v); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
+export const mark = ({ light, grade, name, size, fps, samples, finer, rays, ...film }) => { let h = 2166136261; const s = JSON.stringify(film, (k, v) => k === 'shutter' || k === 'rays' ? undefined : v); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
 const DAY = [2, 1.03]; // contrast and strength of colours of the picture in full daylight (src/engine/renderer.js)
 export function irisOf(film) {
   const V = film.light?.V, { ev = 0, contrast = 1, colour = 1, cool = 1, steady = 0 } = film.grade ?? {}, print = ([e, c, s, ...gains]) => [e + ev, (c + (DAY[0] - c) * steady) * contrast, (s + (DAY[1] - s) * steady) * colour, ...gains.map(g => g ** cool)]; if (!V?.length) return null; return film.grade ? t => print(at(t)) : at; function at(t) { let a = 0, b = V.length - 1; if (t <= V[a][0]) return V[a].slice(1); if (t >= V[b][0]) return V[b].slice(1); while (b - a > 1) { const m = a + b >> 1; if (V[m][0] <= t) a = m; else b = m; } const k = (t - V[a][0]) / (V[b][0] - V[a][0]); return V[a].slice(1).map((v, i) => v + (V[b][i + 1] - v) * k); }

@@ -45,9 +45,9 @@ export async function until(sf, cue, due, { most = 1500, say = () => {} } = {}) 
 // ---- what a shot puts on the stage itself
 export class Stage {
   constructor(sf, q, ground) {
-    Object.assign(this, { sf, q, words: [], people: [], fog: [], ground });
+    Object.assign(this, { sf, q, words: [], people: [], fog: [], lamps: [], ground });
     for (const e of q.events) {
-      if (e.say !== undefined) this.words.push({ until: e.t + (e.for ?? 4), size: 1, place: 'bottom', ...e }); else if (e.fog !== undefined) this.fog.push(e); else if (e.person) this.enter(e); else if (e.people) for (const p of e.people) this.enter({ t: e.t, person: p }); else if (typeof e.run !== 'function') throw new Error(`shot "${q.shot.name ?? ''}": nobody knows what to do at second ${e.t}`);
+      if (e.say !== undefined) this.words.push({ until: e.t + (e.for ?? 4), size: 1, place: 'bottom', ...e }); else if (e.fog !== undefined) this.fog.push(e); else if (e.lamps !== undefined) this.lamps.push(e); else if (e.person) this.enter(e); else if (e.people) for (const p of e.people) this.enter({ t: e.t, person: p }); else if (typeof e.run !== 'function') throw new Error(`shot "${q.shot.name ?? ''}": nobody knows what to do at second ${e.t}`);
     } this.done = new Set();
   }
   // Somebody of ours: stands there and does something (`does`: idle, talk, photo, wave ..., as in assets/folk/reel.js), or walks along `walk`, [[x, z], ...], from second t on.
@@ -59,11 +59,12 @@ export class Stage {
   update(s, dt) {
     for (const p of this.people) if (!p.it && s >= p.t) p.it = p.make(); for (const e of this.q.events) if (typeof e.run === 'function' && s >= e.t && !this.done.has(e)) { this.done.add(e); e.run(this.sf, s); }
     if (this.fog.length) { let k = this.first ??= this.now(); for (const f of this.fog) { if (f.t > s) break; k += (f.fog - k) * soft(clamp((s - f.t) / max(0.01, f.over ?? 5), 0, 1)); } this.cover(k); } void dt;
+    if (this.lamps.length) { let k = 0; for (const l of this.lamps) { if (l.t > s) break; k += (l.lamps - k) * clamp((s - l.t) / max(0.01, l.over ?? 2), 0, 1); } this.sf.engine.early = k; } // the lamps of the city are so many degrees of sun ahead: each has its own moment, so they come on one after the other while the sky stays as it is
   }
   // How far the fog has come: 0 it stays out over the ocean, 0.1 to 0.3 as on most days of June, 0.5 it lies on the Golden Gate, the Richmond and the Marina, 1 only hills and towers look out.
   now() { return ((this.sf.fog?.u.uFog.value.x ?? 1500) - 300) / 9200; }
   cover(k) { const f = this.sf.fog, m = 300 + 9200 * k; if (!f) return; f.let(m); f.u.uFog.value.x = m; /* let() moves in steps, the front itself glides */ this.foggy = true; }
-  leave() { const C = this.sf.dress?.people; for (const p of this.people) if (p.it) C.remove(p.it); this.people = []; if (this.foggy) this.sf.fog?.clock(this.sf.time); }
+  leave() { const C = this.sf.dress?.people; for (const p of this.people) if (p.it) C.remove(p.it); this.people = []; if (this.lamps.length) this.sf.engine.early = 0; if (this.foggy) this.sf.fog?.clock(this.sf.time); }
 }
 
 // Words and fades, painted over the finished picture. w, h: size of the picture. Returns whether there is anything to paint.
