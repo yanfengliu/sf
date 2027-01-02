@@ -16,9 +16,9 @@ const cents = c => 2 ** (c / 1200);
 export function zheng(out, at, m, v, o = {}) {
   const f = hz(m), d = dice(`z${at}.${m}`), hard = 0.35 + 0.65 * v, low = clamp(4.4 * (440 / f) ** 0.55, 1.5, 7), len = (o.len ?? 4) * SIX / RATE, dur = o.st ? 0.5 : min(low * 1.1, len + 1.5), late = o.up ? 0.045 : 0.012, take = o.up ? 0.085 : 0.05, from = -100 * (o.up ?? o.in ?? 0), sway = o.vib ?? 0;
   const bend = t => cents(from * (1 - ease((t - late) / take)) + 7 * v * exp(-t / 0.035) + sway * 26 * ease((t - 0.16) / 0.2) * (0.5 - 0.5 * cos(TAU * 5.4 * (t - 0.16))));
-  const y = string(f, v, dur, { at: 0.105 + 0.02 * ((m * 7) % 5) / 5, stiff: 1.1e-4 * (f / 440) ** 0.6, low: o.st ? 0.22 : low, high: 1.5, knee: 3300, steep: 1.4, edge: 2600 + 8200 * hard ** 1.6, hold: o.st ? 0.07 : len + 0.12, damp: o.st ? 0.07 : 0.75, rise: 0.00035, slow: 0.3, bend: from || sway || v > 0.3 ? bend : null });
+  const y = string(f, v, dur, { at: 0.105 + 0.02 * ((m * 7) % 5) / 5, stiff: 1.1e-4 * (f / 440) ** 0.6, low: o.st ? 0.22 : low, high: 2.1, knee: 3300, steep: 1.4, edge: 3400 + 9600 * hard ** 1.6, hold: o.st ? 0.07 : len + 0.12, damp: o.st ? 0.07 : 0.75, rise: 0.00035, slow: 0.3, bend: from || sway || v > 0.3 ? bend : null });
   // the nail: it scratches along the winding for two milliseconds and lets go
-  { const k = secs(0.012), q = product(white(k, d), pluck(k, 0.0008, 0.0016)), lo = band(q, 2900, 0.9), hi = band(q, 6400, 1.1); for (let i = 0; i < k; i++) y[i] += (lo[i] * 0.10 + hi[i] * 0.075) * hard * hard; }
+  { const k = secs(0.012), q = product(white(k, d), pluck(k, 0.0008, 0.0016)), lo = band(q, 2900, 0.9), hi = band(q, 6400, 1.1); for (let i = 0; i < k; i++) y[i] += (lo[i] * 0.13 + hi[i] * 0.12) * hard * hard; }
   return put(out, y, at, 1, clamp((m - 74) / 30, -0.35, 0.35));
 }
 // The box: its lowest tones as measured on such instruments (air and board between 90 and 700 hertz), above that a dense field, and the knock when a nail pulls

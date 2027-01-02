@@ -6,19 +6,21 @@ export const TITLE = 'Out of the kitchen window';
 // What the film shows, and since which bar
 export const PLACES = [[1, 'the flat'], [7, 'out of the window'], [9, 'cable car'], [12, 'high-rise'], [14, 'Steiner Street'], [17, 'zoo'], [20, 'de Young'], [22, 'Lands End'], [25, 'Palace of Fine Arts'], [28, 'Legion of Honor'], [30, 'Golden Gate']];
 
-// Harmony. Each row: where in the bar, name, what the electric piano takes, what the left guitar takes, what the right guitar picks (low, middle, high)
+// Harmony. Each row: what the electric piano takes, what the left guitar takes, what the right guitar picks (low, middle, high).
+// The tune has D in every bar, so no chord keeps a C# under it for long: the fourth hangs over A until the tune has gone past, then it falls (bars 10 and 26); the chords on F# are open; on D and F the sixth stands for the seventh.
 const H = {
-  G: ['B3 D4 F#4 A4', 'F#4 B4 D5', 'D4 G4 B4'], A13: ['G3 C#4 F#4 B4', 'G4 C#5 F#5', 'E4 G4 C#5'], 'F#m': ['A3 C#4 E4 B4', 'A4 C#5 E5', 'C#4 F#4 A4'], Bm: ['A3 C#4 D4 F#4', 'A4 D5 F#5', 'D4 F#4 A4'], Asus: ['G3 B3 D4 F#4', 'G4 B4 D5', 'D4 G4 B4'], D: ['F#3 A3 C#4 E4', 'F#4 A4 E5', 'C#4 F#4 A4'], D9: ['F#3 C4 E4 A4', 'F#4 C5 E5', 'C4 F#4 A4'],
-  E9: ['G#3 B3 D4 F#4', 'G#4 D5 F#5', 'D4 G#4 B4'], G2: ['A3 B3 D4 F#4', 'F#4 B4 D5', 'D4 G4 B4'], 'F#m2': ['A3 C#4 E4 A4', 'E4 A4 C#5', 'C#4 F#4 A4'], Bm2: ['A3 B3 D4 F#4', 'F#4 A4 D5', 'D4 F#4 A4'], Em: ['G3 B3 D4 F#4', 'G4 B4 D5', 'D4 G4 B4'], A2: ['G3 B3 C#4 F#4', 'G4 C#5 F#5', 'E4 G4 C#5'], G13: ['F3 B3 E4 A4', 'F4 B4 E5', 'B3 F4 A4'],
-  F: ['A3 C4 E4 G4', 'E4 A4 C5', 'C4 F4 A4'], Bb: ['A3 C4 D4 F4', 'F4 A4 D5', 'D4 F4 A4'], C: ['A3 D4 E4 G4', 'E4 A4 D5', 'D4 G4 A4'], Dsus: ['G3 C4 E4 A4', 'G4 C5 E5', 'C4 G4 A4'], B9: ['A3 C#4 D#4 F#4', 'A4 D#5 F#5', 'D#4 A4 B4'], Gm: ['Bb3 D4 F4 A4', 'F4 Bb4 D5', 'D4 F4 Bb4'], C13: ['Bb3 D4 E4 A4', 'E4 Bb4 D5', 'D4 E4 Bb4'], Dmaj: ['A3 C#4 E4 F#4', 'F#4 C#5 E5', 'C#4 F#4 A4'], end: ['F#3 A3 B3 E4 A4', 'F#4 B4 E5', 'D4 F#4 A4'],
+  G: ['B3 D4 F#4 A4', 'F#4 B4 D5', 'D4 F#4 B4'], Asus: ['G3 B3 D4 F#4', 'E4 B4 D5', 'D4 A4 B4'], A13: ['G3 C#4 F#4 B4', 'E4 A4 C#5', 'E4 A4 C#5'], A2: ['G3 B3 C#4 F#4', 'E4 A4 C#5', 'E4 A4 C#5'], 'F#m': ['A3 B3 E4 F#4', 'A4 B4 E5', 'E4 F#4 A4'], Bm: ['A3 D4 E4 F#4', 'A4 D5 F#5', 'D4 F#4 A4'], D6: ['F#3 B3 E4 A4', 'F#4 B4 E5', 'D4 F#4 A4'], D9: ['F#3 C4 E4 A4', 'F#4 C5 E5', 'C4 F#4 A4'],
+  E9: ['G#3 B3 D4 F#4', 'G#4 D5 F#5', 'D4 G#4 B4'], G2: ['A3 B3 D4 F#4', 'F#4 B4 D5', 'D4 F#4 B4'], 'F#m2': ['A3 C#4 E4 A4', 'E4 A4 C#5', 'C#4 F#4 A4'], Bm2: ['A3 B3 D4 F#4', 'F#4 A4 D5', 'D4 F#4 A4'], Em: ['G3 B3 D4 F#4', 'B4 D5 F#5', 'D4 F#4 B4'], G13: ['F3 B3 E4 A4', 'F4 B4 E5', 'B3 F4 A4'], G9: ['F3 A3 B3 D4', 'F4 B4 D5', 'B3 F4 A4'],
+  F: ['A3 C4 D4 G4', 'F4 A4 D5', 'C4 F4 A4'], Bb: ['A3 C4 D4 F4', 'F4 A4 D5', 'D4 F4 A4'], C: ['A3 D4 E4 G4', 'E4 A4 D5', 'D4 G4 A4'], Dsus: ['G3 C4 E4 A4', 'G4 C5 E5', 'C4 G4 A4'], B9: ['A3 C#4 D#4 F#4', 'A4 D#5 F#5', 'D#4 F#4 A4'], Gm: ['Bb3 D4 F4 A4', 'F4 A4 D5', 'D4 F4 A4'], C13: ['Bb3 D4 E4 A4', 'E4 A4 D5', 'D4 E4 A4'], Dmaj: ['A3 C#4 E4 F#4', 'F#4 A4 E5', 'D4 F#4 A4'], end: ['F#3 A3 B3 E4 A4', 'F#4 B4 E5', 'D4 F#4 A4'],
+  hit1: ['G3 B3 D4 F#4', 'B4 D5 F#5', 'D4 F#4 B4'], hit2: ['A3 C#4 E4 A4', 'C#5 E5 A5', 'C#4 F#4 A4'], hit3: ['B3 D4 F#4 B4', 'D5 F#5 B5', 'D4 F#4 B4'], hit4: ['B3 D4 G4 B4', 'D5 E5 B5', 'D4 G4 B4'], hit5: ['C#4 F#4 G4 C#5', 'C#5 F#5 A5', 'C#4 G4 C#5'],
 };
 const c = (at, name, k) => { const [keys, left, right] = H[k].map(s => s.split(' ').map(midi)); return { at, name, keys, left, right }; };
 export const CHORDS = {
-  1: [c(0, 'Gmaj9', 'G')], 2: [c(0, 'A13', 'A2')], 3: [c(0, 'F#m7(11)', 'F#m')], 4: [c(0, 'Bm9', 'Bm')], 5: [c(0, 'Gmaj9', 'G')], 6: [c(0, 'A13sus', 'Asus')],
-  7: [c(0, 'Dmaj9', 'D')], 8: [c(0, 'D9', 'D9')],
-  9: [c(0, 'Gmaj9', 'G')], 10: [c(0, 'A13', 'A13')], 11: [c(0, 'F#m7(11)', 'F#m')], 12: [c(0, 'Bm9', 'Bm')], 13: [c(0, 'E9', 'E9')], 14: [c(0, 'Gmaj9', 'G2')], 15: [c(0, 'F#m7', 'F#m2'), c(8, 'Bm7', 'Bm2')], 16: [c(0, 'Em9', 'Em'), c(8, 'A13', 'A2')],
-  17: [c(0, 'D9', 'D9')], 18: [c(0, 'G13', 'G13')], 19: [c(0, 'D9', 'D9')], 20: [c(0, 'Fmaj9', 'F')], 21: [c(0, 'G13', 'G13')], 22: [c(0, 'Bbmaj9', 'Bb')], 23: [c(0, 'C6/9', 'C')], 24: [c(0, 'D9sus', 'Dsus'), c(8, 'D9', 'D9')],
-  25: [c(0, 'Gmaj9', 'G')], 26: [c(0, 'A13', 'A13')], 27: [c(0, 'F#m7(11)', 'F#m'), c(8, 'B9', 'B9')], 28: [c(0, 'Em9', 'Em')], 29: [c(0, 'Gm9', 'Gm'), c(8, 'C13', 'C13')], 30: [c(0, 'Dmaj9', 'Dmaj')], 31: [c(0, 'Em9', 'Em'), c(8, 'A13', 'A13')], 32: [c(0, 'D6/9', 'end')],
+  1: [c(0, 'Gmaj9', 'G')], 2: [c(0, 'A9sus', 'Asus')], 3: [c(0, 'F#m11', 'F#m')], 4: [c(0, 'Bm11', 'Bm')], 5: [c(0, 'Gmaj9', 'G')], 6: [c(0, 'A9sus', 'Asus')],
+  7: [c(0, 'D6/9', 'D6')], 8: [c(0, 'D9', 'D9')],
+  9: [c(0, 'Gmaj9', 'G')], 10: [c(0, 'A9sus', 'Asus'), c(8, 'A13', 'A13')], 11: [c(0, 'F#m11', 'F#m')], 12: [c(0, 'Bm11', 'Bm')], 13: [c(0, 'E9', 'E9')], 14: [c(0, 'Gmaj9', 'G2')], 15: [c(0, 'F#m7', 'F#m2'), c(8, 'Bm7', 'Bm2')], 16: [c(0, 'Em9', 'Em'), c(8, 'A13', 'A2')],
+  17: [c(0, 'D9', 'D9')], 18: [c(0, 'G13', 'G13')], 19: [c(0, 'D9', 'D9')], 20: [c(0, 'F6/9', 'F')], 21: [c(0, 'G9', 'G9')], 22: [c(0, 'Bbmaj9', 'Bb')], 23: [c(0, 'C6/9', 'C')], 24: [c(0, 'D9sus', 'Dsus'), c(8, 'D9', 'D9')],
+  25: [c(0, 'Gmaj9', 'G')], 26: [c(0, 'A9sus', 'Asus'), c(8, 'A13', 'A13')], 27: [c(0, 'F#m11', 'F#m'), c(8, 'B9', 'B9')], 28: [c(0, 'Em9', 'Em')], 29: [c(0, 'Gm9', 'Gm'), c(8, 'C13', 'C13')], 30: [c(0, 'Dmaj9', 'Dmaj')], 31: [c(0, 'Em9', 'hit1'), c(3, 'F#m7', 'hit2'), c(6, 'Gmaj9', 'hit3'), c(10, 'A9sus', 'hit4'), c(12, 'A13', 'hit5')], 32: [c(0, 'D6/9', 'end')],
 };
 export const chordAt = (bar, pos) => { const L = CHORDS[bar]; let r = L[0]; for (const q of L) if (q.at <= pos) r = q; return r; };
 
@@ -54,10 +56,10 @@ export const ZHENG = part({
   24: 'E5 4 2 80, D5 6 2 74, C5 8 2 78, D5 10 1 74, E5 11 1 78, F#5 12 1 84, A5 13 1 90',
   25: 'A5 0 4 98 in:2, F#5 4 2 78, E5 6 4 90, D5 10 2 74, E5 12 2 82, F#5 14 6 98 up:2',
   26: 'E5 4 2 84, D5 6 2 76, B4 8 2 86, D5 10 1 62, E5 10.5 1 64, F#5 11 1 66, A5 11.5 1 70, B5 12 1 72, D6 12.5 2 80, A5 15 1 72',
-  27: 'A5 0 4 98 in:2, F#5 4 2 80, E5 6 4 90, D#5 10 2 74, E5 12 2 84, B5 14 6 100 up:2',
+  27: 'A5 0 4 98 in:2, F#5 4 2 80, E5 6 4 90, D#5 10 2 76, F#5 12 2 86, B5 14 6 100 up:2',
   28: 'A5 4 2 78, F#5 6 4 84 vib:1, E5 12 2 64, F#5 14 2 70',
-  29: 'D5 4 2 70, F5 6 2 76 up:2, E5 8 4 84 vib:1, A4 12 1 68, B4 13 1 75, D5 14 1 83, E5 15 1 90',
-  30: 'A5 0 4 100 in:2, F#5 4 2 82, E5 6 4 92, D5 10 2 78, E5 12 2 86, F#5 14 4 100 up:2',
+  29: 'D5 4 2 70, F5 6 2 76 up:2, E5 8 4 84 vib:1, A4 12 1 68, C5 13 1 75, D5 14 1 83, E5 15 1 90',
+  30: 'A5 0 4 100 in:2, F#5 4 2 82, E5 6 4 92, D5 10 2 78, E5 12 2 86, F#5 14 2.5 100 up:2',
   31: 'E5 2 1 76, F#5 3 3 94, A5 6 4 98, B5 10 2 100, A5 12 2 96',
   32: 'D4 0 16 70, A4 .22 16 74, D5 .44 16 80, F#5 .66 16 84, A5 .88 16 92, D6 1.1 16 98',
 });
@@ -96,36 +98,36 @@ export const BASS = part({
 // ---- the high line of the fiddles, their runs into the next place, and short strokes
 export const SECTION = part({
   7: 'F#5 0 15 60 swell:.3', 8: 'A5 0 10 66, D5 12 1 66 short, E5 13 1 72 short, F#5 14 1 78 short, A5 15 1 84 short',
-  9: 'B5 0 13 76, B4 0 13 54', 10: 'C#6 0 13 78, C#5 0 13 54', 11: 'E6 0 8 80, E5 0 8 56, C#6 8 5 74, C#5 8 5 54, E6 14 1 70 short, C#6 15 1 72 short',
+  9: 'B5 0 13 76, B4 0 13 54', 10: 'D6 0 8 78, D5 0 8 54, C#6 8 5 76, C#5 8 5 54', 11: 'E6 0 8 80, E5 0 8 56, B5 8 5 74, B4 8 5 54, E6 14 1 70 short, C#6 15 1 72 short',
   13: 'G#5 0 12 50 swell:.9, B4 0 12 40 swell:.9',
   14: 'B5 0 1 84 short, F#5 0 1 76 short, B5 3 1 80 short, F#5 3 1 72 short, D6 6 7 78, D5 6 7 54', 15: 'C#6 0 7 78, C#5 0 7 54, D6 8 7 80, D5 8 7 56', 16: 'B5 0 7 78, B4 0 7 54, C#6 8 3 82, C#5 8 3 58, E5 12 1 70 short, F#5 13 1 74 short, G5 14 1 78 short, A5 15 1 84 short',
   20: 'C6 0 4 90, C5 0 4 66, A5 4 2 76, A4 4 2 58, G5 6 4 84, G4 6 4 62, F5 10 2 74, F4 10 2 56, G5 12 2 80, G4 12 2 58, A5 14 6 92, A4 14 6 68',
   21: 'G5 4 2 78, G4 4 2 58, F5 6 2 74, F4 6 2 56, D5 8 4 86, D4 8 4 64, E5 12 1 74 short, F5 13 1 78 short, G5 14 1 84 short, B5 15 1 90 short',
   22: 'D5 0 16 34 rise:.7 swell:2, A5 0 16 34 rise:.9 swell:2, C6 4 12 30 rise:.7 swell:2.2, F6 8 8 30 rise:.5 swell:2', 23: 'D6 0 15 84, G5 0 15 66, E5 0 15 58', 24: 'E6 0 7 82, C5 0 7 58, F#6 8 6 88, F#5 8 6 64, D6 8 6 62',
   25: 'D6 0 8 84, D5 0 8 62, B5 8 6 80, B4 8 6 60, C#6 14 2 82', 26: 'E6 0 9 86, E5 0 9 62, C#6 9 5 80, B5 14 1 70 short, C#6 15 1 76 short', 27: 'E6 0 8 86, E5 0 8 62, D#6 8 6 86, D#5 8 6 62, E6 14 1 76 short, F#6 15 1 82 short',
-  28: 'G6 0 15 62 rise:.14, B5 0 15 52 rise:.14, D5 0 15 46 rise:.2', 29: 'F6 0 8 64 rise:.12, Bb5 0 8 54, D5 0 8 46, E6 8 7 74 swell:.8, Bb5 8 7 58 swell:.8, A4 8 7 50 swell:.8',
-  30: 'F#6 0 8 88, F#5 0 8 64, E6 8 6 84, E5 8 6 62, F#6 14 2 88', 31: 'G6 0 2 92 short, G5 0 2 76 short, F#6 3 2 92 short, F#5 3 2 76 short, B6 6 3 94, B5 6 3 78, C#6 10 1 92 short, A5 10 1 80 short, E6 12 1 96 short, C#6 12 1 84 short',
-  32: 'A6 0 13 60 rise:.05, E6 0 13 62 rise:.05, B5 0 13 58 rise:.05, F#5 0 13 54 rise:.05',
+  28: 'F#6 0 15 62 rise:.14, B5 0 15 52 rise:.14, D5 0 15 46 rise:.2', 29: 'F6 0 8 64 rise:.12, A5 0 8 54, D5 0 8 46, E6 8 7 74 swell:.8, A5 8 7 58 swell:.8, D5 8 7 50 swell:.8',
+  30: 'F#6 0 8 88, F#5 0 8 64, E6 8 6 84, E5 8 6 62, F#6 14 2 88', 31: 'E6 0 2 90 short, B5 0 2 78 short, F#6 3 2 92 short, C#6 3 2 78 short, A6 6 3 94 rise:.03, D6 6 3 82 rise:.03, B6 10 1.4 94 short, D6 10 1.4 80 short, A6 12 1.6 98 short, C#6 12 1.6 86 short',
+  32: 'A6 0 14 66 rise:.04 swell:-.9, E6 0 14 68 rise:.04 swell:-.9, B5 0 14 64 rise:.04 swell:-.9, F#5 0 14 60 rise:.04 swell:-.9',
 });
-// The cushion of the string machine: bar: pitches, strength
-export const PAD = { 5: ['D4 F#4 B4', 26, 1], 6: ['D4 G4 B4', 34, 0.5], 7: ['E4 A4 C#5', 52], 8: ['E4 A4 C5', 52], 9: ['D4 F#4 B4', 52], 10: ['C#4 F#4 B4', 52], 11: ['C#4 E4 B4', 52], 12: ['D4 F#4 C#5', 38], 13: ['D4 G#4 B4', 40], 14: ['D4 F#4 B4', 50], 15: ['C#4 E4 A4', 50], 16: ['D4 G4 B4', 50], 20: ['C4 E4 G4', 54], 21: ['B3 E4 A4', 54], 22: ['A3 D4 F4 C5', 56, 1.2], 23: ['G3 D4 E4 A4', 64], 24: ['G3 C4 E4 A4', 60], 25: ['D4 F#4 B4', 62], 26: ['C#4 F#4 B4', 62], 27: ['C#4 E4 B4', 62], 28: ['B3 D4 F#4 G4', 66, 0.3], 29: ['Bb3 D4 F4 A4', 66, 0.3], 30: ['C#4 E4 A4 F#5', 64], 31: ['D4 G4 B4', 58], 32: ['A3 E4 B4 F#5', 60, 0.06] };
+// The cushion of the string machine: bar: [where, pitches, how strong, seconds to come in], …
+export const PAD = { 5: [[0, 'D4 F#4 B4', 26, 1]], 6: [[0, 'D4 F#4 B4', 34, 0.5]], 7: [[0, 'E4 A4 B4', 52]], 8: [[0, 'E4 A4 C5', 52]], 9: [[0, 'D4 F#4 B4', 52]], 10: [[0, 'D4 F#4 B4', 52], [8, 'C#4 F#4 B4', 52]], 11: [[0, 'E4 A4 B4', 52]], 12: [[0, 'D4 F#4 A4', 38]], 13: [[0, 'D4 G#4 B4', 40]], 14: [[0, 'D4 F#4 B4', 50]], 15: [[0, 'C#4 E4 A4', 50], [8, 'D4 F#4 A4', 50]], 16: [[0, 'D4 F#4 B4', 50], [8, 'C#4 F#4 B4', 50]], 20: [[0, 'A3 D4 G4', 54]], 21: [[0, 'B3 D4 A4', 54]], 22: [[0, 'A3 D4 F4 C5', 56, 1.2]], 23: [[0, 'G3 D4 E4 A4', 64]], 24: [[0, 'G3 C4 E4 A4', 60], [8, 'F#3 C4 E4 A4', 62]], 25: [[0, 'D4 F#4 B4', 62]], 26: [[0, 'D4 F#4 B4', 62], [8, 'C#4 F#4 B4', 62]], 27: [[0, 'E4 A4 B4', 62], [8, 'D#4 F#4 A4', 62]], 28: [[0, 'B3 D4 F#4 B4', 66, 0.3]], 29: [[0, 'Bb3 D4 F4 A4', 66, 0.3], [8, 'Bb3 D4 E4 A4', 66, 0.2]], 30: [[0, 'A3 E4 F#4 B4', 64]], 31: [[0, 'D4 F#4 B4', 58], [3, 'E4 A4 C#5', 58], [6, 'D4 F#4 B4', 60], [10, 'D4 G4 B4', 60], [12, 'C#4 G4 B4', 62]], 32: [[0, 'A3 E4 B4 F#5', 60, 0.06]] };
 
 // ---- vibraphone: the glass of the high-rise, the halls of the Legion, and the octave above the tune at the end. Small steel bars: glints
 export const VIBES = part({
   12: 'F#6 0 6 60, D6 .33 6 54, B5 .66 6 50, A5 4 2 82, F#5 6 2 74, E5 8 2 78, D5 10 3 86, F#5 13 1 62, A5 14 1 68, C#6 15 1 76',
   13: 'D6 0 3 84, B5 3 1 66, G#5 4 2 74, F#5 6 2 72, G#5 8 1 70, B5 9 1 74, D6 10 1 80, F#6 11 2 88, E6 13 1 74, D6 14 1 70, B5 15 1 66',
-  16: 'B5 12 1 60, A5 13 1 62, G5 14 1 66, E5 15 1 70', 20: 'C5 0 2 64, E5 2 2 60, G5 4 2 64, C5 8 2 60, E5 10 2 60', 21: 'B4 0 2 62, E5 2 2 60, A5 4 2 66',
+  16: 'B5 12 1 60, A5 13 1 62, G5 14 1 66, E5 15 1 70', 20: 'C5 0 2 64, D5 2 2 60, G5 4 2 64, C5 8 2 60, D5 10 2 60', 21: 'B4 0 2 62, D5 2 2 60, A5 4 2 66',
   22: 'F6 8 4 40, C6 10 4 38, A5 12 4 40, D6 14 4 44', 25: 'D6 2 1 56, B5 3 1 52, F#5 5 1 50, B5 8 1 54, D6 9 1 56, F#6 11 1 60', 26: 'C#6 2 1 56, B5 3 1 52, F#5 5 1 50, B5 9 1 54, E6 14 1 62', 27: 'C#6 2 1 56, A5 3 1 52, E5 5 1 50, B5 9 1 58, D#6 11 1 62',
-  28: 'B5 0 4 84, A5 4 2 74, F#5 6 4 82, E5 10 2 70, F#5 12 2 74, G5 14 6 86', 29: 'F5 4 2 76, D5 6 2 72, E5 8 4 84, D5 12 2 70, E5 14 2 76', 30: 'F#6 2 1 60, E6 3 1 56, C#6 5 1 54, A5 8 1 56, C#6 9 1 58, F#6 11 1 64, A6 13 1 66',
+  28: 'B5 0 4 84, A5 4 2 74, F#5 6 4 82, E5 10 2 70, F#5 12 2 74, A5 14 6 86', 29: 'F5 4 2 76, D5 6 2 72, E5 8 4 84, D5 12 2 70, E5 14 2 76', 30: 'F#6 2 1 60, E6 3 1 56, C#6 5 1 54, A5 8 1 56, C#6 9 1 58, F#6 11 1 64, A6 13 1 66',
   32: 'F#6 .5 15 70, A6 2 14 54, E6 3.5 12 44, B6 5 11 36',
 });
-export const GLINT = part({ 7: 'D7 0 4 60', 9: 'A6 0 4 52', 12: 'B6 0 4 56, F#7 .33 4 44', 13: 'G#6 0 4 50', 14: 'F#6 0 4 54', 20: 'C7 0 4 56', 25: 'A6 0 4 62, F#6 4 2 46, E6 6 4 54, D6 10 2 44, E6 12 2 48, F#6 14 4 60', 26: 'E6 4 2 50, D6 6 2 46, B5 8 4 54', 27: 'A6 0 4 62, F#6 4 2 46, E6 6 4 54, D#6 10 2 44, E6 12 2 48, B6 14 4 64', 30: 'A6 0 4 66, F#6 4 2 50, E6 6 4 58, D6 10 2 48, E6 12 2 52, F#6 14 4 64', 32: 'D7 0 12 66, A7 1.1 10 40' });
+export const GLINT = part({ 7: 'D7 0 4 60', 9: 'A6 0 4 52', 12: 'B6 0 4 56, F#7 .33 4 44', 13: 'G#6 0 4 50', 14: 'F#6 0 4 54', 20: 'C7 0 4 56', 25: 'A6 0 4 62, F#6 4 2 46, E6 6 4 54, D6 10 2 44, E6 12 2 48, F#6 14 4 60', 26: 'E6 4 2 50, D6 6 2 46, B5 8 4 54', 27: 'A6 0 4 62, F#6 4 2 46, E6 6 4 54, D#6 10 2 46, F#6 12 2 50, B6 14 4 64', 30: 'A6 0 4 66, F#6 4 2 50, E6 6 4 58, D6 10 2 48, E6 12 2 52, F#6 14 4 64', 32: 'D7 0 12 66, A7 1.1 10 40' });
 // The bell of the cable car, in the breath of the tune
 export const BELL = part({ 9: 'A5 15 2 62', 10: 'A5 0 4 84, A5 11 2 58, A5 12 3 80', 11: 'A5 8 1 50' });
 
 // ---- rhythm in rows of sixteen: 1 to 9 how strong, a dot is a gap
-const rows = L => Object.fromEntries(Object.entries(L).flatMap(([k, v]) => { const [a, b] = k.split('-').map(Number), out = []; for (let i = a; i <= (b || a); i++) out.push([i, v]); return out; }));
-const late = (...L) => Object.assign({}, ...L.map(rows)); // later rows replace earlier ones
+const rows = L => Object.fromEntries(Object.entries(L).sort(([a], [b]) => b.includes('-') - a.includes('-')).flatMap(([k, v]) => { const [a, b] = k.split('-').map(Number), out = []; for (let i = a; i <= (b || a); i++) out.push([i, v]); return out; }));
+const late = (...L) => Object.assign({}, ...L.map(rows)); // a single bar counts more than a stretch of bars, a later list more than an earlier one
 const FOUR = '9...8...9...8...';
 export const DRUMS = {
   kick: late({ '1-2': '5...4...5...4...', '3-5': FOUR, 6: '9...8..8........', '7-31': FOUR }, { 8: '9...8...9....68.', 10: '9...8...9...8..5', 13: '9...8...9...8...', 16: '9...8...9.......', 19: '9...8...9.......', 21: '9...8...9...8...', 22: '................', 23: '9.......9...8...', 24: '9...8...9...99..', 27: '9...8...9...8.6.', 28: '9...............', 29: '8.......8...8...', 31: '9..9..9...9.9...', 32: '9...............' }),

@@ -8,7 +8,7 @@ export const SWING = { kick: 0.5, hat: 0.532, open: 0.5, shaker: 0.54, conga: 0.
 const LEAN = {
   kick: () => 0, snare: (p, v) => v < 0.5 ? 6 : 3.5, clap: () => 2, snap: () => 3, hat: p => p % 4 ? 1 : -1.5, open: p => p < 8 ? -4 : 1.5, ride: () => -2, crash: () => 0, shaker: p => p % 2 ? 2 : -3, tamb: () => 3, conga: p => p >= 8 ? 4 : 1, bellc: p => p < 8 ? -3 : 1, block: () => 2, tom: p => 2 - (p - 8) * 0.5,
   bass: p => p % 4 === 0 ? 4 : p >= 14 ? -1.5 : 2.5, left: p => p % 4 === 2 ? -3.5 : -1, right: p => p % 4 ? 5 : 3, comp: p => p % 4 === 0 ? 6 : p >= 14 ? -2 : 3, clav: p => p % 2 ? 1 : -3,
-  zheng: p => p === 0 ? -2 : p >= 14 ? -5 : p >= 8 ? 5 : 2, vibe: p => p === 0 ? 2 : 6, glint: () => 1, bell: () => 0, section: (p, v, n) => n?.short ? -5 : -24, pad: () => -45,
+  zheng: p => p === 0 ? -2 : p >= 14 ? -5 : p >= 8 ? 5 : 2, vibe: p => p === 0 ? 2 : 6, glint: () => 1, bell: () => 0, section: (p, v, n) => n?.short ? -6 : (n?.rise ?? 0.06) < 0.05 ? -8 : -24, pad: () => -45,
 };
 // The band breathes: all of it slowly to and fro by two thousandths, still on every cut; and each player a little for himself, in waves that never meet again at the same place
 const WHOLE = [0, 8, 11, 13, 16, 19, 21, 24, 27, 29, 32], still = b => { for (let i = 1; i < WHOLE.length; i++) if (b < WHOLE[i]) { const u = (b - WHOLE[i - 1]) / (WHOLE[i] - WHOLE[i - 1]); return sin(Math.PI * clamp(u)); } return 0; };
