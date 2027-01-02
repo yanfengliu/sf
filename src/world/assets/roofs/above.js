@@ -60,6 +60,7 @@ vec3 roofed(int coat, vec3 mean, vec2 p, vec2 f, float s, float h, float old, bo
 export const ABOVE = (ROOF, LID) => /* glsl */`
 uniform highp usampler2D tQuad; flat in uvec4 vR; flat in ivec2 vW;
 ${ROOFED}
+#ifndef LITE
 vec2 corner(uint a) { return vec2(float(int(a << 19) >> 19), float(int(a << 6) >> 19)) * 0.0625; }
 // The hollows in which rain stands: the noise of skin.js, number for number.
 float grain(ivec2 c, int s) { uint h = uint(c.x) * 374761393u ^ uint(c.y) * 668265263u ^ uint(s) * 1274126177u; h = (h ^ h >> 13) * 1274126177u; return float(h ^ h >> 16) / 4294967296.0; }
@@ -81,22 +82,28 @@ void along(vec2 P, vec2 gx, vec2 gy, float y, out float e, out float dark, out f
 }
 // A level roof in the shade of something keeps its tone and loses the sun: its face leans away from it by just so much.
 vec3 shady(vec3 N, float dark) { float up = clamp(uSunDir.y, 0.0, 0.999), a = asin(up) - asin(up * (1.0 - dark)); vec2 S = uSunDir.xz / max(length(uSunDir.xz), 1e-3); return N.y < 0.9 ? N : normalize(vec3(-S.x * sin(a), cos(a), -S.y * sin(a))); }
-// The sheet metal on top of a wall: painted like the house, or bare zinc, with a joint every three metres and dust that rain has left.
-vec3 capping(vec3 side, vec3 trim, vec3 tone, float h, float at, float w) { vec3 c = sqrt(side) * 0.45 + sqrt(trim) * 0.25 + sqrt(tone) * 0.30; c *= c * 0.80; if (fract(h * 5.1) < 0.42) c = mix(vec3(0.33, 0.335, 0.33), c, 0.3); return c * (0.86 + 0.20 * rh(floor(at / 3.05) * 3.7 + h * 60.0)) * (1.0 - 0.5 * row(at, 3.05, 0.0, 0.05, w)); }
+#endif
+// The sheet metal on top of a wall: bare zinc, painted like the trim or like the house, or dark, with a joint every three metres and dust that rain has left.
+vec3 capping(vec3 side, vec3 trim, vec3 tone, float h, float at, float w) { vec3 c = sqrt(side) * 0.45 + sqrt(trim) * 0.25 + sqrt(tone) * 0.30; c *= c * 0.80; float kind = fract(h * 5.1); if (kind < 0.42) c = mix(vec3(0.33, 0.335, 0.33), c, 0.3); else if (kind < 0.66) c = trim * 0.86; else if (kind > 0.84) c = mix(vec3(0.060, 0.062, 0.064), vec3(0.105, 0.078, 0.058), fract(h * 9.7)); return c * (0.86 + 0.20 * rh(floor(at / 3.05) * 3.7 + h * 60.0)) * (1.0 - 0.5 * row(at, 3.05, 0.0, 0.05, w)); }
 // The back of a wall that stands higher than the roof behind it. d: metres below its top.
 void inner(vec2 p, vec2 w, float d, vec3 side, vec3 trim, vec3 tone, float h, bool level, vec3 N, float flag) {
   vec3 V = normalize(vWorld - uCam); float deep = level && V.y < 0.0 ? 0.20 * -V.y / max(abs(dot(V.xz, N.xz)), 0.02) : 0.0, cap = bar(d, -1.0, deep, w.y), n = vnoise(vec2(p.x * 1.3 + h * 50.0, p.y * 0.8));
   vec3 c = mix(side * 0.80, tone * 0.72, 0.35 + 0.4 * fract(h * 3.3)) * (0.80 + 0.30 * n) * (1.0 - 0.28 * smoothstep(0.45, 0.8, vnoise(vec2(p.x * 4.7, p.y * 0.5 + h * 9.0)))); c = mix(c, capping(side, trim, tone, h, p.x, w.x), cap);
   writeG(c, normalize(mix(-N, vec3(0, 1, 0), cap)), 0.9, 0.0, 0.0, 0.0, mix(0.82, 1.0, cap));
 }
-// A level roof. mean: its tone in the pictures from the air, all of it together.
+// A level roof. mean: its tone in the pictures from the air, all of it together. A first visit opens with that tone alone; the rest takes the driver some seconds to build and comes in softly once the picture stands (src/engine/drafts.js).
 void above(vec2 P, vec2 gx, vec2 gy, vec3 mean, vec3 side, vec3 trim, float seed, float y) {
+  vec3 plain = mean * (0.90 + 0.20 * vnoise(vWorld.xz * 0.21 + seed * 50.0));
+#ifdef LITE
+  writeG(plain, vec3(0, 1, 0), 0.9, 0.0, 0.0, 0.0, 1.0);
+#else
   float a = float(vR.z & 2047u) * ${(2 * Math.PI / 2048).toFixed(10)}, co = cos(a), si = sin(a), h = float(vR.z >> 11 & 255u) / 255.0, old = float(vR.w >> 28 & 15u) / 15.0, s = fract(float(vR.x >> 22) / 1023.0 + 0.381966 * float(vW.y >> 3)); mat2 R = mat2(co, si, -si, co); int coat = vW.y & 7, way = int(vR.z >> 30), hollow = int(vR.y >> 22);
   vec2 p = R * P, ux = R * gx, uy = R * gy, f = max(sqrt(ux * ux + uy * uy), vec2(1e-3)); float px = broad(f), few = min(length(gx), length(gy)), e = 9.0, dark = 0.0, cap = 0.0, rough, metal; if (few < 0.5) { along(P, gx, gy, y, e, dark, cap); float on = smoothstep(0.5, 0.36, few); dark *= on; cap *= on; e = mix(9.0, e, on); }
   float low = 0.5 * wave(p / 4.6 + vec2(31.0, 0.0), hollow) + 0.3 * wave(p / 1.9 + vec2(0.0, 17.0), hollow + 1) + 0.2 * mix(0.5, wave(p / 0.8, hollow + 2), finer(0.6, px)) - 0.10 * exp(-e / 0.35);
   vec3 c = roofed(coat, mean, p, f, s, h, old, way > 1, e, low, 0.625 - 0.055 * old, vR.z >> 19 & 511u, vec4(float(int(vR.x << 21) >> 21), float(int(vR.x << 10) >> 21), float(int(vR.y << 21) >> 21), float(int(vR.y << 10) >> 21)) * 0.125, seed, rough, metal);
   if (cap > 0.0) c = mix(c, capping(side, trim, mean, h, dot(p, vec2(1.0)), px), cap);
-  writeG(clamp(c, 0.0, 0.64), shady(vec3(0, 1, 0), dark * (1.0 - cap)), rough, metal * (1.0 - cap), 0.0, 0.0, mix(0.88 + 0.12 * smoothstep(0.02, 0.30, e), 1.0, cap));
+  writeG(mix(plain, clamp(c, 0.0, 0.64), uFull), shady(vec3(0, 1, 0), dark * (1.0 - cap) * uFull), mix(0.9, rough, uFull), metal * (1.0 - cap) * uFull, 0.0, 0.0, mix(1.0, mix(0.88 + 0.12 * smoothstep(0.02, 0.30, e), 1.0, cap), uFull));
+#endif
 }
 // A terrace of boards, grey from rain or stained: each board a little different, the gaps between them only from near.
 vec3 planks(vec2 P, vec2 gx, vec2 gy, float seed) { float a = float(vR.z & 2047u) * ${(2 * Math.PI / 2048).toFixed(10)}, co = cos(a), si = sin(a); mat2 R = mat2(co, si, -si, co); vec2 p = R * P, ux = R * gx, uy = R * gy, f = max(sqrt(ux * ux + uy * uy), vec2(1e-3)); if (fract(seed * 5.3) > 0.5) { p = p.yx; f = f.yx; } float worn = vnoise(p * vec2(0.9, 0.5) + seed * 40.0), board = mix(0.5, rh(floor(p.x / 0.145) * 1.7 + floor(p.y / 3.6 + rh(floor(p.x / 0.145))) * 9.1), finer(0.15, f.x)); return vec3(0.80 + 0.34 * worn) * (0.80 + 0.40 * board) * (1.0 - 0.75 * row(p.x, 0.145, 0.0, 0.008, f.x)) * (1.0 - 0.25 * row(p.y, 1.2, 0.0, 0.05, f.y)); }

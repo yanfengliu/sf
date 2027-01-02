@@ -222,7 +222,7 @@ export function planOf(r) {
 }
 
 // ---- terraces: boards on a frame, a railing on the open sides, and what one needs to sit there
-const LOOKS = [{ boards: '#8f887c', rail: 'wood', c: '#8f8576' }, { boards: '#7c5b43', rail: 'wood', c: '#7a5a42' }, { boards: '#77403a', rail: 'wood', c: '#d2cfc5' }, { boards: '#a08463', rail: 'steel', c: '#2b2d2e' }, { boards: '#756c61', rail: 'steel', c: '#3b3d3c' }, { boards: '#8b8a86', rail: 'cable', c: '#3a3c3d' }, { boards: '#a98f6d', rail: 'cable', c: '#4a4c4d' }, { boards: '#8a8073', rail: 'wood', c: '#cfcabd' }];
+const LOOKS = [{ boards: '#8f887c', rail: 'wood', c: '#8f8576' }, { boards: '#7c5b43', rail: 'wood', c: '#7a5a42' }, { boards: '#75594b', rail: 'wood', c: '#d2cfc5' }, { boards: '#a08463', rail: 'steel', c: '#2b2d2e' }, { boards: '#756c61', rail: 'steel', c: '#3b3d3c' }, { boards: '#8b8a86', rail: 'cable', c: '#3a3c3d' }, { boards: '#a98f6d', rail: 'cable', c: '#4a4c4d' }, { boards: '#8a8073', rail: 'wood', c: '#cfcabd' }];
 const CHAIRS = ['deck_adirondack_red', 'deck_adirondack_teal', 'deck_adirondack_yellow', 'deck_adirondack_white'];
 function terrace(out, F, R, r, sort, china, put, thing) {
   const luck = R(), high = clamp((r.y + (F.points[0]?.[2] ?? 0) - 32) / 45, 0, 1), chance = [0.09, 0.07, 0.12, 0.42, 0.04, 0.06, 0, 0.02][sort] * (china ? 0.5 : 1) * (1 + 1.5 * high); if (luck > chance || F.area < 26) return; const span = (a, b) => a + (b - a) * R(), one = l => l[Math.floor(R() * l.length)], way = F.sheds[0] ?? out.hatch;
