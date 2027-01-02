@@ -11,7 +11,8 @@
     {"t":4.75,"at":[1721.14,80.5,1125.19],"look":[1775.23,81.55,1151.17]}
   ],
   "cast": {
-
+    "washer": {"kind":"person","who":"Male_Adult_14","does":"paint","at":[1738.047,80.35,1137.994],"faces":170.7,"from":-2,"to":5.3,"seed":311},
+    "mate": {"kind":"person","who":"Male_Adult_10","does":"paint","at":[1740.218,80.35,1137.637],"faces":170.7,"from":-2,"to":5.3,"seed":97}
   },
   "shots": [
     {"name":"Downtown","length":4.75,"day":268,"hour":17.05,"through":true}
