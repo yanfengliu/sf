@@ -12,7 +12,7 @@ uint four(uint what, uint lx, uint ly, uint lz, uint hx, uint hy, uint hz, vec3 
   vec4 lo = max(max(min(ax, bx), min(ay, by)), max(min(az, bz), vec4(0.0))), hi = min(min(max(ax, bx), max(ay, by)), min(max(az, bz), vec4(far))) * 1.000001;
   uvec4 m = uvec4(what, what >> 8, what >> 16, what >> 24) & 255u, node = (m & (m << 1)) & 16u, h = ((m >> 5) << ((m ^ (inv * (node >> 4))) & 31u)) * uvec4(lessThanEqual(lo, hi)); return h.x | h.y | h.z | h.w; }
 struct Hit { float t; int tri; vec2 uv; vec3 n; float id; float seen; }; // tri < 0: nothing. n: across the triangle, towards where the ray came from, length one. seen: how many nodes were looked at
-// any: the first thing in the way will do. luck: 0 to 1, for leaves and nets that let a share through; below 0 they do not count at all.
+// any: the first thing in the way will do. luck: 0 to 1, for leaves and nets that let a share through; below 0, for rays to the sun, leaves do not count at all, for the shadow maps know them better: their share is above 0, that of nets and railings below.
 Hit run(vec3 o, vec3 d, float far, bool any, float luck) {
   Hit h; h.t = far; h.tri = -1; h.uv = vec2(0.0); h.n = -d; h.id = 0.0; h.seen = 0.0;
   vec3 D = 1.0 / mix(d, vec3(1e-9), lessThan(abs(d), vec3(1e-9))); uint inv = 7u - ((D.x < 0.0 ? 1u : 0u) | (D.y < 0.0 ? 2u : 0u) | (D.z < 0.0 ? 4u : 0u));
@@ -30,7 +30,7 @@ Hit run(vec3 o, vec3 d, float far, bool any, float luck) {
     for (int k = 0; k < 24 && t != 0u; k++) {
       uint c = top(t); t &= ~(1u << c); int j = int(first + c); ivec2 w = ivec2((j & ${TRI_ROW - 1}) * 3, j / ${TRI_ROW}); vec4 a = texelFetch(tTri, w, 0), e = texelFetch(tTri, w + ivec2(1, 0), 0), v = texelFetch(tTri, w + ivec2(2, 0), 0);
       vec3 P = cross(d, v.xyz), S = o - a.xyz, Q = cross(S, e.xyz); float det = 1.0 / dot(e.xyz, P), x = dot(S, P) * det, y = dot(d, Q) * det, l = dot(v.xyz, Q) * det;
-      if (x >= 0.0 && y >= 0.0 && x + y <= 1.0 && l > 0.0 && l < h.t) { if (a.w > 0.0 && (luck < 0.0 || fract(luck + float(j & 1023) * 0.618034) < a.w)) continue; h.t = l; h.tri = j; h.uv = vec2(x, y); h.n = cross(e.xyz, v.xyz); h.id = e.w; if (any) break; }
+      if (x >= 0.0 && y >= 0.0 && x + y <= 1.0 && l > 0.0 && l < h.t) { if (a.w != 0.0 && (luck < 0.0 && a.w > 0.0 || fract(abs(luck) + float(j & 1023) * 0.618034) < abs(a.w))) continue; h.t = l; h.tri = j; h.uv = vec2(x, y); h.n = cross(e.xyz, v.xyz); h.id = e.w; if (any) break; }
     }
     if (any && h.tri >= 0) break; if (g.y <= 0x00FFFFFFu) { if (n == 0) break; n--; g = wait[n]; }
   }

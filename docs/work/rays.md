@@ -31,6 +31,6 @@ Evenness on that stage (560 x 316, 16 moments, against 64): 1.4 % error per pixe
 ## Lessons
 
 - The depth of the engine runs the other way round (reversed). Take it back by the camera's own matrix, or everything caught lies upside down and no ray hits.
-- Pictures for the photos hold the sun itself. A ray that meets it by chance leaves a white spot, so their light is cut at 3.
+- Pictures for the photos hold the sun itself. A ray that meets it by chance leaves a white spot, so their light is cut at 6; white walls in the sun reach 4.
 - Judge noise only in pictures made by the shutter. The ordinary page mixes each picture with the ones before and draws flat patches with sharp edges out of the same numbers.
 - Textures are at most 8192 wide where the processor draws (SwiftShader). With that the small stage also runs without the card: `--use-angle=swiftshader --enable-unsafe-swiftshader`.
