@@ -11,7 +11,7 @@
 // Kinds: chair (at a table), beside (standing next to a chair at a table, for whoever leans over somebody who sits there), desk, sofa, arm, windowseat, tvsofa, tvarm (the same, facing the television), sofabed (lying on the sofa), bed, edge (sitting on the side of a bed), bedside, stove, brew (where coffee is made by hand), counter, sink, basin, tub, washer, bench, piano, closet, view (at a window), plant, play, open, floor, tvfloor, spot, pallet (a bed on the floor).
 // Pure, no three.js. Sizes of the furniture are those of ../../interiors/pieces.js.
 import { holds } from '../../interiors/shape.js';
-import { toWorld } from '../../interiors/inside.js'; import { chanceOf, netBehind } from '../../interiors/looks.js';
+import { toWorld } from '../../interiors/inside.js'; import { netBehind } from '../../interiors/looks.js'; import { drapeOf, netHalf, rollerDown, slatsOf } from '../../buildings/within.js';
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1], side = n => [n[1], -n[0]], go = (p, n, d) => [p[0] + n[0] * d, p[1] + n[1] * d];
 export const HARD = p => !p.flat && p.h > 60 && (p.y ?? 0) < 1500 && !/^(curtain|picture|plate|detector|uppers|clock|hooks|extinguisher|duct|vent|exit|sign)$/.test(p.kind) && !(p.kind === 'lamp' && (p.y ?? 0) > 1200); // what stands in the way of somebody on the floor
@@ -37,8 +37,8 @@ export function sizes(clip, q) {
 }
 
 // Is there room on top of a piece to fold the washing: a metre beside each other for heap, cloth and pile, or sixty centimetres square, where heap and pile lie behind the cloth (../../assets/folk/act/linen.js)? Not on a wardrobe, not on a bed.
-// How well somebody who stands at a window can look out, and can be seen: 1 a bare pane or a blind that ends above their eyes, .3 through a net or slats, 0 not at all. The shares of the curtains are those of light() in ../../interiors/cell.js.
-const clear = ({ win: { cover = 0, seed = 0 }, sill, head }) => { const c = chanceOf(seed, 1); return cover === 2 && !netBehind(seed) ? .72 - .42 * c : cover === 3 ? +(head - (head - sill) * (.18 + .72 * c) > 1720) : cover === 0 ? 1 : cover < 5 ? .3 : 0; };
+// How well somebody who stands at a window can look out, and can be seen: 1 a bare pane, or a blind or a half net that leaves their eyes free, .3 through a net or slats, 0 not at all. How far cloth is drawn is asked where the window asks for it (../../buildings/within.js).
+const EYES = 1720, clear = ({ win: { cover = 0, seed = 0 }, sill, head }) => { const h = head - sill; if (cover === 2) { const { share, tied } = drapeOf(seed); return netBehind(seed) ? .3 : 1 - share * (tied ? .75 : 1); } return cover === 0 ? 1 : cover === 3 ? +(head - h * rollerDown(seed) > EYES) : cover === 1 && netHalf(seed) && sill + h / 2 < EYES - 250 || cover === 4 && sill + h * slatsOf(seed).up > EYES ? 1 : cover < 5 ? .3 : 0; };
 const spread = p => (p.h < 650 || p.h > 1100 ? undefined : p.w >= 1000 && p.d >= 400 ? 'wide' : p.w >= 600 && p.d >= 600 ? 'deep' : undefined);
 
 export function placesOf(L) {
