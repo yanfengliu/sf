@@ -40,7 +40,7 @@
   "birds": ["docs/work/birds.md", "src/world/birds/**", "src/world/assets/birds.js", "tools/birdtest.mjs"],
   "cats": ["docs/work/cats.md", "src/world/assets/cats.js", "src/world/assets/cats/**", "tools/cattest.mjs", "tools/film/housecat.mjs"],
   "bridge": ["docs/work/bridge.md", "src/world/assets/landmarks/bridges.js", "src/world/assets/landmarks/bridge/**", "tools/bridgetest.mjs"],
-  "hill": ["docs/work/hill.md", "src/world/assets/landmarks/coit.js", "src/world/assets/landmarks/coit/**", "src/world/assets/hill.js", "src/world/assets/hill/**", "tools/hilltest.mjs"],
+  "hill": ["docs/work/hill.md", "src/world/assets/landmarks/coit.js", "src/world/assets/landmarks/coit/**", "src/world/assets/hill/**", "tools/hilltest.mjs"],
   "zoo": ["docs/work/zoo.md", "src/world/assets/zoo.js", "src/world/assets/zoo/**", "tools/zootest.mjs"],
   "rays": ["docs/work/rays.md", "src/engine/rays.js", "src/engine/rays/**", "tools/raystest.mjs"],
   "roofs": ["docs/work/roofs.md", "src/world/assets/roofs.js", "src/world/assets/roofs/**", "src/world/assets/furniture/roof.js", "tools/rooftest.mjs"],
