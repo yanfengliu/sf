@@ -15,14 +15,17 @@ float spit(vec2 p) { return ${bare}; }
 ${kinds ?? ''}${kinds ? '#if 0\n' : ''}vec4 kinds(float y, vec3 n, vec3 cover, float s) { float steep = sqrt(max(0.0, 1.0 / (n.y * n.y) - 1.0)), b = cover.b * cover.b * (3.0 - 2.0 * cover.b), beach = smoothstep(4.6, 3.2, y) * smoothstep(0.55, 0.35, steep), r = smoothstep(0.58, 0.95, steep) * (1.0 - b); beach *= 1.0 - s; r = max(max(r, s), smoothstep(3.5, 1.5, y) * (1.0 - beach)); return vec4(r, (1.0 - r) * (1.0 - beach) * (1.0 - 0.7 * b), b, beach); }
 ${kinds ? '#endif\n' : ''}float grassy(float y, vec3 n, vec3 cover) { return ${kinds ? '0.0 * ' : ''}0.85 * smoothstep(0.80, 0.90, n.y) * smoothstep(5.0, 9.0, y) * (1.0 - cover.b); }
 `;
+const LIE = /* glsl */`/* the smooth curve through the surveyed heights: sixteen numbers, which the card mixes four at a time */
+float lie(vec2 p) { vec2 f = p - WEST - 0.5, i = floor(f); f -= i; vec2 g = 1.0 - f, a = g * g * g / 6.0, d = f * f * f / 6.0, b = 2.0 / 3.0 - 0.5 * f * f * (2.0 - f), c = 1.0 - a - b - d, s = a + b, t = c + d, u = (i - 0.5 + b / s) / WIDE, v = (i + 1.5 + d / t) / WIDE; return s.y * (s.x * textureLod(tRise, vec2(u.x, u.y), 0.0).r + t.x * textureLod(tRise, vec2(v.x, u.y), 0.0).r) + t.y * (s.x * textureLod(tRise, vec2(u.x, v.y), 0.0).r + t.x * textureLod(tRise, vec2(v.x, v.y), 0.0).r); }
+`;
+// The same rules and the same curve for whoever asks where the ground lies (iceplant.js)
+export const asked = place => [ruleOf(place) + sayOf(place), LIE];
 const vertOf = ({ box: { w, h }, kinds }) => /* glsl */`
 uniform highp sampler2D tRise; uniform sampler2D tNear; uniform vec4 uEye; uniform float uReach[${LEVELS}];${kinds ? ' uniform float uFilm;' : ''}
 #ifndef SHADOW
 out vec3 vBase, vAt;
 #endif
-/* the smooth curve through the surveyed heights: sixteen numbers, which the card mixes four at a time */
-float lie(vec2 p) { vec2 f = p - WEST - 0.5, i = floor(f); f -= i; vec2 g = 1.0 - f, a = g * g * g / 6.0, d = f * f * f / 6.0, b = 2.0 / 3.0 - 0.5 * f * f * (2.0 - f), c = 1.0 - a - b - d, s = a + b, t = c + d, u = (i - 0.5 + b / s) / WIDE, v = (i + 1.5 + d / t) / WIDE; return s.y * (s.x * textureLod(tRise, vec2(u.x, u.y), 0.0).r + t.x * textureLod(tRise, vec2(v.x, u.y), 0.0).r) + t.y * (s.x * textureLod(tRise, vec2(u.x, v.y), 0.0).r + t.x * textureLod(tRise, vec2(v.x, v.y), 0.0).r); }
-void main() {
+${LIE}void main() {
   int n = int(listed() & 0xFFFFFu), l = n >> 16; float s = ${FINE}.0 * float(1 << l), c = s / ${CELLS}.0; ivec2 v = ivec2(gl_VertexID % ${CELLS + 1}, gl_VertexID / ${CELLS + 1}); vec2 p = WEST + vec2(n & 511, n >> 9 & 127) * s + vec2(v) * c;
   float y = texelFetch(tRise, clamp(ivec2(p - WEST), ivec2(0), ivec2(${w - 1}, ${h - 1})), 0).r, close = textureLod(tNear, (p - WEST) / WIDE, 0.0).r * 2.55, r = uReach[l] * uEye.w, m = l == ${LEVELS - 1} ? 0.0 : sat((distance(vec3(p.x, y, p.y), uEye.xyz) / close - 0.72 * r) / (0.28 * r)); if (m > 0.0) p -= vec2(v & 1) * c * m; y = lie(p); c *= 1.0 + m;
   vec2 uv = (p - WEST) / WIDE; vec3 b = vec3(p.x, y, p.y), N = upright(textureLod(tSkin, uv, 2.0)); float e = textureLod(tEdge, uv, 0.0).r * 31.75; Say o = Say(0.0, 0.0, 0.0, 0.0, vec2(0.5)); vec3 cover = textureLod(tCover, uv, 0.5).rgb, S = upright(textureLod(tSkin, uv, 1.5));${kinds ? ' gAt = p;' : ''} vec4 k = kinds(y, S, cover, spit(p)); k.xyz *= smoothstep(0.0, 7.0, e);
@@ -35,7 +38,7 @@ void main() {
 const birdsOf = ({ perch }) => `const vec4 PERCH[3] = vec4[3](${perch.map(p => `vec4(${p.map(v => v.toFixed(2)).join(', ')})`).join(', ')});`;
 // Live, a place with ledges asks its rules once for each pixel and takes the slope from the pixels beside it; a recording (uFilm) asks three times, which is smoother and costs three times as much.
 const ONCE = /* glsl */`
-uniform float uFilm; vec3 tilted(vec3 N, float h, vec3 dx, vec3 dy) { vec3 a = cross(dy, N), b = cross(N, dx); float det = dot(dx, a); vec3 g = sign(det) * (dFdx(h) * a + dFdy(h) * b); return normalize(max(abs(det), 1e-9) * N - g); }
+uniform float uFilm, uPlant; vec3 tilted(vec3 N, float h, vec3 dx, vec3 dy) { vec3 a = cross(dy, N), b = cross(N, dx); float det = dot(dx, a); vec3 g = sign(det) * (dFdx(h) * a + dFdy(h) * b); return normalize(max(abs(det), 1e-9) * N - g); }
 `;
 const fragOf = ({ tint: C, kinds, skin }) => /* glsl */`${kinds ? ONCE : ''}
 in vec3 vBase, vAt; uniform float uShow;
@@ -59,7 +62,7 @@ ${skin ? skin(C) + '#if 0\n' : ''}  vec3 w = bedded(p + bend); float t = w.x, l 
   /* just over the sea the rock is black with weed and lichen, and wet where the swell reaches */
   float y = vAt.y + 1.6 * (n3(p * 0.31) - 0.5) * (1.0 - 0.7 * k.w), wet = smoothstep(mix(${SEA + 1.5}, ${SEA + 0.75}, k.w), mix(${SEA + 0.6}, ${SEA + 0.25}, k.w), y); col *= mix(1.0, 0.42, smoothstep(${C.hem[0].toFixed(1)}, ${C.hem[1].toFixed(1)}, y) * (1.0 - k.w)) * mix(1.0, 0.45, wet); float rough = mix(0.93, 0.62, wet), ao = mix(1.0, 0.74 + 0.26 * low, k.x), leaf = step(0.001, o.bush) * step(0.35, k.z);
   /* under the bushes lie shade, twigs and dry leaves; from so far away that no bush is drawn any more this is the brush itself */
-  if (leaf > 0.5) { float away = smoothstep(900.0, 1300.0, length(vWorld - uCam)), s = n3(q * 0.13 + 21.0) + 0.45 * (fract(o.bush * 7.13) - 0.5); vec3 green = mix(vec3(0.036, 0.042, 0.026), vec3(0.062, 0.066, 0.046), smoothstep(0.35, 0.60, s)), litter = mix(vec3(0.034, 0.029, 0.019), vec3(0.092, 0.074, 0.043), smoothstep(0.30, 0.72, n3(p * 1.3) * 0.5 + n3(p * 7.0) * 0.5)); writeG(mix(litter, green * 1.25, max(away, 0.75 * smoothstep(0.34, 0.60, n3(p * 0.9 + 13.0)))) * (0.7 + 0.6 * n3(p * 2.7)) * tone, n, 0.9, away > 0.5 ? 0.5 : 0.0, away > 0.5 ? ${FLAG.FOLIAGE}.0 : 0.0, 0.10 * away, 0.58 + 0.42 * smoothstep(0.05, 0.6, d)); return; }
+  if (leaf > 0.5) { float away = smoothstep(900.0, 1300.0, length(vWorld - uCam)), s = n3(q * 0.13 + 21.0) + 0.45 * (fract(o.bush * 7.13) - 0.5); vec3 green = mix(vec3(0.036, 0.042, 0.026), vec3(0.062, 0.066, 0.046), smoothstep(0.35, 0.60, s)), litter = mix(vec3(0.062, 0.051, 0.032), vec3(0.172, 0.139, 0.085), smoothstep(0.28, 0.62, n3(p * 1.3) * 0.5 + n3(p * 7.0) * 0.5)); /* straw of summer between the bushes */ writeG(mix(litter, green * 1.5, max(away, 0.55 * smoothstep(0.44, 0.66, n3(p * 0.9 + 13.0)))) * (0.7 + 0.6 * n3(p * 2.7)) * tone, n, 0.9, away > 0.5 ? 0.5 : 0.0, away > 0.5 ? ${FLAG.FOLIAGE}.0 : 0.0, 0.10 * away, 0.58 + 0.42 * smoothstep(0.05, 0.6, d)); return; }
   if (o.tuft > 0.001 && k.y > 0.3) { col = mix(vec3(0.122, 0.099, 0.057), vec3(0.082, 0.070, 0.042), fract(o.tuft * 9.7)) * (0.75 + 0.5 * n3(p * 6.0)) * tone; ao = 1.0; }
   writeG(col, n, rough, 0.0, 0.0, 0.0, ao);
 ${skin ? '#endif\n' : ''}}`;

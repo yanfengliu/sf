@@ -11,7 +11,7 @@ float row(float i, float y, float w) { int k = int(i); vec4 r = texelFetch(tNois
 float brick(vec2 p, float w) { float i = floor(p.x), f = p.x - i - 0.5; return mix(row(i + (f < 0.0 ? -1.0 : 1.0), p.y, w), row(i, p.y, w), 0.5 + 0.5 * smoothstep(0.5, 0.5 - w, abs(f))); }
 float thick(float t) { return t + 0.25 * sin(t * 1.7 + 1.0) + 0.08 * sin(t * 3.9); } /* beds of unequal thickness */
 /* cushions of ice plant, large and small */
-float mats(vec2 p, float c) { float e = 0.0, f = 0.0, a = domes(p, 1.25, gMat, 31.0, e) * 0.34 * on(1.25, c), b = domes(p + 0.37, 0.56, gMat, 57.0, f) * 0.38 * on(0.56, c); gLeaf = 0.0; if (b > a) { a = b; e = f; } if (a > 0.02) gLeaf = 0.05 + e; return a; }
+float mats(vec2 p, float c) { float e = 0.0, f = 0.0, a = domes(p, 1.25, gMat, 31.0, e) * 0.21 * on(1.25, c), b = domes(p + 0.37, 0.56, gMat, 57.0, f) * 0.25 * on(0.56, c); gLeaf = 0.0; if (b > a) { a = b; e = f; } if (a > 0.02) gLeaf = 0.05 + e; return a; }
 float leaves(vec3 q, float c) { float d = 0.0; for (int i = 0; i < uThree; i++) { float L = i == 0 ? 0.34 : i == 1 ? 0.115 : 0.046, u = on(L, c); if (u <= 0.0) break; d += L * (i == 0 ? 0.16 : 0.58) * (0.5 - 1.15 * facet(vec3(q.x, q.y * 0.55, q.z) / L + 9.1, 0.22).y) * u; } return d; }
 /* stones thrown down before the wall, three sizes, the highest shows */
 float heap(vec3 q, float c, inout float id) { float h = 0.0; for (int i = 0; i < uThree; i++) { float e = 0.0, v = stones(q + 3.1 + 7.3 * float(i), i == 0 ? 2.5 : i == 1 ? 1.55 : 0.9, i == 0 ? 0.80 : 1.0, c, e) * 1.55; if (v > h) { h = v; if (e > 0.0) id = e; } } return h; }

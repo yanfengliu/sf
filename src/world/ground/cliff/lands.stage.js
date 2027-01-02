@@ -17,7 +17,7 @@ function room(e) { const m = e.sea.mat.main, u = e.sea.u; if (u.uField) return; 
 
 export async function stage(sf, e) {
   const Q = new URLSearchParams(location.search); e.finish ??= () => {}; sf.water = buildWater(e); room(e); sf.water.setShelter(await load('lee.bin')); await treeModels(e, ['brush']);
-  if (Q.has('rock')) { const c = sf.cliff = new Cliff(e, PLACES.lands), b = sf.breakers = new AllBreakers(e), eye = new THREE.Vector3(-8320, 10, 2480); await Promise.all([c.settle(), b.settle(eye)]); sf.groundAt = (x, z) => Math.max(SEA, c.height(x, z) ?? SEA); }
+  if (Q.has('rock')) { const c = sf.cliff = new Cliff(e, PLACES.lands), b = sf.breakers = new AllBreakers(e), eye = new THREE.Vector3(-8320, 10, 2480); await Promise.all([c.settle(eye), b.settle(eye)]); sf.groundAt = (x, z) => Math.max(SEA, c.height(x, z) ?? SEA); }
   else {
     const [{ roads: curbs, openFar }, { Photos }, { Terrain }, { Sheets }, { Ponds }, { buildStreets }] = await Promise.all([import('../../city.js'), import('../../photos.js'), import('../../terrain.js'), import('../sheets.js'), import('../../ponds/index.js'), import('../../streets.js')]);
     const texture = (b, { srgb = true, aniso = 16, wrap = THREE.ClampToEdgeWrapping } = {}) => { if (!b) return null; const t = new THREE.Texture(b); t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = aniso; t.wrapS = t.wrapT = wrap; t.needsUpdate = true; return spend(t); };
