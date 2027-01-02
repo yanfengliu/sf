@@ -10,20 +10,20 @@ const OLD = 250; // third byte of the paint: put on with a brush, see PAINT in m
 const SOIL = [0.50, 0.41, 0.27], DUST = [158, 149, 131], COATS = [[171, 181, 154], [199, 180, 140]], BARE = [121, 82, 52], BRASS = '#a9884f';
 const hash = (x, y, s) => { const v = sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - floor(v); };
 // Even noise, 0..1, the same for the same place.
-const N = (x, y, s) => { const i = floor(x), j = floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), a = hash(i, j, s), b = hash(i + 1, j, s), c = hash(i, j + 1, s), d = hash(i + 1, j + 1, s); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
-const bell = (v, m, w) => exp(-(((v - m) / w) ** 2)), soiled = (c, g) => c.map((v, i) => v * (1 - g * (1 - SOIL[i]))), mixed = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k);
+export const N = (x, y, s) => { const i = floor(x), j = floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), a = hash(i, j, s), b = hash(i + 1, j, s), c = hash(i, j + 1, s), d = hash(i + 1, j + 1, s); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+const clamp01 = v => max(0, min(1, v)), bell = (v, m, w) => exp(-(((v - m) / w) ** 2)), soiled = (c, g) => c.map((v, i) => v * (1 - g * (1 - SOIL[i]))), mixed = (c, d, k) => c.map((v, i) => v + (d[i] - v) * k);
 // How much an edge at this height above the floor has had to take: shoes and the vacuum cleaner, a child and its toys, hands.
 const worn = y => 0.08 + 0.42 * exp(-y / 0.10) + 0.20 * bell(y, 0.66, 0.20) + 0.34 * bell(y, 1.04, 0.16);
 const paint = (pen, c, seed, gloss = 116) => pen.mat(M.PAINT, c, byte(seed), gloss, OLD);
 
 // A section through a piece of wood, point by point: [across, out, way the surface looks across, out, dirt 0..1, edge 0..1]. It is followed so that the wood lies on its right.
-const section = () => { const P = [], o = { P,
+export const section = () => { const P = [], o = { P,
   to(u0, h0, u1, h1, d0 = 0, d1 = 0) { const l = hypot(u1 - u0, h1 - h0) || 1, n = [-(h1 - h0) / l, (u1 - u0) / l]; P.push([u0, h0, ...n, d0, 0], [u1, h1, ...n, d1, 0]); return o; },
   round(u, h, r, a, b, e = 1, n = 4) { for (let i = 0; i <= n; i++) { const t = (a + (b - a) * i / n) * PI / 180; P.push([u + cos(t) * r, h + sin(t) * r, cos(t), sin(t), 0, e * sin(PI * (0.15 + 0.7 * i / n))]); } return o; },
   hollow(u, h, r, a, b, d = 0.6, n = 4) { for (let i = 0; i <= n; i++) { const t = (a + (b - a) * i / n) * PI / 180; P.push([u + cos(t) * r, h + sin(t) * r, -cos(t), -sin(t), d * (0.45 + 0.55 * i / n), 0]); } return o; },
   bent(pts, d = 0, n = 3) { const Q = through(pts, n); Q.forEach((q, i) => { const a = Q[max(0, i - 1)], b = Q[min(Q.length - 1, i + 1)], l = hypot(b[0] - a[0], b[1] - a[1]) || 1; P.push([q[0], q[1], -(b[1] - a[1]) / l, (b[0] - a[0]) / l, d, 0]); }); return o; } }; return o; };
 // Draws a section along a line. way: { p(s, across, out) -> place, n(across, out) -> way it looks }, S: where it has corners along the line, col(s, point) -> colour, m0, m1: how much shorter it is at its two ends, by (across, out); ends: closed there or not
-function run(pen, way, P, S, col, { m0 = null, m1 = null, off = 0, ends = [false, false] } = {}) {
+export function run(pen, way, P, S, col, { m0 = null, m1 = null, off = 0, ends = [false, false] } = {}) {
   const k = P.length, B = pen.n, C = pen.c, q = [0], a = S[0], b = S.at(-1); for (let i = 1; i < k; i++) q.push(q[i - 1] + hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
   for (const s of S) for (let i = 0; i < k; i++) { const p = P[i], lo = a + (m0 ? m0(p[0], p[1]) : 0), hi = b - (m1 ? m1(p[0], p[1]) : 0), x = lo + (hi - lo) * (s - a) / (b - a || 1); pen.c = col(x, p); pen.v(...way.p(x, p[0], p[1]), ...way.n(p[2], p[3]), x + off, q[i] + off * 1.37); }
   for (let j = 0; j + 1 < S.length; j++) for (let i = 0; i + 1 < k; i++) if (q[i + 1] - q[i] > 1e-6) pen.four(B + j * k + i, B + j * k + i + 1, B + (j + 1) * k + i + 1, B + (j + 1) * k + i);
@@ -32,7 +32,7 @@ function run(pen, way, P, S, col, { m0 = null, m1 = null, off = 0, ends = [false
 const up = (x, d = 1) => ({ p: (s, u, h) => [x + d * u, s, h], n: (u, h) => [d * u, 0, h] }), flat = y => ({ p: (s, u, h) => [s, y + u, h], n: (u, h) => [0, u, h] });
 // Where a line of wood needs corners: close together where its edge is worn, or the spots on it would be as long as a hand.
 const standing = (y0, y1, fine = 0.0065) => { const S = [y0]; for (let y = y0; y < y1 - 1e-4;) { const w = worn(y); y = min(y1, y + (w > 0.24 ? fine : w > 0.15 ? fine * 2.5 : 0.045)); if (y1 - y < 0.004) y = y1; S.push(y); } return S; };
-const even = (a, b, d) => { const n = max(1, ceil((b - a) / d)); return Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n); };
+export const even = (a, b, d) => { const n = max(1, ceil((b - a) / d)); return Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n); };
 // The colour of a spot. c: the paint, x, y: where (y above the floor), d: dirt that sits in a corner, e: how much of an edge it is, g: dirt of hands or shoes; k: wear of this piece
 function spot(c, x, y, d, e, g, seed, k = 1) {
   let o = soiled(c, min(0.75, 0.05 * N(x * 3.1, y * 1.9, seed) + d * (0.30 + 0.45 * N(x * 31, y * 17, seed + 1)) + g * (0.55 + 0.9 * N(x * 9, y * 13, seed + 2)))); if (!e) return o;
@@ -49,12 +49,20 @@ function streak(pen, R, at, n, l, w, a, k) {
   for (let i = 0; i < m; i++) pen.four(B + 2 * i, B + 2 * i + 1, B + 2 * i + 3, B + 2 * i + 2); pen.c = C;
 }
 
+// The board beside an opening, w wide, from its inner edge outwards, and the one above it, cap high, with or without a crown
+const casing = w => section().to(-0.005, 0, -0.005, 0.0125, 0.5, 0).round(-0.0005, 0.0125, 0.0045, 180, 90).to(-0.0005, 0.017, w - 0.0215, 0.0178, 0, 0.1).to(w - 0.0215, 0.0178, w - 0.0205, 0.0172, 0.8, 1).to(w - 0.0205, 0.0172, w - 0.0205, 0.0230, 0.9, 0).round(w - 0.0165, 0.0230, 0.004, 180, 90, 0.5).to(w - 0.0165, 0.0270, w - 0.004, 0.0270).round(w - 0.004, 0.0230, 0.004, 90, 0, 0.6).to(w, 0.0230, w, 0.004, 0, 0.3).hollow(w + 0.004, 0.004, 0.004, 180, 270, 0.9).P;
+function head(pen, C, { y1, cap, crown, L, R, seed, s0 }) {
+  const P = section().to(-0.005, 0.004, -0.005, 0.0175, 0.5, 0).round(-0.0005, 0.0175, 0.0045, 180, 90, 0.35).to(-0.0005, 0.022, cap - 0.014, 0.022, 0, 0.1).P;
+  if (crown) { P.push(...section().bent([[cap - 0.014, 0.022], [cap - 0.010, 0.0228], [cap - 0.004, 0.0262], [cap - 0.0005, 0.033]], 0.55).to(cap, 0.033, cap, 0.040, 0.5, 0.1).round(cap + 0.005, 0.040, 0.005, 180, 90, 0.3).to(cap + 0.005, 0.045, cap + 0.019, 0.045).round(cap + 0.019, 0.038, 0.007, 90, 0, 0.3).to(cap + 0.026, 0.038, cap + 0.026, 0.003, 0.2, 0.6).P); } else P.push(...section().round(cap - 0.014, 0.018, 0.004, 90, 0, 0.3).to(cap - 0.010, 0.018, cap - 0.010, 0, 0, 0.5).P);
+  const top = p => (p[0] > cap + 0.020 ? 0.75 : 0), e = p => (p > cap - 0.0005 ? 0.02 : 0); paint(pen, C, seed + 0.77); run(pen, flat(y1), P, even(L, R, 0.06), (x, p) => { const o = spot(C, x, 2, p[4], p[5] * 0.4, 0.04, s0 + 9, 0.6); return top(p) ? mixed(o, DUST, top(p)) : o; }, { m0: u => -e(u), m1: u => -e(u), off: s0, ends: [true, true] });
+}
+
 // ---- the frame of a doorway, in the frame of the wall: a, c: the edges of the opening, L, R: how far the boards go, y1: its height, half: the depth that belongs to this room, j: thickness of the boards in the opening, stop: the strip the door shuts against is this room's; it covers the joint between the two halves
 export function frame(pen, { a, c, L, R, y1, half, j, cw, seed, cap, stop }) {
   const C = pen.c, K = rng(round(seed * 9973) + 11), s0 = seed * 61;
   for (const d of [-1, 1]) {
     const x = d < 0 ? a : c, w = d < 0 ? a - L : R - c, sd = s0 + d; if (w > 0.03) {
-      const P = section().to(-0.005, 0, -0.005, 0.0125, 0.5, 0).round(-0.0005, 0.0125, 0.0045, 180, 90).to(-0.0005, 0.017, w - 0.0215, 0.0178, 0, 0.1).to(w - 0.0215, 0.0178, w - 0.0205, 0.0172, 0.8, 1).to(w - 0.0205, 0.0172, w - 0.0205, 0.0230, 0.9, 0).round(w - 0.0165, 0.0230, 0.004, 180, 90, 0.5).to(w - 0.0165, 0.0270, w - 0.004, 0.0270).round(w - 0.004, 0.0230, 0.004, 90, 0, 0.6).to(w, 0.0230, w, 0.004, 0, 0.3).hollow(w + 0.004, 0.004, 0.004, 180, 270, 0.9).P;
+      const P = casing(w);
       paint(pen, C, seed + 0.13 * d); run(pen, up(x, d), P, standing(0.0005, y1 - 0.005), (y, p) => spot(C, p[0] * 3 + sd, y, p[4], p[5], p[0] < w ? 0.20 * bell(y, 1.06, 0.20) * exp(-max(p[0], 0) / 0.045) + 0.13 * bell(y, 0.70, 0.16) * exp(-max(p[0], 0) / 0.03) + 0.30 * exp(-y / 0.035) : 0.1, sd), { off: sd });
       const at = (u, y) => (q, v, o) => [x + d * (u + q), y + v, 0.0172 + o + (u / w) * 0.0006]; for (let i = 0; i < 4; i++) { const y = K() < 0.4 ? 0.03 + 0.4 * K() : 0.55 + 0.65 * K(), u = K() < 0.6 ? 0.006 + 0.006 * K() : 0.012 + (w - 0.045) * K(); chip(pen, K, at(u, y), [0, 0, 1], 0.0022 + 0.0042 * K() * K(), 1 + 1.4 * K(), i + sd); } for (let i = floor(K() * 2.6); i > 0; i--) streak(pen, K, at(0.02 + (w - 0.055) * K(), 0.05 + 0.5 * K() * K()), [0, 0, 1], 0.014 + 0.026 * K(), 0.0022, (K() - 0.5) * 0.7, 0.14 + 0.14 * K());
     }
@@ -64,9 +72,19 @@ export function frame(pen, { a, c, L, R, y1, half, j, cw, seed, cap, stop }) {
   }
   if (stop) { paint(pen, C, seed + 0.52); pen.box(a + j, y1 - j - 0.011, -half - 0.002, c - j, y1 - j, 0.033 - half, { skip: 'ULR', r: 0.003 }); }
   paint(pen, C, seed + 0.5); pen.box(a + j, y1 - j, -half, c - j, y1, 0, { skip: 'BULR', r: 0.003 });
-  const T = y1 + cap, P = section().to(-0.005, 0.004, -0.005, 0.0175, 0.5, 0).round(-0.0005, 0.0175, 0.0045, 180, 90, 0.35).to(-0.0005, 0.022, cap - 0.014, 0.022, 0, 0.1).P;
-  if (cw > 0.1 && cap > 0.08) { P.push(...section().bent([[cap - 0.014, 0.022], [cap - 0.010, 0.0228], [cap - 0.004, 0.0262], [cap - 0.0005, 0.033]], 0.55).to(cap, 0.033, cap, 0.040, 0.5, 0.1).round(cap + 0.005, 0.040, 0.005, 180, 90, 0.3).to(cap + 0.005, 0.045, cap + 0.019, 0.045).round(cap + 0.019, 0.038, 0.007, 90, 0, 0.3).to(cap + 0.026, 0.038, cap + 0.026, 0.003, 0.2, 0.6).P); } else P.push(...section().round(cap - 0.014, 0.018, 0.004, 90, 0, 0.3).to(cap - 0.010, 0.018, cap - 0.010, 0, 0, 0.5).P);
-  const top = p => (p[0] > cap + 0.020 ? 0.75 : 0), e = p => (p > cap - 0.0005 ? 0.02 : 0); paint(pen, C, seed + 0.77); run(pen, flat(y1), P, even(L, R, 0.06), (x, p) => { const o = spot(C, x, 2, p[4], p[5] * 0.4, 0.04, s0 + 9, 0.6); return top(p) ? mixed(o, DUST, top(p)) : o; }, { m0: u => -e(u), m1: u => -e(u), off: s0, ends: [true, true] }); pen.c = C; return T;
+  const T = y1 + cap; head(pen, C, { y1, cap, crown: cw > 0.1 && cap > 0.08, L, R, seed, s0 }); pen.c = C; return T;
+}
+
+// ---- what a window is set in: the boards beside and above it, the stool below with its round nose, the apron under that. a, c: the edges of the opening, y0, y1: its foot and its head, D: how deep its sashes lie (below 0), cw: width of the boards, l: length of the wall, H: height of the room. Sun and wet get at it here, so the paint comes off the stool along the glass and there is dirt in every corner
+export function window(pen, { a, c, y0, y1, D, cw, l, H, casing: wide, apron, seed }) {
+  const C = pen.c, K = rng(round(seed * 37) + 5), s0 = 3 + seed * 0.61, L = max(0.002, a - cw), R = min(l - 0.002, c + cw), top = min(H - 0.01, y1 + cw * 1.1), low = y => exp(-(y - y0) / 0.07);
+  for (const d of [-1, 1]) { const x = d < 0 ? a : c, w = d < 0 ? a - L : R - c, sd = s0 + d; if (w < 0.03) continue; const S = standing(y0, y1), near = even(y0, min(y1, y0 + 0.16), 0.0065);
+    paint(pen, C, (seed * 0.137 + 0.2 * d + 1) % 1); run(pen, up(x, d), casing(w), cuts(near, S.filter(y => y > near.at(-1) + 0.003)), (y, p) => spot(C, p[0] * 3 + sd, y, p[4], p[5], 0.34 * exp(-(y - y0) / 0.016) + 0.16 * low(y) + 0.13 * bell(y, 1.25, 0.25) * exp(-max(p[0], 0) / 0.035), sd, 1 + 1.3 * low(y)), { off: sd });
+    const at = (u, y) => (q, v, o) => [x + d * (u + q), y + v, 0.0172 + o + (u / w) * 0.0006]; for (let i = floor(2 + 3 * K()); i > 0; i--) chip(pen, K, at(K() < 0.6 ? 0.006 + 0.006 * K() : 0.012 + (w - 0.045) * K(), y0 + 0.02 + (min(y1, y0 + 1) - y0) * K() * K()), [0, 0, 1], 0.0020 + 0.0036 * K() * K(), 1 + 1.4 * K(), i + sd); }
+  paint(pen, C, 0.5); head(pen, C, { y1, cap: top - y1, crown: wide > 0.1 && top + 0.03 < H, L, R, seed: seed * 0.137 % 1, s0 }); if (!apron || y0 <= 0.12) { pen.c = C; return; }
+  const e = D * 0.5, A = max(0.002, L - 0.02), B = min(l - 0.002, R + 0.02), stool = section().to(-0.028, 0, -0.028, 0.036, 0.4, 0.2).round(-0.014, 0.036, 0.014, 180, 0, 0.75, 8).P; for (const [h0, h1, d0, d1] of [[0.036, 0.020, 0, 0], [0.020, 0.004, 0, 0], [0.004, e * 0.45, 0, 0.05], [e * 0.45, e * 0.8, 0.05, 0.15], [e * 0.8, e, 0.15, 0.7]]) stool.push([0, h0, 1, 0, d0, 0], [0, h1, 1, 0, d1, 0]);
+  paint(pen, C, (seed * 0.137 + 0.61) % 1, 104); run(pen, flat(y0), stool, even(A, B, 0.0085), (x, p) => { const h = p[1], inside = x > a && x < c ? 1 : 0, g = inside * 0.16 * clamp01(N(x * 7, h * 30 + 3, s0) * 2 - 0.7) + 0.30 * exp(-min(abs(x - a), abs(x - c)) / 0.006) * (h < 0.03 ? 1 : 0), wet = inside && p[2] > 0.9 ? clamp01((0.55 * N(x * 21, h * 46, s0 + 3) + 0.45 * N(x * 95, h * 120, s0 + 4) + 0.30 * (h / e) - 0.80) * 9) : 0; let o = spot(C, x, 1.04, p[4], p[5] * (inside ? 1 : 0.5), g, s0 + 31, 1.5); if (wet > 0.5) o = wet > 0.9 ? BARE.map(v => v * 1.12) : COATS[1]; return p[2] > 0.9 && wet <= 0.5 ? mixed(o, DUST, (inside ? 0.16 : 0.34) * N(x * 40, h * 260, s0)) : o; }, { off: s0, ends: [true, true] });
+  const u0 = -0.028 - cw * 0.75; paint(pen, C, (seed * 0.137 + 0.83) % 1); run(pen, flat(y0), section().to(u0, 0, u0, 0.013, 0.2, 0.3).round(u0 + 0.003, 0.013, 0.003, 180, 90, 0.6).to(u0 + 0.003, 0.016, u0 * 0.5, 0.016).to(u0 * 0.5, 0.016, -0.028, 0.016, 0, 0.6).P, even(L, R, 0.02), (x, p) => spot(C, x, 0.9, p[4], p[5], 0.05, s0 + 41), { off: s0 + 2, ends: [true, true] }); pen.c = C;
 }
 
 // ---- the board at the foot of a wall. free: the stretches where it stands, l: length of the wall, k0, k1: how it is cut in the corners, B: its height
@@ -152,4 +170,4 @@ function plate(pen, X, a, b, d, s) {
 function bolt(pen, x, y, n, t, f, K) {
   pen.at({ p: [x, y, f * t], yaw: f < 0 ? PI : 0 }, () => { pen.mat(M.METAL, '#9a7f4c', byte(K()), 100); pen.box(-0.0125, min(0, n * 0.115), 0, 0.0125, max(0, n * 0.115), 0.0017, { r: 0.0007, skip: 'B' }); for (const q of [0.016, 0.060, 0.100]) pen.box(-0.0095, n * q - 0.006, 0.0016, 0.0095, n * q + 0.006, 0.0112, { r: 0.002, skip: 'B' }); pen.mat(M.METAL, '#b79a63', byte(K()), 70); pen.rod([0, -n * 0.028, 0.0062], [0, n * 0.104, 0.0062], 0.0042, { n: 16, caps: true }); pen.at({ p: [0, n * 0.080, 0.0100], tilt: PI / 2 }, () => pen.lathe(0, 0, [[0.0022, 0], [0.0022, 0.005], [0.0046, 0.0078], [0.0050, 0.0104], [0.0030, 0.0126], [0, 0.0130]], { n: 18 })); });
 }
-export const joinery = { frame, foot, panels, leaf, old: OLD };
+export const joinery = { frame, foot, panels, leaf, window, old: OLD };

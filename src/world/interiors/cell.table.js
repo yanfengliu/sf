@@ -4,5 +4,5 @@
 //   from LIGHT, five for each window or door: middle of its open part, kind (0 window, 1 door, 3 light shaft) | half its width (x, z), half its height, line of the room behind it (or -1) | way into the room (x, z), share of light passing straight, share the cloth scatters | colour of the cloth, seed | width and height of the whole opening over that of the open part, depth of the reveal, share of it that stands open
 //   from LAMP, two for each lamp: middle, radius | colour times strength, on or off   from EDGE: the walls, x0 z0 x1 z1
 //   STATE: how far the glass of the four sides of the house is there, 0 to 1   from SHUT, four a texel: how far each way out of the room is open, 0 as long as the next room is not there
-//   STACK, of a stairwell and of a hall it goes up from: lines of the rooms above and below, how far each of them counts, 0 to 1   HOLE: the part of the plan where the ceiling is open to the room above, x0 z0 x1 z1
-export const TABLE = { W: 103, LIGHT: 6, LIGHTS: 6, LAMP: 36, LAMPS: 6, EDGE: 48, EDGES: 48, STATE: 96, SHUT: 97, SHUTS: 16, STACK: 101, HOLE: 102 };
+//   STACK, of a stairwell and of a hall it goes up from: lines of the rooms above and below, how far each of them counts, 0 to 1   HOLE: the part of the plan where the ceiling is open to the room above, x0 z0 x1 z1   MARK: 1 in a home arranged by hand (byhand.js), whose things are drawn for a lens close by (worn.js)
+export const TABLE = { W: 104, LIGHT: 6, LIGHTS: 6, LAMP: 36, LAMPS: 6, EDGE: 48, EDGES: 48, STATE: 96, SHUT: 97, SHUTS: 16, STACK: 101, HOLE: 102, MARK: 103 };

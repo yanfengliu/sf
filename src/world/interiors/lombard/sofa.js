@@ -5,6 +5,7 @@ import { tube } from '../forms.js';
 import { M, byte, pack } from '../looks.js';
 import { cloth } from '../pieces.js';
 import { cord, seam, skinOf, uneven } from '../upholstery.js';
+import { folded } from './paper.js';
 import { LIVING } from './plan.js';
 
 const { PI, sin, cos, tan, abs, min, max, hypot, exp, sqrt, round, atan2 } = Math, clamp = (v, a = 0, b = 1) => max(a, min(b, v)), ease = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); }, bump = (x, w) => exp(-((x / w) ** 2));
@@ -83,10 +84,11 @@ function pillow(b, w, h, k, { seed = 1, front = null, back = null, piped = true 
 const SCRAPS = [['#3d4f6b', 0], ['#b9a684', 1, '#7a4a3a'], ['#8a4a42', 3, '#dcc9a0'], ['#d9cfb8', 4, '#6a7a8a'], ['#5f6b4c', 2, '#b9b08c'], ['#c9b48a', 0], ['#6d5a6a', 1, '#cbb9a4'], ['#9a6a4a', 2, '#e0d2b0'], ['#7f97a3', 3, '#efe6cf'], ['#e4dac2', 0], ['#4a5a58', 4, '#c9b98a'], ['#b5786a', 0]];
 const patched = (b, n, w, h) => f => { const { pen } = b, near = pen.fine && !pen.lod; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const [col, kind, c2] = SCRAPS[(i * 5 + j * 7 + (i * j) % 3) % SCRAPS.length]; cloth(b, col, kind, c2 ?? col); const g = (s, t) => { const u = (i + s) / n, v = (j + t) / n, p = f(u, v), q = min(s, 1 - s, t, 1 - t) * w / n, e = min(u, 1 - u, v, 1 - v); p[2] += (0.0016 * (1 - exp(-q / 0.005)) - 0.0008) * ease(0, 0.03, e); return p; }; pen.sheet(g, near ? 12 : 4, near ? 12 : 4, { uv: (s, t) => [(i + s) / n * w + i * 0.31, (j + t) / n * h + j * 0.17], dim: (s, t) => (0.80 + 0.20 * ease(0, 0.10, min((i + s) / n, 1 - (i + s) / n, (j + t) / n, 1 - (j + t) / n))) * (0.72 + 0.28 * ease(0, 0.10, min(s, 1 - s, t, 1 - t))) }); } };
 
-// What lies on it: two cushions in the corner by the window, no pair, and a throw over the arm
+// What lies on it: two cushions in the corner by the window, no pair, a throw over the arm, and the page with the puzzles, one corner over the edge of the seat, where grandfather left it when he went to the table
 function lying(b) {
   if (b.bare) return; const { pen } = b; pen.at({ p: [0.690, 0.668, -0.022], yaw: -0.30, tilt: -0.40, roll: -0.05 }, () => { pillow(b, 0.44, 0.44, 0.15, { seed: 1.7, front: patched(b, 5, 0.44, 0.44), back: () => cloth(b, '#3a4459') }); });
   cloth(b, '#7288a0', 0, '#8fa1b3'); pen.at({ p: [0.345, 0.620, 0.046], yaw: -0.10, tilt: -0.72, roll: 0.11 }, () => pillow(b, 0.40, 0.38, 0.13, { seed: 4.1 }));
+  pen.at({ p: [0.415, 0.4815, 0.312], tilt: 0.06 }, () => folded(b, 'puzzle', 0, 0, 0, 0.44, true));
   const T = draped('throw'); if (!T) return; cloth(b, '#d8cbb0', 6, '#bfb091'); T.draw(pen); 
 }
 

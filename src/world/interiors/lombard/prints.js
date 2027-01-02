@@ -1,4 +1,4 @@
-// Where each picture lies on the three sheets of the flat (prints.webp, walls.webp, kitchen.webp), and how it gets onto a surface. The list is written by tools/bake/interiors/prints.mjs (prints.list.js): name: [which sheet: 0 prints, 1 walls, 2 kitchen (prints.kitchen.mjs, kitchen.list.js), left, top, right, bottom in shares of the sheet, width, height in metres].
+// Where each picture lies on the four sheets of the flat (prints.webp, walls.webp, kitchen.webp, photos.webp), and how it gets onto a surface. The list is written by tools/bake/interiors/prints.mjs (prints.list.js): name: [which sheet: 0 prints, 1 walls, 2 kitchen (prints.kitchen.mjs, kitchen.list.js), 3 photos, left, top, right, bottom in shares of the sheet, width, height in metres].
 import { M, byte } from '../looks.js';
 import { KITCHEN } from './kitchen.list.js';
 import { LIST as OWN } from './prints.list.js';

@@ -64,7 +64,7 @@ export function lid(b, x, y, z, yaw, tilt = 0) {
 // ---- things to drink and eat from
 // A teacup without a handle, white with a ring of blue. fill: how full of tea, 0 to 1
 // A surface whose colour changes from corner to corner: f(s, t) -> [x, y, z], col(s, t) -> colour as blend() gives it
-export const brushed = (pen, f, nu, nv, col, turn = 1) => pen.sheet(f, nu, nv, { turn, uv: (s, t) => { pen.c = col(s, t); return [s * 0.2, t * 0.1]; } });
+export const brushed = (pen, f, nu, nv, col, turn = 1, place = null) => pen.sheet(f, nu, nv, { turn, uv: (s, t) => { pen.c = col(s, t); return place ? place(s, t) : [s * 0.2, t * 0.1]; } });
 // Leaves and blossoms with a brush, blue under the glaze, in millimetres of the unrolled cup: [from, to, half its width]. Each cup of the set was painted by hand, so each gets its own
 const sprig = R => { const o = []; for (let k = 0; k < 5; k++) { const u = (k + 0.25 * (R() - 0.5)) * 36, v = 15 + 3 * R(), e = R() < 0.5 ? -1 : 1; o.push([u, v, u + e * 13, v + 12 + 4 * R(), 0.55]); for (let i = 0; i < 5; i++) { const t = 0.15 + i * 0.19, x = u + e * 13 * t, y = v + 13 * t, a = (i & 1 ? 0.35 : 2.35) + 0.5 * (R() - 0.5), l = 6.5 + 3 * R(); o.push([x, y, x + l * cos(a) * e, y + l * 0.8 * sin(a), 1.35 + 0.5 * R()]); } } return o; };
 export function teacup(b, x, y, z, fill = 0.7, { r = 0.033, h = 0.045, col = '#eceeea', band = '#2c4780', tea = '#a8621f' } = {}) {
@@ -115,6 +115,6 @@ export function feast(b, { cover, cloth }) {
   pomelo(b, -0.405, y, -0.190); lay.plate(b, -0.375, y, 0.045, 0.118, '#dfe6e6'); starfruit(b, -0.420, y + 0.0062, 0.016, 1.25, { roll: 0.9, ripe: 0.3, l: 0.096, r: 0.034 }); star(b, -0.330, y + 0.0068, 0.000, 0.3); star(b, -0.352, y + 0.0100, -0.018, 1.0, 0.10); star(b, -0.322, y + 0.0112, 0.028, 2.1, -0.12); star(b, -0.372, y + 0.0074, 0.002, 0.7, 0.05); grapes(b, -0.368, y + 0.0060, 0.085, 0.25, { n: 30, l: 0.12, w: 0.036 });
   phone(b, 0.020, y, -0.300, 0.35);
   // the boy has been drawing here: a rabbit that pounds herbs in the moon; beside it the upper half of a page somebody has read
-  if (!pen.lod) { drawing(b, 'moonrabbit', 0.020, y, 0.212, 0.06); folded(b, 'supplement', -0.362, y, 0.268, -0.07); }
+  if (!pen.lod) { drawing(b, 'moonrabbit', 0.020, y, 0.212, 0.06); folded(b, 'front', -0.362, y, 0.268, -0.07, true); }
   for (const [u, v, a, c] of [[0.128, 0.135, 0.5, '#d8a21c'], [0.150, 0.300, -0.4, '#c33a2c'], [0.060, 0.335, 0.1, '#3f74b0'], [-0.070, 0.345, 2.9, '#3f8a4a'], [0.164, 0.165, 1.1, '#8a5a34']]) crayon(b, u, y + 0.0012, v, a, c);
 }
