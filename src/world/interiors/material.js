@@ -151,8 +151,7 @@ Look ware(Look k, vec2 p, vec2 z, int kind, float seed, vec2 px) {
     w = 0.32; float i = floor(p.x / w), v = floor(p.y / 0.40), u = h1(i * 3.3 + v * 5.7 + sg), n = vnoise(p * mix(60.0, 170.0, h1(u * 7.0)) + u * 50.0), rim = 1.0 - row(p.x, w, 0.011, w - 0.011, px.x) * row(p.y, 0.40, 0.011, 0.389, px.y); vec3 t = u < 0.2 ? vec3(0.20, 0.10, 0.045) : u < 0.4 ? vec3(0.36, 0.22, 0.10) : u < 0.55 ? vec3(0.38, 0.075, 0.030) : u < 0.7 ? vec3(0.10, 0.12, 0.040) : u < 0.85 ? vec3(0.56, 0.42, 0.24) : vec3(0.055, 0.035, 0.028); mean = t; near = FADE(60.0); c = t * (0.30 + 1.4 * n); k.tilt = (vec2(n, vnoise(p * 110.0 + 9.0)) - 0.5) * 1.1 * near; c = mix(c, vec3(0.42, 0.29, 0.16), rim); k.gloss = 0.1; k.rough = 0.6;
   }
   k.open = (1.0 - on) * near; k.c = mix(mean, mix(vec3(0.03), c, on), near); return k;
-}
-${TOOLS}`;
+}`;
 
 // What each material looks like: one branch of looks() each. A shader gets those of its own sort only (SORTS in looks.js).
 const LOOKS = WORN.trimEnd() + '\n  else ' + /* glsl */`if (m == PAINT) { k.gloss = S.y / 255.0; k.rough = mix(0.8, 0.22, k.gloss); c *= 0.985 + 0.03 * vnoise(p * vec2(1.3, 0.8) + seed * 40.0); k.tilt = (vec2(vnoise(p * 420.0), vnoise(p * 420.0 + 9.0)) - 0.5) * 0.016 * fine; k.gloss *= 0.8;
@@ -225,9 +224,13 @@ const LOOKS = WORN.trimEnd() + '\n  else ' + /* glsl */`if (m == PAINT) { k.glos
   else if (m == GLASSY) { k.gloss = 1.0; c *= 0.35; k.rough = 0.04; }
   else if (m == LEAF) { c *= 0.75 + 0.5 * vnoise(p * 90.0 + seed * 40.0); k.gloss = 0.35; k.rough = 0.5; }
 `;
-const some = names => LOOKS.trim().split(/\n  else (?=if \(m == )/).filter(t => [...t.slice(0, t.indexOf(') ')).matchAll(/m == (\w+)/g)].some(q => names.includes(q[1]))).join('\n  else ');
+// A home arranged by hand for a lens close by (own, TABLE.MARK) has shaders of its own, with the finishes of worn.js. They take more than twice as long to build, so no other home gets them: here every piece that asks for own is taken out again, with its braces.
+const without = s => { for (let m; (m = /(else )?if \((?:[^(){}]* && )?own(?: && [^(){}]*)?\) \{/.exec(s));) { let i = m.index + m[0].length, deep = 1; while (deep) { const c = s[i++]; if (c === '{') deep++; else if (c === '}') deep--; } const rest = s.slice(i); s = s.slice(0, m.index) + (m[1] ? rest.trimStart() : rest.replace(/^ else /, '')); } return s; };
+const ORDINARY = without(LOOKS.slice(WORN.trimEnd().length + 8)), DONE = new Set([...WORN.matchAll(/if \(m == (\w+) && own\)/g)].map(q => q[1])); // DONE: what worn.js draws whatever its bytes say, so that the ordinary branch is never reached
+const asks = t => [...t.slice(0, t.indexOf(') ')).matchAll(/m == (\w+)/g)].map(q => q[1]), some = (names, near) => (near ? LOOKS : ORDINARY).trim().split(/\n  else (?=if \(m == )/).filter(t => asks(t).some(q => names.includes(q)) && !(near && !/ && own/.test(t.slice(0, t.indexOf(') '))) && asks(t).every(q => DONE.has(q)))).join('\n  else ');
 
-const fragOf = names => /* glsl */`
+const fragOf = (names, near) => /* glsl */`
+#define own ${near}
 ${IDS}
 flat in int vMat; flat in vec4 vS; in vec4 vUv; flat in int vRoom; in vec3 vCol; in vec4 vVis; in vec3 vNear; uniform vec3 uSunCol, uLightDir; uniform vec2 uMoment;
 #ifdef PLAIN
@@ -239,6 +242,7 @@ uniform sampler2D tPrints, tWalls, tKitchen, tPhotos;
 vec2 gGx, gGy; // how the place on the surface changes from dot to dot
 ${INDOORS}
 ${PATTERNS}
+${near ? TOOLS : ''}
 // Pictures on the wall. q: -1..1 across the picture, a: width over height
 vec3 art(vec2 q, vec2 h, vec3 base, vec3 c2, vec3 c3, float seed, int kind, vec2 px) {
   float mat0 = 0.0; if (kind == 2 || kind == 3 || kind == 5 || kind == 7) { vec2 in0 = max(h - 0.16 * min(h.x, h.y) - 0.012, h * 0.5); mat0 = 1.0 - inbox(q, in0, px); q *= h / in0; } vec2 u = q / h, z = u * 0.5 + 0.5; vec3 c = base; float w = max(px.x / h.x, px.y / h.y);
@@ -255,7 +259,7 @@ vec3 art(vec2 q, vec2 h, vec3 base, vec3 c2, vec3 c3, float seed, int kind, vec2
 // The surface: its colour, how smooth it is, and how it tilts.
 Look looks(int m, vec3 c, vec4 S, vec4 uv, vec2 px) {
   Look k; k.rough = 0.85; k.gloss = 0.0; k.cav = 1.0; k.pile = 0.0; k.open = 0.0; k.tilt = vec2(0.0); k.metal = vec3(0.0); vec2 p = uv.xy, f = px * film; float pm = max(px.x, px.y), fine = FADE(420.0), mid = FADE(90.0), seed = S.x / 255.0;
-  ${some(names)}
+  ${some(names, near)}
   k.c = c; return k;
 }
 // Light given off, for the light pass to hand on as it is. top: the brightest of what is stored, so that the colour that sunlight falls on is about that of the thing itself.
@@ -280,7 +284,7 @@ void main() {
   if (m == OUTER) { writeG(lin(vCol), normalize(vN), 0.5, 0.0, 0.0, 0.0, 1.0); return; }
   if (m == SHUT) { int k = int(vS.x + 0.5), i = int(vS.y + 0.5); float n = ign(gl_FragCoord.xy, uFrameNo); if (k < ${T.SHUTS} && n < rT(s, ${T.SHUT} + (k >> 2))[k & 3]) discard; vec4 q = rT(s, 2); vec3 L = i < ${T.LIGHTS} ? wT(s, i, 0).rgb : air(s, vec3(q.x + q.z * 0.5, 1.2, q.y + q.w * 0.5), vec3(0.0, 1.0, 0.0), q, rT(s, 0).w) * 0.4; give(L * 0.8, vec3(0.0), vec3(0.0), normalize(vN), 0.8, n); return; }
 #endif
-  own = rT(s, ${T.MARK}).x > 0.5; film = uMoment.y > 1.5 ? 0.6 : 1.0; vec4 r0 = rT(s, 0), r1 = rT(s, 1), bx = rT(s, 2), fl = rT(s, 3); int nw = int(fl.a + 0.5), nl = int(rT(s, 4).a + 0.5); vec3 N = normalize(vN), w = vWorld - r0.xyz, V = normalize(uCam - vWorld); if (LEAFY && dot(N, V) < 0.0) N = -N; vec2 p = vUv.xy, gx = dFdx(p), gy = dFdy(p); gGx = gx; gGy = gy; vec3 wx = dFdx(vWorld), wy = dFdy(vWorld), q1 = cross(wy, N), q2 = cross(N, wx), Tg = q1 * gx.x + q2 * gy.x, Bt = q1 * gx.y + q2 * gy.y; float ik = inversesqrt(max(dot(Tg, Tg), dot(Bt, Bt)) + 1e-20); Tg *= ik; Bt *= ik; vec2 px = vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))); float nz = ign(gl_FragCoord.xy, uFrameNo);
+  film = uMoment.y > 1.5 ? 0.6 : 1.0; vec4 r0 = rT(s, 0), r1 = rT(s, 1), bx = rT(s, 2), fl = rT(s, 3); int nw = int(fl.a + 0.5), nl = int(rT(s, 4).a + 0.5); vec3 N = normalize(vN), w = vWorld - r0.xyz, V = normalize(uCam - vWorld); if (LEAFY && dot(N, V) < 0.0) N = -N; vec2 p = vUv.xy, gx = dFdx(p), gy = dFdy(p); gGx = gx; gGy = gy; vec3 wx = dFdx(vWorld), wy = dFdy(vWorld), q1 = cross(wy, N), q2 = cross(N, wx), Tg = q1 * gx.x + q2 * gy.x, Bt = q1 * gx.y + q2 * gy.y; float ik = inversesqrt(max(dot(Tg, Tg), dot(Bt, Bt)) + 1e-20); Tg *= ik; Bt *= ik; vec2 px = vec2(length(vec2(gx.x, gy.x)), length(vec2(gx.y, gy.y))); float nz = ign(gl_FragCoord.xy, uFrameNo);
   vec3 P = vec3(dot(w.xz, r1.xy), w.y, dot(w.xz, r1.zw)), glow = vec3(0.0);
 #ifdef PLAIN
   if (m == GLASSY && !drawn(0.45, nz, 1.0, 0.5)) discard; // tinted glass; clear glass has a shader of its own (clear.js)
@@ -322,6 +326,6 @@ void main() {
   give(L, D, E, N, max(k.rough, 0.22), nz);
 }`;
 
-let made = null;
-// One material for each sort, in the order of SORTS.
-export const roomMaterials = (engine, light) => made ??= Object.entries(SORTS).map(([name, l]) => gMaterial({ name: 'rooms ' + name, vert: VERT, frag: fragOf(l.split(' ')), shadowFrag: SHADE, shadowSide: THREE.DoubleSide, defines: name === 'plain' ? { PLAIN: 1 } : name === 'things' ? { THINGS: 1 } : {}, uniforms: { ...light.u, ...hinges, ...lampU, ...nets, ...shows, ...prints, uSunCol: engine.plain.uSunCol } }));
+const made = [];
+// One material for each sort, in the order of SORTS. near: those for a home arranged by hand; what stands in shops (goods) has no finishes of its own there.
+export const roomMaterials = (engine, light, near = false) => made[+near] ??= Object.entries(SORTS).map(([name, l], i) => near && name === 'goods' ? roomMaterials(engine, light)[i] : gMaterial({ name: 'rooms ' + name + (near ? ' close' : ''), vert: VERT, frag: fragOf(l.split(' '), near), shadowFrag: SHADE, shadowSide: THREE.DoubleSide, defines: name === 'plain' ? { PLAIN: 1 } : name === 'things' ? { THINGS: 1 } : {}, uniforms: { ...light.u, ...hinges, ...lampU, ...nets, ...shows, ...prints, uSunCol: engine.plain.uSunCol } }));

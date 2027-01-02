@@ -12,6 +12,7 @@ import { Hinges } from './hinges.js';
 import { Ways } from './ways.js';
 import { Stock } from './stock.js';
 import { Airing } from './airing.js';
+import { CLEAR } from './looks.js';
 import { Close } from './close/index.js';
 import { FADE, ROOMY, Way } from './way.js';
 import { Host } from './host.js';
@@ -58,9 +59,16 @@ export class Interiors {
   // The buffers. What goes into a page that was made just now appears at once instead of dissolving into view, so the first page of every kind is ready before the first room, and the next one before the last is full (spare).
   // And the driver translates a shader when something is drawn with it for the first time, which stops the picture: so each of them draws a triangle without any area now, dissolving in, standing and dissolving out, before anybody is inside.
   async paged(G) {
-    const E = this.engine, wait = (ms = 30) => new Promise(ok => setTimeout(ok, ms)), page = (m, layout, opt) => new Pages(E, m, layout, opt), glass = { verts: 1 << 13, indices: 1 << 15, slots: 512, name: 'rooms clear', blend: false }; this.pages = [this.mats.map((m, s) => page(m, LAYOUT, m.through ? glass : { verts: 1 << (s ? 17 : 18), slots: 512, name: 'rooms' })), this.mats.map((m, s) => page({ ...m, shadow: G.out.shadow }, LAYOUT, m.through ? glass : { verts: 1 << (s ? 15 : 18), slots: 512, name: 'rooms far' }))]; this.sheets = [G.out, G.within].map(m => page(m, PANE, { verts: 1 << 13, slots: 1024, name: m.main.name, blend: false }));
-    for (const t of this.pages.flat()) { t.page(); await wait(); } while (!turns(E).wait && !this.pages.flat().every(t => !t.blend || t.list[0].tiles.soft.ready)) await wait();
-    const { x, y, z } = E.camera.position, done = []; for (const t of [...this.pages.flat(), ...this.sheets]) { const h = t.put({ ...Object.fromEntries(Object.entries(t.layout).map(([k, [T, n]]) => [k, new T(n * 3)])), index: new Uint32Array([0, 1, 2]) }, 3, [x, y, z, 1e6]); done.push(wait(700).then(() => t.drop(h))); await wait(160); } await Promise.all(done);
+    const E = this.engine, page = (m, layout, opt) => new Pages(E, m, layout, opt), glass = { verts: 1 << 13, indices: 1 << 15, slots: 512, name: 'rooms clear', blend: false }; this.pages = [this.mats.map((m, s) => page(m, LAYOUT, m.through ? glass : { verts: 1 << (s ? 17 : 18), slots: 512, name: 'rooms' })), this.mats.map((m, s) => page({ ...m, shadow: G.out.shadow }, LAYOUT, m.through ? glass : { verts: 1 << (s ? 15 : 18), slots: 512, name: 'rooms far' }))]; this.sheets = [G.out, G.within].map(m => page(m, PANE, { verts: 1 << 13, slots: 1024, name: m.main.name, blend: false }));
+    await this.warm(this.pages.flat(), this.sheets);
+  }
+  async warm(pages, sheets = []) {
+    const E = this.engine, wait = (ms = 30) => new Promise(ok => setTimeout(ok, ms)); for (const t of pages) { t.page(); await wait(); } while (!turns(E).wait && !pages.every(t => !t.blend || t.list[0].tiles.soft.ready)) await wait();
+    const { x, y, z } = E.camera.position, done = []; for (const t of [...pages, ...sheets]) { const h = t.put({ ...Object.fromEntries(Object.entries(t.layout).map(([k, [T, n]]) => [k, new T(n * 3)])), index: new Uint32Array([0, 1, 2]) }, 3, [x, y, z, 1e6]); done.push(wait(700).then(() => t.drop(h))); await wait(160); } await Promise.all(done);
+  }
+  // The shaders for a home arranged by hand for a lens close by (own in material.js) and the pages drawn with them, beside those of all other homes. They take long to build and only that home needs them, so they are asked for with the first of its rooms, which waits for them in the queue (making).
+  async fine() {
+    const E = this.engine, mats = roomMaterials(E, this.light, true), own = mats.filter((m, s) => m !== this.mats[s]); await compiled(E.r, ...own.flatMap(m => [m.main, m.shadow])); const pages = mats.map((m, s) => (own.includes(m) ? new Pages(E, m, LAYOUT, { verts: 1 << (s ? 17 : 18), slots: 512, name: 'rooms close' }) : this.pages[0][s])); await this.warm(pages.filter(t => !this.pages[0].includes(t))); this.pages[2] = [...pages, this.pages[0][CLEAR]]; this.making = null;
   }
   spare() { for (const t of this.pages.flat()) { if (t.list.some(p => t.blend && !p.tiles.soft.ready || p.spare.length > 24 && p.v.free.some(f => f[1] > t.verts * 0.35))) continue; t.page(); return; } }
   hire() {
@@ -106,12 +114,12 @@ export class Interiors {
   }
   // Puts a finished part of a room on the card. The room's line in the tables of light is made with the first one that arrives.
   put(p, c) {
-    const r = p.r; if (r.slot < 0) {
+    const r = p.r, own = c.lod < 2 && c.table[TABLE.MARK * 4] > 0.5; if (own && !this.pages[2]) { this.making ??= this.fine().catch(e => { console.warn('[sf] no shaders for a home arranged by hand', e); this.pages[2] = this.pages[0]; this.making = null; }); return false; } if (r.slot < 0) {
       r.slot = this.light.take(c.table); if (r.slot < 0) return false; Object.assign(r, { doors: c.doors, shuts: c.shuts, lamps: c.lamps, screen: c.screen, hung: c.hung, ways: c.ways, up: c.up, down: c.down, air: c.air, live: false, leaving: false, since: -1 }); this.join(r); this.burn(r); this.fresh.add(r); this.glaze(r, c); this.close.join(r); for (const k of c.glass.length ? r.sides : []) this.light.glass(r.slot, k, r.h.sides[k].open ? 1 : 0, true);
     } else if (c.air !== r.air) this.refit(r, c);
     const seen = c.lampSeen, a = new Uint16Array(c.n * 2); for (let i = 0; i < c.n; i++) { a[i * 2] = r.slot; a[i * 2 + 1] = seen[i]; }
     if (!p.k) p.opaque = c.opaque;
-    const old = p.h, on = this.pages[c.lod > 1 ? 1 : 0]; p.h = c.sets.map(q => { const g = { aRoom: a.subarray(q.v * 2, (q.v + q.n) * 2), index: c.index.subarray(q.i, q.i + q.m) }, t = on[q.s]; for (const f of FIELDS) { const w = LAYOUT[f][1]; g[f] = c[f].subarray(q.v * w, (q.v + q.n) * w); } return [t, t.put(g, q.n, c.ball)]; }); this.drop(old); p.lod = c.lod; p.made = p.sent; this.close.nets.set(p, c.nets); return true;
+    const old = p.h, on = this.pages[c.lod > 1 ? 1 : own ? 2 : 0]; p.h = c.sets.map(q => { const g = { aRoom: a.subarray(q.v * 2, (q.v + q.n) * 2), index: c.index.subarray(q.i, q.i + q.m) }, t = on[q.s]; for (const f of FIELDS) { const w = LAYOUT[f][1]; g[f] = c[f].subarray(q.v * w, (q.v + q.n) * w); } return [t, t.put(g, q.n, c.ball)]; }); this.drop(old); p.lod = c.lod; p.made = p.sent; this.close.nets.set(p, c.nets); return true;
   }
   glaze(r, c) { r.pane?.forEach((h, j) => this.sheets[j].drop(h)); r.pane = null; if (!c.glass.length) return; const { g, n, ball } = glassOf(c.glass, r.slot); r.pane = this.sheets.map(s => s.put({ ...g, index: g.index.slice() }, n, ball)); }
   // A window of a room that stands has been opened or shut (airing.js): it gets a new line in the table of light and new glass with the first part that comes. Lamps, doors and neighbours stay as they are.
@@ -188,8 +196,9 @@ export class Interiors {
   // For films: a way through houses, as places [x, y, z] of the world in order (way.js). What the lens sees from there is made before anything else, as if somebody stood at every one of these places, and stays: the rooms it goes through, those one looks into from them through open doors, those behind windows it passes; the rest of these houses follows afterwards. Resolves as soon as all of that stands with its detail, is lit and has real glass in its windows: true, or when nothing of it gets on any more, which is then said in the console. false: not in time, or somebody has asked for another way meanwhile. along(null): the film is over.
   // It works on while no picture is drawn. The houses themselves have to be loaded in full (sf.homes), or their painted panes cannot open.
   async along(points, { most = 30000 } = {}) {
-    const way = this.path = points?.length ? new Way(points, this.stock) : null, t0 = performance.now(), eye = this.engine.camera.position; this.lack = 0; for (const h of this.houses.values()) for (const r of h.rooms?.values() ?? []) { r.film = false; r.due = 0; } if (!way) { this.host.free = true; return true; }
+    const way = this.path = points?.length ? new Way(points, this.stock) : null, eye = this.engine.camera.position; let t0 = performance.now(); this.lack = 0; for (const h of this.houses.values()) for (const r of h.rooms?.values() ?? []) { r.film = false; r.due = 0; } if (!way) { this.host.free = true; return true; }
     this.hurry?.(); await this.ready; for (;;) {
+      if (this.making) { const t = performance.now(); await this.making; t0 += performance.now() - t; }
       if (this.path !== way) return false; if (this.there()) return true; if (performance.now() - t0 > most) return false;
       this.time += 0.1; this.plan(eye); this.take(eye, 2e5); for (const t of this.pages.flat()) for (const p of t.list) p.tiles.soft?.advance(1e9); this.ripen(); this.light.peek(); this.guest(eye); this.light.update(null, 0.1); await new Promise(ok => setTimeout(ok, 4));
     }
@@ -241,7 +250,7 @@ export class Interiors {
   // Everything the view needs, now: for still pictures.
   async settle(eye, rounds = 28) {
     await this.ready; const was = this.most; this.most = 1e9;
-    const sees = async () => { while (this.light.asked) await new Promise(ok => setTimeout(ok, 2)); this.light.peek(true); }; for (let n = 0; n < 12; n++) { this.time += 1; this.guest(eye, true); this.dusk(); this.plan(eye); const busy = this.jobs || this.queue.length || this.fresh.size || this.stock.loading; for (let still = 0; (this.jobs || this.queue.length || this.stock.loading) && still < 40;) { this.engine.finish?.(); if (this.take(eye, 1e9)) { still = 0; continue; } if (!this.jobs && !this.stock.loading) still++; /* what is left waits for a place in the table of light: time has to go on first */ await new Promise(ok => setTimeout(ok, 5)); } this.engine.finish?.(); if (this.fresh.size) { this.light.settle(RIPE); await sees(); } this.time += 1; this.ripen(); if (!busy && n > 2) break; if (this.here) await sees(); }
+    const sees = async () => { while (this.light.asked) await new Promise(ok => setTimeout(ok, 2)); this.light.peek(true); }; for (let n = 0; n < 12; n++) { this.time += 1; this.guest(eye, true); this.dusk(); this.plan(eye); const busy = this.jobs || this.queue.length || this.fresh.size || this.stock.loading; for (let still = 0; (this.jobs || this.queue.length || this.stock.loading) && still < 40;) { this.engine.finish?.(); if (this.take(eye, 1e9)) { still = 0; continue; } if (!this.jobs && !this.stock.loading && !this.making) still++; /* what is left waits for a place in the table of light: time has to go on first */ await new Promise(ok => setTimeout(ok, 5)); } this.engine.finish?.(); if (this.fresh.size) { this.light.settle(RIPE); await sees(); } this.time += 1; this.ripen(); if (!busy && n > 2) break; if (this.here) await sees(); }
     this.close.look(eye); while (!this.close.whole()) await new Promise(ok => setTimeout(ok, 8)); this.most = was; this.engine.finish?.(); this.hinges.update(1e9); await sees(); this.host.look(1e9); this.light.settle(rounds);
   }
 }

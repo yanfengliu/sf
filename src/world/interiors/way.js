@@ -27,7 +27,7 @@ export class Way {
   enters(h, r) { const k = this.known.get(h); if (!k) return 0; if (k.through.has(r)) return 2; if (!(r.home >= 0)) return 0; for (const o of k.through) if (o.home === r.home) return 1; return 0; }
   // What the lens will see and what is not there yet, in words. busy: something of it is being made just now; sign: changes whenever anything of it gets on
   missing(it) {
-    const list = [], sign = [], waits = new Set(it.queue.map(q => q[0])), eye = it.engine.camera.position; let busy = false; const short = p => it.old(p) || p.lod !== max(0, it.want(p, eye)); if (!it.close.whole()) { list.push('something that hangs outside'); busy = true; }
+    const list = [], sign = [], waits = new Set(it.queue.map(q => q[0])), eye = it.engine.camera.position; let busy = !!it.making; if (busy) { list.push('the shaders of a home arranged by hand'); sign.push(it.time); } const short = p => it.old(p) || p.lod !== max(0, it.want(p, eye)); if (!it.close.whole()) { list.push('something that hangs outside'); busy = true; }
     const making = r => { for (const p of r.parts) { sign.push(p.lod); if (p.asked >= 0 || short(p) && !waits.has(p) && r.h.w.jobs > 0) busy = true; } sign.push(r.live ? 1 : 0, r.slot < 0 ? -1 : min(99, it.light.rounds[r.slot])); };
     for (const i of this.houses) {
       const h = it.houses.get(i); if (!h?.rooms) { list.push(`house ${i}`); sign.push(i); busy ||= h ? h.w.line.includes(h.plan) : it.jobs > 0 || it.stock.known(i) === undefined; continue; } this.mark(h, it); /* every time: a room that has just come may have opened the view into the next one, and what a room needs has to be known before one can say that it has it */ const sides = new Set();
