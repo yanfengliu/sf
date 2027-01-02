@@ -7,11 +7,12 @@ export const ATMOS = /* glsl */`
 const float RG = 6360.0, RT = 6460.0;
 // Four bands: deep red, orange, green, blue; the screen's red is the mean of the first two. Integrated over the whole spectrum: the usual samples at 680, 550 and 440 nm scatter too little red, and skies turn green.
 // Why red is two bands: ozone eats orange and hardly touches deep red. Overhead that makes the blue of the blue hour, while along the horizon, where only deep red gets through, it stays orange. One red for both gives a yellow-green evening sky.
-const vec4 RAY = vec4(5.90e-3, 8.28e-3, 13.76e-3, 33.1e-3), OZO = vec4(1.10e-3, 4.36e-3, 1.69e-3, 0.0);
-uniform float uMie, uMieH;
+// uOzone: what it takes of each band. Between the warm horizon and the blue above it a real sky is grey and never green; with the sun up it takes that much green for it (AIR.day). Once the sun is down the other number keeps the blue hour blue (AIR.dusk), and that is also what sunlight is weighed with on its way to the ground.
+const vec4 RAY = vec4(5.90e-3, 8.28e-3, 13.76e-3, 33.1e-3);
+uniform float uMie, uMieH; uniform vec4 uOzone;
 vec2 raySphere(float r, float mu, float R) { float d = r * r * (mu * mu - 1.0) + R * R; if (d < 0.0) return vec2(-1.0); d = sqrt(d); return vec2(-r * mu - d, -r * mu + d); }
 const vec4 MIE = vec4(0.79, 0.85, 1.0, 1.22); // fine haze scatters blue a little more than red
-void medium(float h, out vec4 sR, out vec4 sM, out vec4 ext) { float dR = exp(-max(h, 0.0) / 8.0), dM = exp(-max(h, 0.0) / uMieH) * uMie, dO = max(0.0, 1.0 - abs(h - 25.0) / 15.0); sR = RAY * dR; sM = 3.996e-3 * dM * MIE; ext = sR + 4.44e-3 * dM * MIE + OZO * dO; }
+void medium(float h, out vec4 sR, out vec4 sM, out vec4 ext) { float dR = exp(-max(h, 0.0) / 8.0), dM = exp(-max(h, 0.0) / uMieH) * uMie, dO = max(0.0, 1.0 - abs(h - 25.0) / 15.0); sR = RAY * dR; sM = 3.996e-3 * dM * MIE; ext = sR + 4.44e-3 * dM * MIE + uOzone * dO; }
 vec2 trUV(float r, float mu) { float H = sqrt(RT * RT - RG * RG), rho = sqrt(max(0.0, r * r - RG * RG)), d = max(0.0, -r * mu + sqrt(max(0.0, r * r * (mu * mu - 1.0) + RT * RT))), a = RT - r, b = rho + H; return vec2((d - a) / (b - a), rho / H); }
 float phR(float c) { return 3.0 / (16.0 * PI) * (1.0 + c * c); }
 float phM(float c) { const float g = 0.80; float k = 3.0 / (8.0 * PI) * (1.0 - g * g) / (2.0 + g * g); return k * (1.0 + c * c) / pow(1.0 + g * g - 2.0 * g * c, 1.5); }
@@ -50,14 +51,19 @@ vec3 bands(vec3 c, vec3 d) {
 `;
 // Closed-form aerial perspective for low altitudes: exponential media integrated along the segment, sunlight constant.
 // The fog bank as whatever is drawn after it meets it (forward scene, FOGGY is set by the renderer): a colour = light of the fog in front of something this far away, a = what gets through. fogbank.js fills the two textures.
+// uFogLayer.x: 0 no fog, 1 the bank at half size with its distance and depth, 2 the fog of a film (fog/film.js) at full size with the distances at which it has let through 86, 60, 33 and 10 of 100: so a cable fades by what really lies before it.
 export const FOGGED = /* glsl */`
-uniform sampler2D tFogA, tFogB;
-vec4 fogFront(float dist) { ivec2 q = min(ivec2(gl_FragCoord.xy) >> 1, textureSize(tFogA, 0) - 1); vec4 f = texelFetch(tFogA, q, 0); vec2 w = texelFetch(tFogB, q, 0).rg; float s = smoothstep(w.x - w.y, w.x + w.y, dist); return vec4(f.rgb * s, mix(1.0, f.a, s)); }
+uniform sampler2D tFogA, tFogB; uniform vec4 uFogLayer;
+float fogPart(float a, float b, float x) { return clamp((x - a) / max(b - a, 0.01), 0.0, 1.0); }
+vec4 fogFront(float dist) { bool whole = uFogLayer.x > 1.5; ivec2 q = min(ivec2(gl_FragCoord.xy) >> (whole ? 0 : 1), textureSize(tFogA, 0) - 1); vec4 f = texelFetch(tFogA, q, 0), w = texelFetch(tFogB, q, 0); float s;
+  if (whole) { float first = max(w.y - w.x, 3.0), t = 1.0 - 0.14 * fogPart(w.x - first, w.x, dist) - 0.26 * fogPart(w.x, w.y, dist) - 0.27 * fogPart(w.y, w.z, dist) - 0.23 * fogPart(w.z, w.w, dist) - 0.10 * fogPart(w.w, w.w + max(w.w - w.z, 3.0), dist); s = f.a > 0.9995 ? 0.0 : min((1.0 - t) / (1.0 - f.a), 1.0); }
+  else s = smoothstep(w.x - w.y, w.x + w.y, dist);
+  return vec4(f.rgb * s, mix(1.0, f.a, s)); }
 `;
 export const AERIAL = /* glsl */`
 #ifdef FOGGY${'\n'}${FOGGED}
 #endif
-uniform vec4 uHazeR, uHazeM; uniform vec3 uHazeAmb, uHazeSun, uHazeDir; uniform vec4 uFogLayer;
+uniform vec4 uHazeR, uHazeM; uniform vec3 uHazeAmb, uHazeSun, uHazeDir;
 float optLen(float h0, float dy, float d, float H) { float a = h0 / H, k = dy * d / H; return exp(-max(a, -2.0)) * d * (abs(k) < 1e-3 ? 1.0 - 0.5 * k : (1.0 - exp(-k)) / k); }
 void aerial(vec3 cam, vec3 dir, float dist, out vec3 ins, out vec3 tr) {
   float lR = optLen(cam.y, dir.y, dist, uHazeR.w), lM = optLen(cam.y, dir.y, dist, uHazeM.w);
@@ -74,6 +80,7 @@ const half = (h) => { const s = h >> 15 ? -1 : 1, e = (h >> 10) & 31, f = h & 10
 
 // One lux, and one candela per square metre, in the engine's unit: a white wall in the noon sun is 5.7 here and about 33,000 candela per square metre in life.
 export const LUX = 5.72 / 33400;
+const AIR = { day: new THREE.Vector4(1.0e-3, 3.0e-3, 2.5e-3, 0.07e-3), dusk: new THREE.Vector4(1.10e-3, 4.36e-3, 1.69e-3, 0) }; // what ozone takes of deep red, orange, green and blue, per kilometre where it is thickest
 const TINT = [1.75, 1.38, 1.10]; // 1.35 times the model: on flat ground in clear weather the sun gives six to seven times the light of the sky, the model alone over nine times
 export class Sky {
   constructor(renderer) {
@@ -85,7 +92,7 @@ export class Sky {
     const f = { type: THREE.HalfFloatType };
     this.tT = rt(256, 64, f); this.tM = rt(32, 32, f); this.tS = rt(384, 192, f); this.tS.texture.wrapS = THREE.RepeatWrapping;
     this.env = rt(512, 256, { mips: true }); this.env.texture.wrapS = THREE.RepeatWrapping;
-    const u = this.u = { uMie: { value: 1 }, uMieH: { value: 1.2 }, uSun: { value: this.light }, tTr: { value: this.tT.texture }, tMs: { value: this.tM.texture }, tSky: { value: this.tS.texture }, uSunE: { value: this.E }, uPale: { value: 0 }, uSunCol: { value: new THREE.Vector3() }, uAlt: { value: 0.08 }, uTime: { value: 0 }, uCloud: { value: 0.12 }, uNoon: { value: 0 }, uAir: { value: 0 }, uCloudAt: { value: new THREE.Vector2(130, -340) }, uSkyA: { value: new THREE.Vector4(1, 0, 0, 1) }, uSkyB: { value: new THREE.Vector4(1, 0, 0, 0) }, uGlow: { value: new THREE.Vector3() }, uTurn: { value: new THREE.Vector2(1, 0) } }; this.disc = { uHalo: { value: new THREE.Vector3() }, uRim: { value: [0, 1, 2].map(() => new THREE.Vector3()) }, uDisc: { value: new THREE.Vector4(0.00465, 0, 0, 0) } };
+    const u = this.u = { uOzone: { value: AIR.dusk.clone() }, uMie: { value: 1 }, uMieH: { value: 1.2 }, uSun: { value: this.light }, tTr: { value: this.tT.texture }, tMs: { value: this.tM.texture }, tSky: { value: this.tS.texture }, uSunE: { value: this.E }, uPale: { value: 0 }, uSunCol: { value: new THREE.Vector3() }, uAlt: { value: 0.08 }, uTime: { value: 0 }, uCloud: { value: 0.12 }, uNoon: { value: 0 }, uAir: { value: 0 }, uCloudAt: { value: new THREE.Vector2(130, -340) }, uSkyA: { value: new THREE.Vector4(1, 0, 0, 1) }, uSkyB: { value: new THREE.Vector4(1, 0, 0, 0) }, uGlow: { value: new THREE.Vector3() }, uTurn: { value: new THREE.Vector2(1, 0) } }; this.disc = { uHalo: { value: new THREE.Vector3() }, uRim: { value: [0, 1, 2].map(() => new THREE.Vector3()) }, uDisc: { value: new THREE.Vector4(0.00465, 0, 0, 0) } };
     this.pT = new Pass(ATMOS + `in vec2 vUv; out vec4 o; void main() { float H = sqrt(RT*RT-RG*RG), rho = H * vUv.y, r = sqrt(rho*rho+RG*RG), a = RT - r, b = rho + H, d = a + vUv.x * (b - a), mu = d == 0.0 ? 1.0 : clamp((H*H - rho*rho - d*d) / (2.0*r*d), -1.0, 1.0);
       vec4 tau = vec4(0); float L = max(0.0, raySphere(r, mu, RT).y); for (int i = 0; i < 48; i++) { float t = (float(i) + 0.5) / 48.0 * L; float rr = sqrt(r*r + t*t + 2.0*r*mu*t); vec4 a1, e, m; medium(rr - RG, a1, m, e); tau += e * L / 48.0; } o = exp(-tau); }`, u, { name: 'transmittance' });
     this.pM = new Pass(ATMOS + `in vec2 vUv; out vec4 o; uniform sampler2D tTr; void main() { float mus = vUv.x * 2.0 - 1.0, r = RG + 0.01 + vUv.y * (RT - RG - 0.02); vec4 L2 = vec4(0), F = vec4(0); vec3 sd = vec3(sqrt(max(0.0, 1.0-mus*mus)), mus, 0.0);
@@ -137,11 +144,12 @@ export class Sky {
     const down = 1 - Math.asin(S.y) * 180 / Math.PI, dusk = 1 - 0.54 * Math.min(1, Math.max(0, down / 5));
     { const a0 = Math.atan2(this.light.z, this.light.x), rel = (o, v, w) => { const h = Math.hypot(v.x, v.z), a = Math.atan2(v.z, v.x) - a0; o.set(h * Math.cos(a), v.y, h * Math.sin(a), w); }; rel(u.uSkyA.value, S, S.y > -0.33 ? G * dusk : 0); rel(u.uSkyB.value, M.dir, M.dir.y > -0.1 && S.y < 0.03 ? M.share * G : 0); u.uTurn.value.set(Math.cos(a0), Math.sin(a0)); u.uGlow.value.set(1.12, 1.0, 0.86).multiplyScalar(this.glow * LUX / this.E * G * smooth(-S.y, -0.02, 0.09)); }
     u.uPale.value = this.pale * smooth(-S.y, 0.02, 0.11);
-    this.pT.render(r, this.tT); this.pM.render(r, this.tM); this.pS.render(r, this.tS);
-    // Sunlight at ground level through the transmittance table.
+    // Sunlight at ground level through the transmittance table. After that the table is made once more for the sky itself (uOzone).
+    u.uOzone.value.copy(AIR.dusk); this.pT.render(r, this.tT);
     const RG = 6360, RT = 6460, rr = RG + 0.05, mu = this.light.y, H = Math.sqrt(RT * RT - RG * RG), rho = Math.sqrt(rr * rr - RG * RG), d = -rr * mu + Math.sqrt(rr * rr * (mu * mu - 1) + RT * RT), a = RT - rr, x = (d - a) / (rho + H - a), y = rho / H;
     const px = yield [this.tT, Math.min(255, Math.max(0, Math.floor(x * 256))), Math.min(63, Math.floor(y * 64)), 1, 1], vis = smooth(mu, -0.012, 0.006) * (byMoon ? M.share * rising : 1);
     this.sunCol.set((px[0] + px[1]) / 2, px[2], px[3]).multiplyScalar(this.E * vis * G); this.face(G);
+    u.uOzone.value.lerpVectors(AIR.day, AIR.dusk, smooth(-S.y, 0, 0.035)); this.pT.render(r, this.tT); this.pM.render(r, this.tM); this.pS.render(r, this.tS);
     this.pE.render(r, this.env); this.integrate(yield [this.tS, 0, 0, 384, 192]);
     const amb = this.avgUp, s = 1e-3; // per metre
     this.haze.uHazeR.value.set(7.09e-3 * s, 13.76e-3 * s, 33.1e-3 * s, 8000); const m = 4.44e-3 * s * this.mie; this.haze.uHazeM.value.set(m * 0.82, m, m * 1.22, this.mieH * 1000); this.hazeM.copy(this.haze.uHazeM.value);

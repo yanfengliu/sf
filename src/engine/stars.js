@@ -34,7 +34,7 @@ void main() {
 }`;
 const FRAG = /* glsl */`
 #ifdef FOGGY
-uniform vec4 uFogLayer; ${FOGGED}
+${FOGGED}
 #endif
 in vec2 vQ; flat in vec3 vC; out vec4 o; void main() { if (texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r > 0.0) discard; o = vec4(vC * uGain * exp(-dot(vQ, vQ) / 0.84), 0.0);
 #ifdef FOGGY

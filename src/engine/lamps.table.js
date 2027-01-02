@@ -5,7 +5,9 @@ export const KELVIN = [[1.70, 0.86, 0.32], [1.36, 0.94, 0.56], [2.25, 0.70, 0.03
 // Every lamp has its own light cell, which switches it on when it gets dark enough: between 2.4 and 4.4 degrees of sun below the horizon. foot: where its post stands. The same sum in both languages.
 // One in twenty of the lamps on wooden poles still is of the old orange kind.
 const hashOf = (x, z) => { let q = (Math.imul(Math.floor(x * 4 + 0.5), 73856093) ^ Math.imul(Math.floor(z * 4 + 0.5), 19349663)) >>> 0; q = Math.imul(q ^ (q >>> 13), 1274126177) >>> 0; return q ^ (q >>> 16); };
-export const cellOf = (x, z) => -2.4 - (hashOf(x, z) & 255) / 255 * 2, isOld = (x, z) => (hashOf(x, z) >>> 8 & 255) < 13;
+// Those of the Golden Gate Bridge hang on one line and come on one after the other, from the city to Marin. ROW: where the line begins, its direction and length, half its width.
+const ROW = { x: -5097.5, z: -880.5, ux: -0.0978794, uz: -0.9951983, long: 2240, half: 17 }, inRow = (x, z) => { const a = x - ROW.x, b = z - ROW.z, s = (a * ROW.ux + b * ROW.uz) / ROW.long; return Math.abs(b * ROW.ux - a * ROW.uz) < ROW.half && s > 0 && s < 1 ? s : -1; };
+export const cellOf = (x, z) => { const s = inRow(x, z); return -2.4 - 2 * (s < 0 ? (hashOf(x, z) & 255) / 255 : s); }, isOld = (x, z) => (hashOf(x, z) >>> 8 & 255) < 13;
 // The light a whole neighbourhood throws back: how much lamp light falls on every square metre, in squares of 64 m, kept as the root of its share of FULL lux; the fourth number is the height of the streets there, in steps from the lowest.
 export const AROUND = { cell: 64, n: GRID.n * GRID.cell / 64, full: 90, low: -40, step: 1.6 };
 // Asphalt is dull from above and shines from afar, when one looks along it: then the flat tops of its stones stand in line, polished by tyres. A lamp comes back from it as a long streak towards the eye, as measured on real roads (class R3 of the CIE). a: the square of the roughness.
@@ -28,7 +30,7 @@ export const PHOTOCELL = /* glsl */`
 uniform float uDusk;
 float lampOn(float at) { return smoothstep(at + 0.10, at - 0.10, uDusk); }
 uint lampHash(vec2 foot) { ivec2 f = ivec2(floor(foot * 4.0 + 0.5)); uint q = uint(f.x * 73856093) ^ uint(f.y * 19349663); q = (q ^ (q >> 13)) * 1274126177u; return q ^ (q >> 16); }
-float lampOn(vec2 foot) { return lampOn(-2.4 - float(lampHash(foot) & 255u) / 255.0 * 2.0); }
+float lampOn(vec2 foot) { vec2 q = foot - vec2(${ROW.x}, ${ROW.z}); float s = (q.x * ${ROW.ux} + q.y * ${ROW.uz}) / ${ROW.long}.0; return lampOn(-2.4 - 2.0 * (abs(q.y * ${ROW.ux} - q.x * ${ROW.uz}) < ${ROW.half}.0 && s > 0.0 && s < 1.0 ? s : float(lampHash(foot) & 255u) / 255.0)); }
 bool lampOld(vec2 foot) { return ((lampHash(foot) >> 8) & 255u) < 13u; }
 #endif
 `;

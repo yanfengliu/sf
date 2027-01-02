@@ -29,7 +29,7 @@ void main() {
 }`;
 const FRAG = /* glsl */`
 #ifdef FOGGY
-${FOGGED} uniform vec4 uFogLayer;
+${FOGGED}
 #endif
 uniform highp usampler2D tWalls; flat in vec4 vH, vK, vC; flat in int vI; out vec4 o; ${SPREAD} ${GLOW}
 float wallAt(vec2 v) { float f = atan(v.y, v.x) * ${g(WAYS / 2)} / PI - 0.5; int a = int(floor(f)), k = vI * ${WAYS}; ivec2 p = ivec2(k & 2047, k >> 11); return 1.0 / max(mix(float(texelFetch(tWalls, p + ivec2(a & ${WAYS - 1}, 0), 0).r), float(texelFetch(tWalls, p + ivec2((a + 1) & ${WAYS - 1}, 0), 0).r), fract(f)) / 32768.0, 1e-4); }

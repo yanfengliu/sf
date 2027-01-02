@@ -14,23 +14,24 @@ bool farAt(vec3 p, vec2 n, out vec2 s, out float tx) {
   tx = uFar0.w; vec2 q = (p.xz + n * tx * 1.4 - uFar0.xy) / uFar0.z; vec2 e = min(q, 1.0 - q); if (min(e.x, e.y) > 0.004) { s = textureLod(tFar0, vec2(q.x, 1.0 - q.y), 0.0).rg; return true; }
   tx = uFar1.w; q = (p.xz + n * tx * 0.8 - uFar1.xy) / uFar1.z; e = min(q, 1.0 - q); if (min(e.x, e.y) > 0.004) { s = textureLod(tFar1, vec2(q.x, 1.0 - q.y), 0.0).rg; return true; } return false; }
 // Leaves ask with the way to the sun in place of a normal. The heights know a crown as a solid pillar, and in the shade of itself all of it but the top would be black. So a leaf asks from where its ray has left its own crown, some metres on towards the sun: that side of a tree is light and the other dark, and houses and other trees shade it as before.
-float farSun(vec3 p, vec3 N, vec3 L) { vec2 s; float tx; if (dot(N, L) > 0.9995) { p += L * min(7.0 / max(length(L.xz), 0.3), 20.0); N = vec3(0.0); } if (uFarOn < 0.5 || !farAt(p, N.xz, s, tx)) return 1.0; p = afloat(p); return smoothstep(-0.15 - 0.62 * tx, 0.05, p.y - s.x); }
+// The sun is half a degree wide. Behind a house it goes within a hand's breadth, behind a hill two kilometres away it takes twenty metres of height from the first bit of it to the last: the third number of the wide level says how many (half of them).
+float farSun(vec3 p, vec3 N, vec3 L) { vec2 s; float tx; if (dot(N, L) > 0.9995) { p += L * min(7.0 / max(length(L.xz), 0.3), 20.0); N = vec3(0.0); } if (uFarOn < 0.5 || !farAt(p, N.xz, s, tx)) return 1.0; p = afloat(p); float h = p.y - s.x, w = 0.0; if (abs(h) < 26.0) { vec2 q = (p.xz - uFar1.xy) / uFar1.z; w = textureLod(tFar1, vec2(q.x, 1.0 - q.y), 0.0).b; } return smoothstep(min(-0.15 - 0.62 * tx, -w), max(0.05, w), h); }
 // Share of the sky a surface sees between the houses around it: a street is about as deep as they are high on average.
 float farSky(vec3 p, vec3 N) { vec2 s; float tx; if (uFarOn < 0.5 || !farAt(p, N.xz * 2.0, s, tx)) return 1.0; p = afloat(p); float m = max(s.y - p.y, 0.0) / 4.6; return inversesqrt(1.0 + m * m); }
 `;
-const LEVELS = [{ box: [-2560, -2560, 5120], px: 4096, reach: 10 }, { box: [-9600, -3600, 15360], px: 3072, reach: 10 }];
+const LEVELS = [{ box: [-2560, -2560, 5120], px: 4096, reach: 10 }, { box: [-9600, -3600, 15360], px: 3072, reach: 10, soft: true }]; // soft: knows how far away it is what hides the sun
 
 export class Afar {
   constructor(engine) {
-    this.e = engine; const R = { format: THREE.RedFormat }, RG = { format: THREE.RGFormat }; this.levels = LEVELS.map(({ box: [x, z, s], px, reach }) => ({ x, z, s, px, reach, tx: s / px, h: rt(px, px, RG) /* heights; and where a crown is the highest thing, that height once more: mirrors show it as leaves */, out: rt(px, px, RG), mean: rt(px / 4, px / 4, R) }));
+    this.e = engine; const R = { format: THREE.RedFormat }, RG = { format: THREE.RGFormat }; this.levels = LEVELS.map(({ box: [x, z, s], px, reach, soft }) => ({ x, z, s, px, reach, soft, tx: s / px, h: rt(px, px, RG) /* heights; and where a crown is the highest thing, that height once more: mirrors show it as leaves */, out: rt(px, px, soft ? {} : RG), mean: rt(px / 4, px / 4, R) }));
     this.u = { tFar0: { value: this.levels[0].out.texture }, tFar1: { value: this.levels[1].out.texture }, uFar0: { value: new THREE.Vector4(...LEVELS[0].box, this.levels[0].tx) }, uFar1: { value: new THREE.Vector4(...LEVELS[1].box, this.levels[1].tx) }, uFarOn: { value: 0 } };
     this.pH = new Pass(`uniform sampler2D tD0; uniform vec2 uCam0; out vec4 o; void main() { o = vec4(max(uCam0.x - (1.0 - texelFetch(tD0, ivec2(gl_FragCoord.xy), 0).r) * uCam0.y, 0.95), -999.0, 0.0, 1.0); }`, { tD0: { value: null }, uCam0: { value: new THREE.Vector2() } }, { name: 'far height' });
-    const src = { tS: { value: null } }; this.pFirst = new Pass(`in vec2 vUv; uniform sampler2D tS; uniform vec3 uGo; out vec4 o; void main() { o = vec4(textureLod(tS, vUv + uGo.xy, 0.0).r - uGo.z); }`, { ...src, uGo: { value: new THREE.Vector3() } }, { name: 'far shade start' });
-    // Twice the distance with every pass: the best view of the sun from here, or from as far ahead as has been looked already.
-    this.pStep = new Pass(`in vec2 vUv; uniform sampler2D tS; uniform vec3 uGo; out vec4 o; void main() { vec2 q = vUv + uGo.xy; float a = textureLod(tS, vUv, 0.0).r; if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) a = max(a, textureLod(tS, q, 0.0).r - uGo.z); o = vec4(a); }`, { tS: { value: null }, uGo: { value: new THREE.Vector3() } }, { name: 'far shade' });
+    const src = { tS: { value: null } }; this.pFirst = new Pass(`in vec2 vUv; uniform sampler2D tS; uniform vec4 uGo; out vec4 o; void main() { o = vec4(textureLod(tS, vUv + uGo.xy, 0.0).r - uGo.z, uGo.w, 0.0, 1.0); }`, { ...src, uGo: { value: new THREE.Vector4() } }, { name: 'far shade start' });
+    // Twice the distance with every pass: the best view of the sun from here, or from as far ahead as has been looked already. Beside it how far away that is.
+    this.pStep = new Pass(`in vec2 vUv; uniform sampler2D tS; uniform vec4 uGo; out vec4 o; void main() { vec2 q = vUv + uGo.xy, a = textureLod(tS, vUv, 0.0).rg; if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) { vec2 b = textureLod(tS, q, 0.0).rg + vec2(-uGo.z, uGo.w); if (b.x > a.x) a = b; } o = vec4(a, 0.0, 1.0); }`, { tS: { value: null }, uGo: { value: new THREE.Vector4() } }, { name: 'far shade' });
     this.pMean = new Pass(`in vec2 vUv; uniform sampler2D tS; uniform vec3 uGo; out vec4 o; void main() { float s = 0.0, w = 0.0; for (int i = -6; i <= 6; i++) { float k = exp(-float(i * i) / 14.0); s += textureLod(tS, vUv + uGo.xy * float(i), 0.0).r * k; w += k; } o = vec4(s / w); }`, { tS: { value: null }, uGo: { value: new THREE.Vector3() } }, { name: 'far mean' });
     this.pUp = new Pass(`in vec2 vUv; uniform sampler2D tS, tLow, tFlat; out vec4 o; void main() { o = vec4(textureLod(tLow, vUv, 0.0).r + textureLod(tS, vUv, 0.0).r - textureLod(tFlat, vUv, 0.0).r); }`, { tS: { value: null }, tLow: { value: null }, tFlat: { value: null } }, { name: 'far up' });
-    this.pOut = new Pass(`in vec2 vUv; uniform sampler2D tS, tM; out vec4 o; void main() { o = vec4(textureLod(tS, vUv, 0.0).r, textureLod(tM, vUv, 0.0).r, 0.0, 1.0); }`, { tS: { value: null }, tM: { value: null } }, { name: 'far done' });
+    this.pOut = new Pass(`in vec2 vUv; uniform sampler2D tS, tM; uniform float uRise; out vec4 o; void main() { vec2 s = textureLod(tS, vUv, 0.0).rg; o = vec4(s.x, textureLod(tM, vUv, 0.0).r, s.y * 0.00465 * (1.0 + uRise * uRise), 1.0); }`, { tS: { value: null }, tM: { value: null }, uRise: { value: 0 } }, { name: 'far done' });
   }
   // skip(mesh): bridges and wires would throw the shade of a solid wall. ground(mesh): the land itself. trees: { n, C, D, columns? } as kept by the forest (centre and radius, foot).
   measure(skip, trees, ground) { this.how = { skip, trees, ground }; for (const _ of this.steps(true)) void _; }
@@ -91,14 +92,14 @@ export class Afar {
     for (const [g, s, n] of list) scene.add(stretch(g, m, s, n)); const cam = new THREE.OrthographicCamera(); r.autoClear = false; for (const L of this.levels) { m.uniforms.uB.value.set(L.x, L.z, L.s, L.tx); m.uniformsNeedUpdate = true; r.setRenderTarget(L.h); r.render(scene, cam); } r.autoClear = sc; r.setRenderTarget(null); this.relight();
   }
   // The sun has moved. now: finish at once instead of a few passes per frame.
-  relight(now = false) { if (!this.ready) return; if (!this.work) this.work = this.levels.map(L => [0, 1].map(() => rt(L.px, L.px, { format: THREE.RedFormat }))); this.job = { l: 0, k: -1 }; if (now) while (this.job) this.advance(); }
+  relight(now = false) { if (!this.ready) return; if (!this.work) this.work = this.levels.map(L => [0, 1].map(() => rt(L.px, L.px, { format: L.soft ? THREE.RGFormat : THREE.RedFormat }))); this.job = { l: 0, k: -1 }; if (now) while (this.job) this.advance(); }
   advance() {
     if (this.redo) { if (this.redo.next().done) { this.redo = null; this.relight(); } return; } if (!this.job) return; const r = this.e.r, sun = this.e.sky.light;
     for (let n = 0; n < 3 && this.job; n++) {
-      const j = this.job, L = this.levels[j.l], W = this.work[j.l], flat = Math.hypot(sun.x, sun.z) || 1e-4, dx = sun.x / flat, dz = sun.z / flat, rise = Math.max(sun.y, 0.012) / flat, go = (u, t) => u.uGo.value.set(dx * t / L.s, -dz * t / L.s, t * rise);
+      const j = this.job, L = this.levels[j.l], W = this.work[j.l], flat = Math.hypot(sun.x, sun.z) || 1e-4, dx = sun.x / flat, dz = sun.z / flat, rise = Math.max(sun.y, 0.012) / flat, go = (u, t) => u.uGo.value.set(dx * t / L.s, -dz * t / L.s, t * rise, t);
       if (j.k < 0) { const u = this.pFirst.uniforms; u.tS.value = L.h.texture; go(u, 0.8 * L.tx); this.pFirst.render(r, W[0]); j.k = 0; }
       else if (j.k < L.reach) { const u = this.pStep.uniforms; u.tS.value = W[j.k & 1].texture; go(u, L.tx * 2 ** j.k); this.pStep.render(r, W[(j.k + 1) & 1]); j.k++; }
-      else { const u = this.pOut.uniforms; u.tS.value = W[j.k & 1].texture; u.tM.value = L.mean.texture; this.pOut.render(r, L.out); for (const t of W) t.dispose(); if (++j.l < this.levels.length) j.k = -1; else { this.job = null; this.u.uFarOn.value = 1; this.work = null; } }
+      else { const u = this.pOut.uniforms; u.tS.value = W[j.k & 1].texture; u.tM.value = L.mean.texture; u.uRise.value = rise; this.pOut.render(r, L.out); for (const t of W) t.dispose(); if (++j.l < this.levels.length) j.k = -1; else { this.job = null; this.u.uFarOn.value = 1; this.work = null; } }
     }
     r.setRenderTarget(null);
   }
