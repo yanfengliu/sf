@@ -162,3 +162,12 @@ vite.config.ts.timestamp-*
 
 # final pictures, too large for git
 renders/
+
+# Recordings of music, and films with it: they belong to somebody else
+*.mp3
+*.m4a
+*.flac
+*.aac
+*.ogg
+*.opus
+*.wav
