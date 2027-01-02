@@ -20,6 +20,6 @@ function block(G, x, y, z, a, b, c, { seed, level, col, sharp }) {
 
 export default (ctx, near) => {
   const G = ctx.geo(), size = b => max(b[4], b[5]) * (b[2] - b[3]), big = new Set(BOULDERS.map((b, i) => [i, size(b)]).sort((p, q) => q[1] - p[1]).slice(0, 48).map(q => q[0]));
-  BOULDERS.forEach(([x, z, top, g, w, d], i) => { const surf = x < -8315 && g < 2.4, h = min(top - g, 0.75 * max(w, d)), b = h * 0.62 + 0.25, level = near ? (big.has(i) ? 3 : 2) : big.has(i) ? 1 : 0, k = [1.13, 1.05, 1, 1][level]; block(G, x, g + h - b, z, w * 0.60 * k, b * k, d * 0.60 * k, { seed: i + 3, level, sharp: surf ? 7 : 24, col: (top < 3.4 ? WET : DRY)[(i * 7) % (top < 3.4 ? 4 : 5)] }); });
+  BOULDERS.forEach(([x, z, top, g, w, d], i) => { if (x < -8316 && z > 2462) return; /* those on the beach belong to the ground (LONE in lands.look.js) */ const surf = x < -8315 && g < 2.4, h = min(top - g, 0.75 * max(w, d)), b = h * 0.62 + 0.25, level = near ? (big.has(i) ? 3 : 2) : big.has(i) ? 1 : 0, k = [1.13, 1.05, 1, 1][level]; block(G, x, g + h - b, z, w * 0.60 * k, b * k, d * 0.60 * k, { seed: i + 3, level, sharp: surf ? 7 : 24, col: (top < 3.4 ? WET : DRY)[(i * 7) % (top < 3.4 ? 4 : 5)] }); });
   ctx.put('rocks', G); const R = ctx.geo(); ruins(R, near); ctx.put('ruins', R);
 };
