@@ -8,18 +8,18 @@ On the afternoon of 1 January 2027 the owner changed the film again: "Also dont 
 
 | | Bars | Seconds | Shot | What had to be built for it |
 | --- | --- | --- | --- | --- |
-| 1 | 1 to 6 | 0 to 15 | In through the open window of a Chinese family's flat, living room, hall, kitchen, out of its window and slowly up to the roofs | nobody notices the lens; every surface at 3840x2160 |
-| 2 | 7, 8 | 15 to 20 | Straight through the cable car at Hyde and Lombard, the crooked street below | windows and walls round the crossing |
-| 3 | 9, 10 | 20 to 25 | Close past a downtown high-rise | depth in its front, rooms with people, real mirror images |
-| 4 | 11, 12 | 25 to 30 | Low along an ordinary street of wooden Victorians, Steiner Street towards the Painted Ladies | fronts, windows, street, trees, people |
-| 5 | 13, 14 | 30 to 35 | de Young Museum and Music Concourse | pollarded planes, gravel, copper close by |
-| 6 | 15, 16 | 35 to 40 | San Francisco Zoo, giraffes close by | all of it: the zoo did not exist |
-| 7 | 17, 18 | 40 to 45 | A park by the sea: Lands End and the Sutro Baths | surf, rock, planting |
-| 8 | 19, 20 | 45 to 50 | Legion of Honor, into the court to The Thinker | stone and bronze close by |
-| 9 | 21, 22 | 50 to 55 | Palace of Fine Arts, low over the lagoon past the fountain | the fountain; water close by |
-| 10 | 23, 24 | 55 to 60 | The Golden Gate Bridge out of a sea of fog at sunset, credit line | fog at full sharpness |
+| 1 | 1 to 8 | 0 to 15 | in through the open window of the flat, living room, hall, kitchen, out of its window at 11.25 (bar 7, where the beat comes in) and slowly up out of the yard to the roofs | nobody notices the lens; every surface at 3840x2160 |
+| 2 | 9 to 11 | 15 to 20.625 | straight through the cable car at Hyde and Lombard, the crooked street below | windows and walls round the crossing |
+| 3 | 12, 13 | 20.625 to 24.375 | close past a downtown high-rise: its front, the rooms behind the glass, the city mirrored in it | depth in its front, rooms with people, real mirror images |
+| 4 | 14 to 16 | 24.375 to 30 | low along an ordinary street of wooden Victorians, Steiner Street towards the Painted Ladies | fronts, windows, street, trees, people |
+| 5 | 17 to 19 | 30 to 35.625 | San Francisco Zoo, giraffes close by | all of it: the zoo did not exist |
+| 6 | 20, 21 | 35.625 to 39.375 | de Young Museum and the Music Concourse in Golden Gate Park | pollarded planes, gravel, copper close by |
+| 7 | 22 to 24 | 39.375 to 45 | a park by the sea: Lands End and the Sutro Baths | surf, rock, planting |
+| 8 | 25 to 27 | 45 to 50.625 | Palace of Fine Arts: low over the lagoon past the fountain, the rotunda behind it | the fountain; water close by |
+| 9 | 28, 29 | 50.625 to 54.375 | Legion of Honor, into the court to The Thinker | stone and bronze close by |
+| 10 | 30 to 32 | 54.375 to 60 | the Golden Gate Bridge out of a sea of fog at sunset, credit line | fog at full sharpness |
 
-The film is paired with a song (the owner: "The video should be paired with a song and synced to its beats and pockets if possible, without looking jerky"). 96 beats a minute, four beats to the bar: a beat is 0.625 s (37.5 pictures), a bar 2.5 s (150 pictures), the film exactly 24 bars. Every cut falls on the first beat of a bar. The camera itself never moves to the beat: it glides evenly. What moves to it are things that would happen anyway, set so that they fall on a beat or into the pocket between two: a wave that breaks, a brick that is laid, a bell of the cable car, a giraffe that lifts its head, a gust in the fountain, a lamp that goes on. Counted from the beginning of a shot of two bars the strong beats are at 0, 1.25, 2.5 and 3.75 s, the weak ones at 0.625, 1.875, 3.125 and 4.375 s, the swung in-between ones about 0.19 s before each beat. One or two such moments per shot, natural and never all at once; if one cannot be had without looking staged, leave it.
+The film is paired with an upbeat song (the owner: "The video should be paired with a song and synced to its beats and pockets if possible, without looking jerky." "Song should be upbeat"). 128 beats a minute, four beats to the bar: a beat is 0.46875 s, a bar 1.875 s, the film exactly 32 bars, four phrases of eight bars and 15 seconds each. Every cut falls on the first beat of a bar: shots of three bars (5.625 s) and of two bars (3.75 s). The camera itself never moves to the beat: it glides evenly. What moves to it are things that would happen anyway, set so that they fall on a beat or into the pocket between two: a wave that breaks, a brick that is laid, the bell of the cable car, a giraffe that lifts its head, a gust in the fountain, a lamp that goes on. Counted from the beginning of a shot the strong beats are at 0, 1.875 and 3.75 s, the others every 0.46875 s. One or two such moments per shot, natural and never all at once; if one cannot be had without looking staged, leave it.
 
 Each shot has one builder who answers for everything in it and proposes its exact way; a draft of the whole minute goes to the owner before the recording. Light in the recording is worked out with real rays (`docs/work/rays.md`, once it stands).
 
