@@ -6,6 +6,7 @@
 // Somebody who sits, a bird or a bee: leave: { t, at, ahead, … } until when, land: { t, … } from when. from, to: between which seconds of the film they are in the city at all.
 // A house the camera flies through or looks into: { kind: 'home', house: 77, from: 30, to: 36, open: [{ no: 18, t: 30 }], homes: [...] }, see home() below.
 import { CLOCK, curve, pacer, rail, view, when } from './plan.js';
+import { keptFree, standing } from './free.js';
 import { onRoad, sizeOf } from './road.js';
 import { hillside } from './ways.js';
 
@@ -101,9 +102,11 @@ async function make(sf, F, name, o, ground, frames, no) {
     return { it: v, road: path && { ...sizeOf(kind), path }, frame: w => framed(v.frame(w).matrix.elements), set: (w, dt) => v.set(w, dt), mirror: when => v.mirror?.(when) /* what paint and glass show of the street */, gaze: gaze && (w => { const see = frames(F.world(max(0, when(F, w) - 0.14))); for (const [who, what] of gaze) v.look(who, see(what)?.([0, 0, 0]) ?? null); }), leave: () => v.remove() };
   }
   if (BIRDS.has(kind)) { if (!o.n) return bird(sf, F, o, ground, frames); const { open } = await only(import.meta.glob('../../world/birds/index.js')), B = await open(sf), { clock, way, how } = flockOf(F, o, ground, frames), { from = -1e9, to = 1e9 } = o, f = B.flock(how); return { it: f, frame: w => frameOf({ at: way(clock(when(F, w))), ahead: [0, 0, -1] }), set: w => { const t = when(F, w); f.fade = t < from || t > to ? 0 : 1; f.set(clock(t)); }, leave: () => f.remove() }; }
+  if (kind === 'free') return { frame: () => null }; // nobody: a place where the people of the city neither stand nor walk (free.js)
   if (kind === 'ironworkers') return (await only(import.meta.glob('../../world/assets/landmarks/bridge/men.js'))).crew(sf, o, { world: t => F.world(t), when: w => when(F, w) }); // on the near cable of the Golden Gate Bridge: at second t the first of them is `down` metres from the tower's middle
   if (kind === 'home') return home(sf, F, o, frames, no);
   if (kind === 'sea') { let told = null; return { frame: () => null, set() { const S = sf.breakers; if (S?.strike && told !== S) { told = S; S.strike(CLOCK + F.world(o.breaks)); } } }; } // a wave that breaks at the second `breaks` of the film (src/world/surf of the shore it looks at)
+  if (kind === 'gap') { const T = sf.dress?.trees?.lib; if (!T) throw new Error('no trees are there to cut a way through'); T.gap(o.way, o.r); return { frame: () => null, leave: () => T.gap(null) }; } // a way through the crowns for the camera: way: [[x, y, z], …], at most twelve places; r: no leaf nearer to it than so many metres, from the first picture to the last
   if (kind === 'flower') { const f = (await small(sf, 'garden')).flower(o); return { it: f, frame: w => frameOf(f.frame(CLOCK + w)), leave: () => f.remove?.() }; } // a flower that nods in the wind; its axes stay those of the city
   if (BEES[kind]) { const S = await small(sf, 'garden'), fly = course(o.path, t => CLOCK + F.world(t), c => c - CLOCK, ground, frames), { sit, ...how } = beeOf(F, o), b = S.bee({ ...how, sit, path: fly }); return { it: b, frame: w => frameOf({ at: sit && CLOCK + w < sit.until && CLOCK + w >= (sit.from ?? -Infinity) ? sit.at : fly(CLOCK + w), ahead: [0, 0, -1] }), set: w => b.set(CLOCK + w), leave: () => b.remove() }; }
   if (kind === 'person') return extra(sf, F, o, ground, frames);
@@ -127,7 +130,8 @@ export class Cast {
   static async of(sf, F, ground) {
     const C = new Cast(F.film), no = ++casts, lens = w => { const t = max(0, min(when(F, w), F.length)), q = F.at(t), v = view(F, q, t - q.start, C.frames(w)); return frameOf({ at: v.at, ahead: v.look.map((c, i) => c - v.at[i]) }); }; C.by.set('camera', { frame: lens });
     try { for (const [branch, list] of Object.entries(guests(F.film.cast, t => CLOCK + F.world(t)))) { C.rest.push(host((await small(sf, branch))[branch], list, no)); }
-      await C.gather(Object.entries(F.film.cast ?? {}).filter(([, o]) => !o.off), (name, o) => make(sf, F, name, o, ground, w => C.frames(w), no), F.film.camera); const road = [...C.by.values()].filter(q => q.road).map(q => q.road), R = sf.dress?.people?.residents; if (road.length && R?.invite) { R.invite(onRoad(road, F.world(F.length))); C.rest.push(() => R.invite([])); } } catch (e) { C.leave(); throw e; } return C;
+      await C.gather(Object.entries(F.film.cast ?? {}).filter(([, o]) => !o.off), (name, o) => make(sf, F, name, o, ground, w => C.frames(w), no), F.film.camera); const road = [...C.by.values()].filter(q => q.road).map(q => q.road), R = sf.dress?.people?.residents; if (road.length && R?.invite) { R.invite(onRoad(road, F.world(F.length))); C.rest.push(() => R.invite([])); }
+      const until = t => CLOCK + F.world(t), free = keptFree(F.film.cast, { lens: t => lens(F.world(t))([0, 0, 0]), ground, length: F.length, until }), here = standing(F.film.cast, { length: F.length, until }); if ((free.length || here.length) && R?.keepFree) { R.keepFree(free, here); C.rest.push(() => R.keepFree([])); } } catch (e) { C.leave(); throw e; } return C;
   }
   // All are made side by side, because each of them mostly waits for its models and helpers: one after the other, a cast of two hundred takes minutes on a busy computer. Only who is tied to somebody named before waits for that one. They stand in the order of the plan. When somebody cannot be made, whoever comes later still is taken in, so that leave() sends everybody away.
   async gather(list, make, camera = null) {
