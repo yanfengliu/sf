@@ -5,7 +5,7 @@ const { PI, abs, sqrt, sin, cos, min, max, round } = Math;
 const mix = (a, b, t) => a + (b - a) * t, lerp = (A, B, t) => [mix(A[0], B[0], t), mix(A[1], B[1], t)];
 const patch = (A, B, C, D) => (s, t) => lerp(lerp(A, B, s), lerp(D, C, s), t); // corners: start of row 0, its end, end of the last row, its start
 // Kilos per square metre of each fabric as it hangs there, still a little damp. How it bends and stretches: weave.js
-export const KILOS = { sheet: 0.185, poplin: 0.150, jersey: 0.200, terry: 0.52, waffle: 0.26, quilt: 0.40, denim: 0.52, twill: 0.34, viscose: 0.150, knit: 0.30, net: 0.07 };
+export const KILOS = { sheet: 0.185, percale: 0.185, poplin: 0.150, jersey: 0.200, terry: 0.52, waffle: 0.26, quilt: 0.40, denim: 0.52, twill: 0.34, viscose: 0.150, knit: 0.30, net: 0.07 };
 // The same thing hung up another way has a number at the end of its name: towel, towel2
 export const kind = name => name.replace(/\d+$/, '');
 // n + 1 pegs over a width of w: between two pegs the cloth is a little longer than the rope, so that it hangs in a bow. n may be a list: where each peg bites, as a share of the width of the cloth, and where it sits on the rope, as a share of the width it takes there. Nobody pegs evenly: one bow is deep and the next one shallow, and a corner hangs over. On the rope two pegs are never farther apart than 0.98 of the cloth between them, or the cloth would hang on two threads
@@ -98,7 +98,7 @@ export function bee({ cell = 0.030 } = {}) {
 
 // Everything that hangs in the city. The order is the order in the file.
 export const CUTS = {
-  sheet: () => flat({ w: 2.40, h: 1.66, fabric: 'sheet', n: [[0.030, 0.023], [0.225, 0.225], [0.430, 0.418], [0.595, 0.588], [0.805, 0.793], [0.985, 0.976]], slack: 0.065 }), laid: () => over({ w: 1.95, a: 0.98, b: 1.22, fabric: 'sheet', n: 3, slack: 0.03 }),
+  sheet: () => flat({ w: 2.40, h: 1.66, fabric: 'percale', n: [[0.016, 0.0164], [0.232, 0.2331], [0.502, 0.5006], [0.742, 0.7418], [0.984, 0.9836]], slack: 0.025 }), laid: () => over({ w: 1.95, a: 0.98, b: 1.22, fabric: 'sheet', n: 3, slack: 0.03 }),
   cloth: () => flat({ w: 1.42, h: 1.38, fabric: 'poplin', n: [[0.026, 0.011], [0.360, 0.339], [0.665, 0.661], [0.974, 0.979]], slack: 0.080 }), cloth2: () => flat({ w: 1.42, h: 1.38, fabric: 'poplin', n: [[0.051, 0.020], [0.487, 0.465], [0.949, 0.960]], slack: 0.090 }), quilt: () => flat({ w: 1.42, h: 1.38, fabric: 'quilt', n: [[0.026, 0.022], [0.308, 0.306], [0.692, 0.686], [0.974, 0.972]], slack: 0.050 }),
   pillow: () => pillow(), towel: () => flat({ w: 0.70, h: 1.32, fabric: 'terry', n: [[0.053, 0.034], [0.474, 0.466], [0.947, 0.961]], slack: 0.070 }), towel2: () => flat({ w: 0.70, h: 1.32, fabric: 'terry', n: [[0.053, 0.030], [0.947, 0.950]], slack: 0.075 }),
   small: () => flat({ w: 0.46, h: 0.70, cell: 0.033, fabric: 'waffle', n: [[0.071, 0.040], [0.929, 0.949]], slack: 0.090 }), small2: () => flat({ w: 0.46, h: 0.70, cell: 0.033, fabric: 'poplin', n: [[0.071, 0.040], [0.857, 0.900]], slack: 0.130 }),

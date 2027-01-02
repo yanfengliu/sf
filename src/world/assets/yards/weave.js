@@ -16,6 +16,7 @@ export const STUFF = {
   terry: { mass: 0.460, bend: 6.0e-5, pull: 1.2e-3, shear: 0.018, drag: 1.2, added: 0.10, thick: 0.0045, rub: 0.55, slack: 0.030 },
   // the washing, still a little damp (its weight: KILOS in cuts.js)
   sheet: { mass: 0.185, bend: 3e-5, pull: 6e-4, shear: 0.022, drag: 1.15, added: 0.16, thick: 0.0025, rub: 0.40, slack: 0.022 },
+  percale: { mass: 0.185, bend: 6e-5, pull: 6e-4, shear: 0.060, drag: 1.15, added: 0.16, thick: 0.0025, rub: 0.40, slack: 0.022 }, // the same cotton, washed a hundred times and a little stiff from the line
   poplin: { mass: 0.150, bend: 9e-6, pull: 6e-4, shear: 0.020, drag: 1.15, added: 0.13, thick: 0.0025, rub: 0.40, slack: 0.022 },
   jersey: { mass: 0.200, bend: 5e-6, pull: 4e-3, shear: 0.060, drag: 1.1, added: 0.09, thick: 0.0030, rub: 0.50, slack: 0.030 },
   waffle: { mass: 0.260, bend: 2e-5, pull: 1.4e-3, shear: 0.018, drag: 1.15, added: 0.08, thick: 0.0035, rub: 0.50, slack: 0.028 },
