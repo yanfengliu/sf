@@ -26,7 +26,7 @@ export class Shutter {
     const i = this.i++, wide = this.lens && this.cut?.length === this.n && engine ? this.lens : null, piece = wide && this.cut[i], lens = this.raw ? wide : null; let raw = engine?.hdr;
     if (this.n > 1 && this.share > 0 && engine?.g) {
       const S = this.smear ??= new Smear(engine), step = this.share / this.n, p = this.from; // step: from one moment to the next, in pictures. The first moment has more behind it: the time while the shutter was closed
-      S.look(r, now.width, now.height, i ? 1 : step / (1 - this.share + step), piece && p && !engine.first ? { x: piece.x - p.x, y: piece.y - p.y } : null, wide); /* the camera goes round the opening of the lens, however few moments there are: that is no movement */ if (lens) raw = S.twin(r, raw); now = S.draw(r, now);
+      S.look(r, now.width, now.height, i ? 1 : step / (1 - this.share + step), piece && p && !engine.first ? { x: piece.x - p.x, y: piece.y - p.y } : null, wide, this.n / 3); /* the camera goes round the opening of the lens, however few moments there are: that is no movement */ if (lens) raw = S.twin(r, raw); now = S.draw(r, now);
     } this.from = piece;
     if (lens) now = (this.glass ??= new Lens(engine)).draw(r, now, raw, lens, piece); this.shift = i ? this.shift * shift : shift; if (this.n < 2) { this.i = 0; this.frame++; return now; }
     if (!this.sum || this.sum[0].width !== now.width || this.sum[0].height !== now.height) { for (const t of this.sum ?? []) t.dispose(); this.sum = [0, 1].map(() => rt(now.width, now.height, { type: THREE.FloatType })); }
