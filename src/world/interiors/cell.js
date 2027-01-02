@@ -1,8 +1,9 @@
 // One room of a house at one level of detail: the arrays for the graphics card and its line in the table of rooms (see light.js). No three.js: runs in a worker.
 import { rng } from '../buildings/geo.js';
 import { lampOf, shopLampOf } from '../buildings/lights.js';
+import { drapeOf, netHalf, rollerDown, slatsOf } from '../buildings/within.js';
 import { Pen, rgb } from './pen.js';
-import { CLEAR, chanceOf, finish, isClear, lin, sortOf } from './looks.js';
+import { CLEAR, finish, isClear, lin, sortOf } from './looks.js';
 import { shell, stairs } from './solids.js';
 import { BLIND, NET, drapeColour, netBehind, rollerColour } from './fittings.js';
 import { ALL } from './wares.js';
@@ -33,11 +34,11 @@ const biggest = room => { let best = null, m = 0; for (const s of room.segs) for
 
 // What a window lets in, from what hangs in front of it. The shares are the same that curtain() in fittings.js draws.
 function light(l) {
-  const c = chanceOf(l.seed ?? 0, 1), W = Math.hypot(l.a[0], l.a[2]), H = l.b[1], o = { ...l, w: W, h: H, T: 0.72, D: 0, cloth: [1, 1, 1], fw: 1, fh: 1 }; if (l.type === 1) return { ...o, T: l.share, seed: 0 }; if (l.type === 3) return { ...o, T: 0, D: 0.5 };
-  if (l.cover === 1) Object.assign(o, { T: 0.26, D: 0.38, cloth: lin(NET) });
-  else if (l.cover === 2) { const s = 0.28 + 0.42 * c, net = netBehind(l.seed ?? 0); Object.assign(o, { a: l.a.map(v => v * (1 - s)), w: W * (1 - s), fw: 1 / (1 - s), ...(net ? { T: 0.26, D: 0.38 * (1 - s), cloth: lin(NET) } : { D: 0.05, cloth: lin(drapeColour(l.seed)) }) }); }
-  else if (l.cover === 3) { const s = 0.18 + 0.72 * c, h = H * (1 - s); Object.assign(o, { c: [l.c[0], l.c[1] - H * s, l.c[2]], b: [0, h, 0], h, fh: 1 / (1 - s), D: 0.2, cloth: lin(rollerColour(l.seed ?? 0)) }); }
-  else if (l.cover === 4) Object.assign(o, { T: 0.3, D: 0.16, cloth: lin(BLIND) });
+  const seed = l.seed ?? 0, W = Math.hypot(l.a[0], l.a[2]), H = l.b[1], o = { ...l, w: W, h: H, T: 0.72, D: 0, cloth: [1, 1, 1], fw: 1, fh: 1 }; if (l.type === 1) return { ...o, T: l.share, seed: 0 }; if (l.type === 3) return { ...o, T: 0, D: 0.5 };
+  if (l.cover === 1) { const k = netHalf(seed) ? 0.5 : 1; Object.assign(o, { T: 0.72 - 0.46 * k, D: 0.38 * k, cloth: lin(NET) }); }
+  else if (l.cover === 2) { const d = drapeOf(seed), s = d.share * (d.tied ? 0.75 : 1), net = netBehind(seed); /* tied back it leaves more of the lower half free */ Object.assign(o, { a: l.a.map(v => v * (1 - s)), w: W * (1 - s), fw: 1 / (1 - s), ...(net ? { T: 0.26, D: 0.38 * (1 - s), cloth: lin(NET) } : { D: 0.05, cloth: lin(drapeColour(l.seed)) }) }); }
+  else if (l.cover === 3) { const s = rollerDown(seed), h = H * (1 - s); Object.assign(o, { c: [l.c[0], l.c[1] - H * s, l.c[2]], b: [0, h, 0], h, fh: 1 / (1 - s), D: 0.2, cloth: lin(rollerColour(l.seed ?? 0)) }); }
+  else if (l.cover === 4) { const up = slatsOf(seed).up; Object.assign(o, { T: 0.3 + 0.42 * up, D: 0.16 * (1 - up), cloth: lin(BLIND) }); }
   else if (l.cover === 5) Object.assign(o, { T: 0, D: 0 }); // the shutter is down
   else if (l.cover === 6) Object.assign(o, { T: 0, D: 0.2, cloth: lin('#cdb58c') }); // brown paper
   else if (l.win?.ribbed) Object.assign(o, { T: 0.2, D: 0.45, cloth: lin('#e6ebe4') });
@@ -66,7 +67,7 @@ function turned(idx, m, flip) { const out = new Uint32Array(m), a = flip ? 2 : 1
 
 // In homes arranged for a film (show, inside.js) single things are far finer than this and wait for nobody but the film; everybody else gets the plain ones, and check-weights.mjs holds them to these numbers.
 // Big rooms are made, sent and shown in parts, so that no part is much more than a megabyte and only what is close has all its detail. About how many corners a piece takes at level 0:
-const WEIGHT = { sofa: 5100, bed: 4700, sideboard: 3800, armchair: 3200, kitchenette: 3000, bike: 2500, radiator: 2100, laundry: 2000, shelf: 1800, toybox: 1800, vanity: 1600, sink: 1500, rail: 1500, rack: 1400, car: 1400, windowseat: 1400, bookcase: 1300, basin: 1300, range: 1300, fireplace: 1300, piano: 1300, toilet: 1100, dresser: 1100, cattree: 1100, tub: 1000, table: 800, desk: 800, plant: 800, chair: 550, console: 600, counter: 600, toys: 600, mirrorstation: 600, washpoint: 1500, booth: 2600, pool: 1500, mirrorisle: 900, cart: 700, showcase: 500, deck: 900, showtable: 700, flowerstand: 3000, mannequin: 1500, fitting: 500, bins: 700, backbar: 900, frontdesk: 700, examtable: 900, copier: 400, treadmill: 700, weights: 1800, gymbench: 800, menu: 60, ledge: 300, shopshelf: 200, gondola: 250, cooler: 250, cabinet: 1700, plate: 70, detector: 130, exit: 250, clock: 260, extinguisher: 500, vent: 110, duct: 900, sign: 300, telly: 60, wallheater: 260, block: 520 }, PART = 21000, SHELL = 7000;
+const WEIGHT = { sofa: 5100, bed: 4700, sideboard: 3800, armchair: 3200, kitchenette: 3000, bike: 2500, radiator: 2100, laundry: 2000, shelf: 1800, toybox: 1800, vanity: 1600, sink: 1500, rail: 1500, rack: 1400, car: 1400, windowseat: 1400, bookcase: 1300, basin: 1300, range: 1300, fireplace: 1300, piano: 1300, toilet: 1100, dresser: 1100, cattree: 1100, tub: 1000, table: 800, desk: 800, plant: 800, chair: 550, console: 600, counter: 600, toys: 600, mirrorstation: 600, washpoint: 1500, booth: 2600, pool: 1500, mirrorisle: 900, cart: 700, showcase: 500, deck: 900, showtable: 700, flowerstand: 3000, mannequin: 1500, fitting: 500, bins: 700, backbar: 900, frontdesk: 700, examtable: 900, copier: 400, treadmill: 700, weights: 1800, gymbench: 800, menu: 60, ledge: 300, shopshelf: 200, gondola: 250, cooler: 250, cabinet: 1700, plate: 70, detector: 130, exit: 250, clock: 260, extinguisher: 500, curtain: 640, vent: 110, duct: 900, sign: 300, telly: 60, wallheater: 260, block: 520 }, PART = 21000, SHELL = 7000;
 export const weigh = p => WEIGHT[p.kind] ?? 300;
 // -> [[pieces], ...]: one list for a room that stays whole; else an empty list first (walls, floor, ceiling), then groups of pieces that stand together.
 export function divide(list) {
