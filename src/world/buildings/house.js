@@ -558,7 +558,10 @@ function make(r, lod, room) {
   for (const f of inOrder(faces, meets)) street(f); crownAll();
   if (r.strings) { const c = Math.cos(r.a), s = Math.sin(r.a), P = ([x, y, z]) => [x * c - z * s, y, x * s + z * c]; for (const q of r.strings) lampions(K, P(q.a), P(q.b), { beat: q.beat }); } // lanterns over Grant Avenue
   for (let i = 0; i < n; i++) if (!inFace.has(i)) plain(P(i), P(i + 1), i);
-  for (const h of r.holes || []) for (let i = 0; i < h.length; i++) { const a = h[i], b = h[(i + 1) % h.length], F = new Face(g, a, b); if (F.L < 0.05) continue; const pr = profile(a, b, 0.2); drawWall(F, 0, F.L, Math.min(...r.g) - 0.5, pr, [], st.sideMat, st.sideCol, 0); }
+  // A court inside the house: the rooms round it look into it on every floor, and its ground is paved. What is only a gap of two metres has no windows.
+  for (const h of r.holes || []) { const size = Math.abs(h.reduce((s, p, i) => { const q = h[(i + 1) % h.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2, round = h.reduce((s, p, i) => { const q = h[(i + 1) % h.length]; return s + Math.hypot(q[0] - p[0], q[1] - p[1]); }, 0), wide = 2 * size / (round / 2) /* of a long court its width */, foot = Math.max(...r.g) + 0.06, open = wide > 2.4;
+    for (let i = 0; i < h.length; i++) { const a = h[i], b = h[(i + 1) % h.length], F = new Face(g, a, b); if (F.L < 0.05) continue; const pr = profile(a, b, 0.2), hs = !open || F.L < 1.4 ? [] : rows(F, 0, F.L, topFn(pr), () => foot, nf >= TALL ? plainRows(false) : plainRows(true)); drawWall(F, 0, F.L, Math.min(...r.g) - 0.5, pr, hs, st.sideMat, st.sideCol, 0); for (const o of hs) unit(F, o, { ...st.win, trim: 0, sill: true }); }
+    if (open) { const ix = earcut(h.flat()); g.pen(MAT.CONCRETE, shade([148, 143, 133], 0.92 + 0.16 * ((r.seed * 0.754877) % 1)), r.seed & 255, 1); for (let i = 0; i < ix.length; i += 3) g.poly([0, 1, 2].map(j => { const p = h[ix[i + j]]; return [p[0], foot, p[1]]; }), [0, 1, 0], q => [q[0], q[2], 0, 0]); } }
 
   // ---- roof
   const flat = [], tris = []; { const v = [], hol = []; for (const p of ring) v.push(p[0], p[1]); for (const h of r.holes || []) { hol.push(v.length / 2); for (const p of h) v.push(p[0], p[1]); } const ix = earcut(v, hol); for (let i = 0; i < ix.length; i += 3) tris.push([0, 1, 2].map(k => [v[ix[i + k] * 2], v[ix[i + k] * 2 + 1]])); }
