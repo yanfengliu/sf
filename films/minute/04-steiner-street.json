@@ -4,16 +4,16 @@
   "size": [3840,2160],
   "samples": 32,
   "shutter": 180,
-  "grade": {"ev":1.2,"colour":1.1,"cool":0.6,"steady":0.55,"contrast":0.76},
+  "grade": {"ev":1,"colour":1.08,"cool":0.6,"steady":0.55,"contrast":0.78},
   "finer": 2.5,
   "camera": [
-    {"t":0,"at":[-1181.338,65.06,2737.46],"look":[-1159.84,66.32,2793.46],"lens":28,"meter":1,"lift":0.1},
+    {"t":0,"at":[-1181.338,65.06,2737.46],"look":[-1159.84,66.32,2793.46],"lens":28,"lift":0.05,"meter":1},
     {"t":6.625,"at":[-1175.219,67.995,2779.091],"look":[-1143.87,68.83,2830.24]}
   ],
   "cast": {
 
   },
   "shots": [
-    {"name":"Steiner Street","length":6.625,"day":268,"hour":17.05,"through":true}
+    {"name":"Steiner Street","length":6.625,"day":268,"hour":16.1,"through":true}
   ]
 }

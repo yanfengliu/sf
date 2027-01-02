@@ -15,7 +15,14 @@
     {"t":4.75,"at":[-7121.355,118.25,1899.616],"look":[-7115.807,119,1901.881]}
   ],
   "cast": {
-
+    "camera1": {"kind":"person","who":"Male_Adult_03","does":"photo","at":[-7113.19,"~0",1897.45],"faces":222.8,"from":-1,"to":6,"seed":911},
+    "before": {"kind":"person","who":"Female_Adult_14","does":"pose","at":[-7115.85,"~0",1900.32],"faces":42.8,"from":-1,"to":6,"seed":912},
+    "looker": {"kind":"person","who":"Female_Adult_17","does":"look","at":[-7112.01,"~0",1902.27],"faces":263.5,"from":-1,"to":6,"seed":913,"gaze":[-7116.37,120.1,1902.77]},
+    "in1": {"kind":"person","who":"Male_Adult_06","walk":[[-7102.33,1890.71],[-7105.43,1894.76],[-7108.72,1899.51],[-7112.47,1904.94]],"t":0,"started":4.9,"from":-1,"to":6,"seed":914},
+    "in2": {"kind":"person","who":"Female_Adult_08","walk":[[-7102.42,1889.86],[-7105.44,1893.84],[-7108.73,1898.59],[-7112.48,1904.01]],"t":0,"started":4.8,"from":-1,"to":6,"seed":915},
+    "loggia": {"kind":"person","who":"Male_Adult_17","walk":[[-7112.11,1921.26],[-7098.59,1909.38]],"t":0,"started":4.2,"from":-1,"to":6,"seed":916},
+    "clear": {"kind":"free","way":"camera","r":2.4},
+    "court": {"kind":"free","way":[[-7118.6,1899.4],[-7111,1899.6]],"r":2.2}
   },
   "shots": [
     {"name":"Legion of Honor","length":4.75,"day":268,"hour":17.25,"through":true}
