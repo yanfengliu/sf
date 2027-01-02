@@ -1,7 +1,8 @@
 // Inside a house a surface hands the light pass all of its light, already put together (give() in src/world/interiors). With rays it has to hand over what it is instead: its colour, what shines or mirrors on top of that, and how much of its light comes from lamps, which stay as they are.
 // The shaders of the rooms are changed for as long as a film with rays runs and get their own text back afterwards. Whoever changes give() over there hears about it here at once.
 // In the G-buffer, flag ROOM and metal up to a half: albedo = colour. aux = light on top, metal = its tint (5 bits red, 5 bits blue of 1023). occlusion = square root of the light of lamps. Metal above a half is somebody who moves and keeps the old way.
-import { linked } from '../common.js';
+import { LUCK } from './trace.js';
+import { NAMES, STRUCK } from './glass.js';
 
 const PACK = /* glsl */`vec3 gLamp = vec3(0.0);
 void hands(vec3 L, vec3 D, vec3 E, vec3 N, float rough, float nz) {
@@ -15,12 +16,19 @@ export function altered(s) {
   if (s.includes(FAR)) { s = body(s, FAR, ' hands(L, D, E, N, rough, nz); '); if (!s.includes(SUM)) throw new Error('the light of the rooms is put together in another way now: rays/rooms.js has to follow'); return s.replace(SUM, () => `(gLamp = (b ? both : times > 1 ? 1.0 - both : 1.0) * ${SUM} + gLamp, ${SUM})`); }
   return body(s, NEAR, ' hands(L, D, E, normalize(uTurn * N), 0.9, nz); ');
 }
-const own = new WeakMap();
-// on: every material of a room that is in the scene now. Resolves with how many, when they are ready to be drawn.
-export async function opened(engine, on) {
-  const list = new Set(); engine.opaque.traverse(o => { const m = o.material; if (m?.fragmentShader && (own.has(m) || m.fragmentShader.includes('void give('))) list.add(m); });
-  for (const m of list) { if (on && !own.has(m)) { const s = altered(m.fragmentShader); if (s === m.fragmentShader) continue; own.set(m, m.fragmentShader); m.fragmentShader = s; m.needsUpdate = true; } else if (!on && own.has(m)) { m.fragmentShader = own.get(m); own.delete(m); m.needsUpdate = true; } }
-  void linked; return [...list].map(m => m.name);
+// Whatever is polished in a room looks at the room through one function, seen1() in src/world/interiors/light.js: kettle, tap and teapot, tiles and varnish, the glass before pictures and the inner side of window panes. It sends a ray instead. What is duller than that, and what no ray finds, is asked of the tables of the room as before.
+// Names in there could mean something else in the shader they come into, so all of them get another one.
+const LOOK = 'vec3 seen1(int s, vec3 p, vec3 r, float blur, float ao, vec4 vis) {', OURS = [...NAMES, 'uDraw'], apart = s => s.replace(new RegExp('\\b(' + [...OURS, 'few', 'top', 'bytes', 'four', 'Hit', 'run', 'dull', 'leaf3', 'seenAt', 'beyond', 'gStruck', 'struck', 'turned', 'mixed', 'second', 'spread', 'salt', 'dice', 'upon', 'disc', 'dome'].join('|') + ')\\b', 'g'), 'ray_$1');
+const SIGHT = apart(LUCK + STRUCK) + /* glsl */`uniform float ray_uGain; vec3 seen0(int s, vec3 p, vec3 r, float blur, float ao, vec4 vis);
+${LOOK} if (blur < 0.2 && ray_uPhotos > 0) { ivec2 c = ivec2(gl_FragCoord.xy); vec4 a = rT(s, 0), b = rT(s, 1); vec3 w = normalize(ray_upon(r) * vec3(ray_disc(ray_dice(c, 0, 1, 40)) * blur, 1.0)); w = vec3(b.x * w.x + b.z * w.z, w.y, b.y * w.x + b.w * w.z); vec4 q = ray_struck(a.xyz + vec3(b.x * p.x + b.z * p.z, p.y, b.y * p.x + b.w * p.z), w, w, ray_dice(c, 0, 1, 41).x); if (q.a > 0.5) return q.rgb / ray_uGain; } return seen0(s, p, r, blur, ao, vis); }
+`;
+export const sighted = s => s.includes(LOOK) ? s.replace(LOOK, () => SIGHT + LOOK.replace('seen1', 'seen0')) : s;
+const own = new WeakMap(), other = new WeakSet(), knows = s => s.includes('void give(') || s.includes(LOOK);
+// on: every material of a room that is in the scene now; without rays only what they hand over changes, not what they mirror. -> their names
+export function opened(engine, on, rays = null) {
+  const list = new Set(); for (const scene of [engine.opaque, engine.forward]) scene.traverse(o => { const m = o.material; if (!m?.fragmentShader || other.has(m)) return; if (own.has(m) || knows(m.fragmentShader)) list.add(m); else other.add(m); });
+  for (const m of list) { if (on && !own.has(m)) { const plain = altered(m.fragmentShader), s = rays ? sighted(plain) : plain; if (s === m.fragmentShader) continue; own.set(m, m.fragmentShader); m.fragmentShader = s; if (rays) { for (const k of OURS) m.uniforms['ray_' + k] = rays.u[k]; m.uniforms.ray_uGain = rays.u.uGain; } m.needsUpdate = true; } else if (!on && own.has(m)) { m.fragmentShader = own.get(m); own.delete(m); for (const k of [...OURS, 'uGain']) delete m.uniforms['ray_' + k]; m.needsUpdate = true; } }
+  return [...list].map(m => m.name);
 }
 // What the light pass does with it (rays.js puts this into its copy).
 export const ROOMS = /* glsl */`bool mine = room && !visitor; vec3 extra = vec3(0.0), lampE = vec3(0.0); if (mine) { uint k = (Q.w >> 8) & 1023u; float a = float(k & 31u) / 31.0, b = float(k >> 5) / 31.0; extra = vec3(a, max(1.0 - a - b, 0.0), b) * aux; lampE = vec3(1.32, 0.95, 0.55) * cav * cav * uGain; aux = 0.0; cav = 0.0; }`;
