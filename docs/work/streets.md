@@ -22,17 +22,17 @@ Concrete roadways are 4.9 % of the length of all streets in our facts. They have
 
 Repairs (flat.js, end of the street's branch in streets.js): each has an age, a saw cut that is sealed in two of three, and a surface that has settled a little. Each lies at a height of its own, or two that overlap flicker. Two of three manholes show the ring that was dug out round them.
 
-Sidewalks (walk.js): squares of 0.91 m with tooled edges, every seventh joint is an expansion joint with dirt or moss. Squares poured together are all but alike: neighbours differ by about 3 parts in a hundred, rarely by more than 10; fields before different houses differ by up to a fifth; about one square in twenty was poured anew and is a sixth paler. More than that looks like a checkerboard. Dirt is drawn over the squares without regard to the joints. Gum is rare, dark and about 2 cm wide.
+Sidewalks (walk.js): squares of 0.91 m with tooled edges, every seventh joint is an expansion joint with dirt or moss. Squares poured together are all but alike: neighbours differ by about 3 parts in a hundred, rarely by more than 10; fields before different houses differ by up to a fifth; about one square in twenty was poured anew and is a sixth paler. More than that looks like a checkerboard. Dirt is drawn over the squares without regard to the joints. Gum is rare, dark and about 2 cm wide. Cracks end at the joint, for the next square is another piece: only every second square in a broken stretch shows its part, so that no crack closes to a ring.
 
 Round the pit of a tree the sidewalk is brown from wet leaves, and leaves lie on it. The piece of ground that carries the pit (flat.js, M.SOIL 2) reaches a metre farther than the pit; there the shader draws the sidewalk once more, with the stain. So its squares must run like those below it: the piece takes its direction from the triangle under it. Of trees closer than 2.9 m only one has a stain, because two such pieces would lie in each other.
 
 Driveways (M.DRIVE 0) have two grey paths of tyres and oil between them, aprons (M.DRIVE 1) black streaks across the sidewalk.
 
-Curbs (masonry.js): face, nose and top are told apart by the fourth number of the vertex. Paint flakes off at the nose first and where tyres rub. In the old city some streets have granite curbs in shorter pieces.
+Curbs (masonry.js): face, nose and top are told apart by the fourth number of the vertex. Paint flakes off at the nose first and where tyres rub. In the old city some streets have granite curbs in shorter pieces. The grain follows one measure from the gutter up the face, round the nose and back to the sidewalk; where that measure stands still the grain hangs in pleats. Tyres leave their black only here and there.
 
 Brick (streets.js, branch paver): the crooked street. Bricks differ by how long they were burnt, joints are 3 to 5 mm wide and filled with sand or dirt, corners are chipped here and there, moss grows near the edges.
 
-Lawns (lawn.js, turf.js): the floor of the lawn has height of its own, blades stand on it. Mower lanes, clumps, worn places that show rough earth, straw, clover and leaves. Somebody walking sees blades up to 22 m, as before. In a recording (engine.finer above 1) they reach 96 m; the stage draws about one million triangles in all in the film's view of Steiner Street then: seen as flat as the film sees it, a few blades to a square metre hide the ground between them, and that is what makes a lawn of a green plane. At the edge, where no mower reaches, they are longer and hang over the pavement.
+Lawns (lawn.js, turf.js): the floor of the lawn has height of its own, blades stand on it. Mower lanes, clumps, worn places that show rough earth, straw, clover and leaves. Somebody walking sees blades up to 22 m, as before. In a recording (engine.finer above 1) they reach 96 m; the stage draws about one million triangles in all in the film's view of Steiner Street then: seen as flat as the film sees it, a few blades to a square metre hide the ground between them, and that is what makes a lawn of a green plane. At the edge, where no mower reaches, they are longer and hang over the pavement. Nothing grows on the tops of retaining walls (slabs() in outlines.js lists them with the driveways and paths).
 
 ## Traps
 
@@ -47,6 +47,14 @@ Weeds on a lawn must not grow longer with distance to make up for their smaller 
 A corner of a sidewalk asks two streets for its height. Only the one on the same side of the ground counts, or the sidewalk folds into a wedge.
 
 The driver copies a function to every place where it is called. Chance numbers come from the picture tNoise (chanced() in road.js), not from hash22(), for that reason. How long the shader takes to build: see still-weak.md.
+
+## What it costs
+
+Live at 2560x1440 on this computer, the ground of commit 8a4c15f against the one before it, medians of five on 1 January 2027: road from standing height 3.14 against 2.86 ms, sidewalk 3.16 against 2.88 ms, Alamo Square 2.03 against 2.00 ms, a street from above 2.46 against 2.35 ms. The limit is 0.3 ms more than before. So road and sidewalk have nothing left to spend: what comes next takes the place of something else or is switched on by engine.finer above 1.
+
+What came later the same evening (bars, wear along the lane, cracks of changing width, longer blades at the edge) adds one look into the noise picture on plain asphalt and two on the sidewalk. It has not been measured.
+
+Measure in a turn of its own (node tools/heavy.mjs gpu): sf.bench(80) on the stage page, five times, old and new in the same turn. Beside other pages the same view took between 5 and 17 ms, which says nothing.
 
 ## How to look at it
 
