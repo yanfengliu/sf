@@ -1,9 +1,9 @@
 // How a ray runs down the tree (tree.js), and the numbers that say where it goes. Code for fragment shaders.
-// Two trees lie in the same two textures: what stands still begins at node 0, what moves at node uMove (-1: nothing moves). Places count from uAt, the middle of the shot: near zero 32 bits are fine enough.
+// Two trees lie in the same two textures: what stands still begins at node 0, what moves at node uMoves (-1: nothing moves). Places count from uAt, the middle of the shot: near zero 32 bits are fine enough.
 // A triangle: a corner and the share of rays it lets through | edge, its number in the table of colours | edge, spare.
 export const NODE_ROW = 1024, TRI_ROW = 2048; // a texture may be 16384 wide and high, on a processor 8192
 export const TRACE = /* glsl */`
-uniform highp usampler2D tNode; uniform highp sampler2D tTri; uniform int uMove; uniform vec3 uAt;
+uniform highp usampler2D tNode; uniform highp sampler2D tTri; uniform int uMoves; uniform vec3 uAt;
 uint few(uint v) { v -= (v >> 1) & 0x55u; v = (v & 0x33u) + ((v >> 2) & 0x33u); return (v + (v >> 4)) & 0x0Fu; }
 uint top(uint v) { return (floatBitsToUint(float(v & ~(v >> 1))) >> 23) - 127u; } // the highest bit that is set
 vec4 bytes(uint v) { return vec4(uvec4(v, v >> 8, v >> 16, v >> 24) & 255u); }
@@ -16,7 +16,7 @@ struct Hit { float t; int tri; vec2 uv; vec3 n; float id; float seen; }; // tri 
 Hit run(vec3 o, vec3 d, float far, bool any, float luck) {
   Hit h; h.t = far; h.tri = -1; h.uv = vec2(0.0); h.n = -d; h.id = 0.0; h.seen = 0.0;
   vec3 D = 1.0 / mix(d, vec3(1e-9), lessThan(abs(d), vec3(1e-9))); uint inv = 7u - ((D.x < 0.0 ? 1u : 0u) | (D.y < 0.0 ? 2u : 0u) | (D.z < 0.0 ? 4u : 0u));
-  uvec2 wait[20]; int n = 0; uvec2 g = uvec2(0u, 0x80000000u); if (uMove >= 0) { wait[0] = uvec2(uint(uMove), 0x80000000u); n = 1; }
+  uvec2 wait[20]; int n = 0; uvec2 g = uvec2(0u, 0x80000000u); if (uMoves >= 0) { wait[0] = uvec2(uint(uMoves), 0x80000000u); n = 1; }
   for (int i = 0; i < 600; i++) {
     uint t = 0u, first = 0u;
     if (g.y > 0x00FFFFFFu) {
