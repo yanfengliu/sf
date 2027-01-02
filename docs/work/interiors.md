@@ -194,6 +194,7 @@ Every tool here also works on the rest of the city: `CITY=331:7` in front of the
 - `check-airing.mjs`: windows opened and shut while the camera comes and goes, in every order of events: in the end the room stands as was said last.
 - `check-tea.mjs`, `check-pour.mjs`, `check-steam.mjs`: the pour is the same for the same second, has no jumps and nothing falls beside the pot; water runs in every second a film names, whatever comes first; steam costs nothing in a picture it is not in, and its block of air goes back to the graphics card.
 - `check-sieve.mjs`: the sun through one and two layers of net, added up from 8 to 128 moments, comes out as bright as the cloth says.
+- `check-roof.mjs [house …]`: no corner of a room stands above the roof over it, in houses made by hand (Steiner Street; about ten seconds a house).
 - `check-nets.mjs`, `check-near.mjs`: the fine net takes the place of the net it was made for and of no other; what only a lens close by can see is made only for a lens.
 - `check-bricks.mjs`: the tower stands until it is touched, no brick sinks into another by more than 3 mm, no jumps, everything stays clear of the wall and below the lens.
 - `sheet.mjs`, `top.mjs`: plans and rooms from above as pictures. `swapcity` and `citypic` in `.cache/int/` compare painted and real windows of the city page.
