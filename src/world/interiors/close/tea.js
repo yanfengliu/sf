@@ -4,7 +4,7 @@
 import { KETTLE, LID, PERIOD, POT, REST, TABLE, TIMES, moved as turn, teaAt } from '../../assets/folk/act/tea.js';
 
 const { sin, cos, sqrt, exp, hypot, floor, PI, min, max, cbrt } = Math, G = 9.81, TAU = 2 * PI;
-export const V0 = 0.50, R0 = 0.0071, BEAT = 46, WANDER = 0.137, SWAY = 0.3, TIRED = 0.55; // 80 millilitres a second. TIRED: how much sooner the rope comes apart when it runs dry
+export const V0 = 0.50, R0 = 0.0052, BEAT = 46, WANDER = 0.137, SWAY = 0.3, TIRED = 0.55; // 42 millilitres a second. TIRED: how much sooner the rope comes apart when it runs dry
 export const S = (t, a, b) => { const u = t <= a ? 0 : t >= b ? 1 : (t - a) / (b - a); return u * u * (3 - 2 * u); };
 const chance = (n, k) => { const v = sin(n * 12.9898 + k * 37.719) * 43758.5453; return v - floor(v); }, part = v => v - floor(v);
 const RISE = 38 * PI / 180; export const LIP = [0, sin(RISE), -cos(RISE)]; // which way the last bit of the spout points, in the frame of the kettle
