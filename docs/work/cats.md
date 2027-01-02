@@ -88,17 +88,21 @@ Of 145 places on real walls that were tried with somebody walking past or straig
 
 ## Asleep in a ring on a blanket
 
-`ring` in `pose.js` lies on its right side with its back in one bow, face and paws on the open side: chin on the blanket between the white fore paws, hind feet before the belly, the tail round them with its tip on the upper fore paw. Spine joint by joint it turns by 35, 32, 38, 29 and 22 degrees.
+`ring` in `pose.js` lies on its right side with its back in one bow, face and paws on the open side: chin on the blanket, the fore paws half under its cheeks, hind feet before the belly, the tail round them with its tip beside the upper fore paw. Folded in sleep the paws are small and flat: `flesh` in the pose makes the fore paws 0.7 and the hind paws 0.86 of those it stands on, without bare pads, because nobody sees them from below. Full size they looked like slippers with black patches in front. Spine joint by joint it turns by 35, 32, 38, 29 and 22 degrees.
 
 `apart` in a pose's bed keeps the legs apart: each grows together with the trunk only, and where two of them lie on each other there is a furrow and no web. That ended the two hind paws that looked like one slipper.
 
 `nest.js` is the hollow the cat makes, in numbers: 21 mm at the deepest, under hip and chest, with wool pushed up by 2.6 mm round it. The pose lies on it (`bed.at`), and the wool takes the same numbers (`press`), so both fit to the millimetre. `blanket.js` makes the blanket itself: four layers of wool with rolled folds on the top of a seat, in the frame of the chair, as a net of points that `src/world/interiors/draped.js` draws; `cat.at` in what it gives back is where the cat stands.
 
-The eyes of a sleeping cat are two dark lines, and those have to be seen from three metres, with the blur of a lens that flies past: dark hairs run along the line where the lids meet, and farther away they are drawn wider than other hairs.
+The eyes of a sleeping cat are two dark lines, and those have to be seen from three metres, with the blur of a lens that flies past: dark hairs run along the line where the lids meet, and farther away they are drawn wider than other hairs. Over and under each line the coat is palest (`cream` in `coats.js`, for the brown tabby), from the outer corner a dark line runs across the cheek, and the groove under the nose and the lips are drawn by such hairs too (`mouth` in `face.js`). The leather of the nose is a dull brick pink with a dark line round it (`lined`).
+
+Where the skin turns away from the places of the lens (`seen`), one hair in twenty-five stands out of the coat, longer, a little wider and paler at its tip. Tips that stand over the coat have the sun on them from all round (`tip` in `look.js`), so the outline is hairs in the light and no dark seam. With many more of them, or paler ones, the cat looks as if it lay in straw.
+
+In a room a cat is told whether the sun falls on it (`sunny`, by itself for `ring`): then whiskers and brows are drawn like the coat and the sun lights them. Otherwise they are laid over the lit picture, which shows thin lines better but knows no sun.
 
 In the sun the coat is lit by the light pass of the picture, which knows a colour and the way a surface faces. A hair faces no way, so `look.js` works out what light it gives back and tells the pass a way that comes to just that. Hairs throw no shade on each other from farther away than 1.1 m in a room, because there few and wide ones are drawn and their shade would make straw of the coat.
 
-It breathes 22 times a minute, chest and flank only. Once an ear goes to a sound in the kitchen and comes back, and a little later the tip of the tail stirs; none of it is tied to where the lens is.
+A breath takes three seconds and lifts the flank by 3 mm. Once an ear goes to a sound in the kitchen and comes back. Nothing else stirs, and none of it is tied to where the lens is.
 
 ## The cat on the chair against photographs
 
@@ -109,7 +113,7 @@ On the calm flight the lens passes at 2.4 m (40.5 s), 1.4 m (41.2 s) and 1.1 m (
 ## What is still weak
 
 - In the sun in a room a ginger coat turns to pale peach once the picture opens up for the dark of the room (in the film from about 2.3 s on). `sunned` in `look.js` only settles how bright the sunlit coat is and not its hue: `both` gives the light pass one colour, and that is the coat's in the light of the room.
-- When the sun stands right behind the lens, as it does in the film, a thin dark line runs round the cat. Hairs at the edge count as turned away from the sun, though their tips stand above the ridge and would catch it.
+- Seen from its front the sleeping cat has broad cushions beside the nose and paws with little shape in them; at the size it has in the film that does not show, nearer than a metre it would.
 - Black fur in the sun in a room looks grey, like stone: most of what it shows there is the sheen the light pass gives to every matt thing. Dark stripes of a tabby lose their depth the same way.
 - The cat on the back of the chair (`drape`, no longer in the film): its two hind paws lie on each other like one long white slipper, and the back runs nearly straight from the shoulder to the hip.
 

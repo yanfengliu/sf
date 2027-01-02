@@ -108,6 +108,9 @@ export const HAIR_VERT = PLACE + `
 #endif
 ` + /* glsl */`
 uniform highp usampler2D tHair; uniform float uPix, uMore; uniform int uHairs; uniform vec3 uLightDir;
+#ifdef SOFT
+uniform vec3 uSunOn; // what a whisker gives back of the sun that falls on the cat
+#endif
 #ifndef SHADOW
 ${LIT}
 out vec3 vCol, vLit; out vec4 vHair; out vec3 vT;
@@ -144,8 +147,11 @@ void main() {
   for (int i = 0; i < 7; i++) { if (!window(i, e, L, c1)) continue; float tl = dot(Tc, L), sn = sqrt(max(0.0, 1.0 - tl * tl)), nl = dot(Nc, L), see = through(L, P, M), te = dot(Tc, V), sp = max(0.0, sn * sqrt(max(0.0, 1.0 - te * te)) - tl * te), wrap = sat(nl * 0.75 + 0.25), back = kind == 2 ? 0.8 * pow(max(0.0, -dot(V, L)), 5.0) : 3.0 * pow(max(0.0, -dot(V, L)), 3.0) * exp(-(1.0 - up) * 2.2) * smoothstep(0.7, 0.1, abs(dot(Nc, V))); /* light that comes through the hairs along the edge of the cat */ vec3 sh = pow(vec3(exp(-(1.0 - up) * mix(0.85, 0.45, far_) * sqrt(th) / max(0.12, nl + 0.2))), 1.0 - 0.75 * h); /* the light goes by the number of hairs in its way, and a long coat has hardly more of them than a short one */ if (kind == 1) l += h * c1 * see * sat(-nl * 1.15 + 0.12) * vec3(0.55, 0.38, 0.29); /* the hairs in an ear stand before its skin through which the light comes */
     l += c1 * see * (sh * (h * mix(sn, 0.9, 0.55 * far_) * wrap + pow(sp, 60.0) * 0.12 * (0.08 + 0.92 * h) * sat(nl + 0.4)) + back * sqrt(h)); most += max(c1.r, max(c1.g, c1.b)) * see * wrap; }
   vLit = l; vHair.z = most;
+#ifdef SOFT
+  { float tl = dot(Tc, normalize(uLightDir * uTurn)); vLit += h * uSunOn * sqrt(max(0.0, 1.0 - tl * tl)); }
+#endif
   // The sun comes in the light pass, by the angle between it and the way out of the surface. A hair has no such way: it gives back light from its whole length, less the deeper it lies, and lets some through. So it is told a way out at which the pass comes to just that
-  { vec3 s = normalize(uLightDir * uTurn); float tl = dot(Tc, s), nl = dot(Nc, s), sn = mix(sqrt(max(0.0, 1.0 - tl * tl)), 0.92, 0.4 + 0.45 * far_) /* light that other hairs hand on comes from all sides: a hair that points at the sun is not black */, hide = exp(-(1.0 - up) * mix(0.85, 0.4, far_) * sqrt(th) / max(0.2, nl + 0.3)), thru = kind == 2 ? 0.8 * pow(max(0.0, -dot(V, s)), 5.0) : 1.6 * pow(max(0.0, -dot(V, s)), 3.0) * exp(-(1.0 - up) * 2.2) * smoothstep(0.7, 0.1, abs(dot(Nc, V))), tip = kind == 0 ? smoothstep(0.82, 1.0, up) : 0.0, want = clamp(sn * mix(sat(nl * 0.8 + 0.2) * pow(hide, 1.0 - 0.75 * max(h.r, h.g)), 0.5 * smoothstep(-0.35, 0.3, nl), 0.7 * tip) + thru, 0.0, 0.98); /* a tip that stands over the coat has the sun on it from all round, also at the outline of the cat */ vec3 a = Nc - s * nl; a = dot(a, a) > 1e-6 ? normalize(a) : normalize(cross(s, vec3(0.3, 0.9, 0.2))); Nc = s * want + a * sqrt(1.0 - want * want); vCol = sunned(h) * mix(0.8, 1.0, up); }
+  { vec3 s = normalize(uLightDir * uTurn); float tl = dot(Tc, s), nl = dot(Nc, s), sn = mix(sqrt(max(0.0, 1.0 - tl * tl)), 0.92, 0.4 + 0.45 * far_) /* light that other hairs hand on comes from all sides: a hair that points at the sun is not black */, hide = exp(-(1.0 - up) * mix(0.85, 0.4, far_) * sqrt(th) / max(0.2, nl + 0.3)), thru = kind == 2 ? 0.8 * pow(max(0.0, -dot(V, s)), 5.0) : 1.6 * pow(max(0.0, -dot(V, s)), 3.0) * exp(-(1.0 - up) * 2.2) * smoothstep(0.7, 0.1, abs(dot(Nc, V))), tip = kind == 0 ? smoothstep(0.82, 1.0, up) : 0.0, want = clamp(sn * mix(sat(nl * 0.8 + 0.2) * pow(hide, 1.0 - 0.75 * max(h.r, h.g)), 0.5 * smoothstep(-0.35, 0.3, nl), 0.7 * tip) + thru, 0.0, 0.98); /* a tip that stands over the coat has the sun on it from all round, also at the outline of the cat */ vCol = sunned(h) * mix(0.8, 1.0, up); { float m = max(vCol.r, max(vCol.g, vCol.b)); want *= kind == 4 ? 0.0 : m / (m + 0.01); } /* the light pass gives every matt thing a sheen: on dark hairs it would be several times what they give back themselves, and black fur would look like stone. And no sun gets into the fold of a closed eye */ vec3 a = Nc - s * nl; a = dot(a, a) > 1e-6 ? normalize(a) : normalize(cross(s, vec3(0.3, 0.9, 0.2))); Nc = s * want + a * sqrt(1.0 - want * want); }
 #else
   vLit = vec3((P.x + P.y + P.z + M.x + M.y + M.z) / 4.2, th, up);
 #endif
