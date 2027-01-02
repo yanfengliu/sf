@@ -142,3 +142,17 @@ For the film
 - Skatin' Place on a Sunday at 15:00 from the slope in the east: skaters going round in the two ovals.
 - Horseshoe pits at 11:00 from the restroom's steps: a shoe turning in the air between two rows of stakes.
 
+
+## Music Concourse and Spreckels Temple of Music
+
+**Axes.** Middle of the bowl at (-4200, 3448); u along its axis to the north-east, v across it to the south-east: x = -4200 + 0.745476u + 0.666532v, z = 3448 - 0.666532u + 0.745476v (`concourse.plan.js`). The Temple has its own axes, half a degree askew (`temple.plan.js`): x to the right for somebody who stands before it, z out of its front.
+
+**Files.** `concourse.trees.js` the pollards, palms, junipers; `concourse.ground.js` walks, sand, lawns, banks, ramps, broad steps; `concourse.js` with `garden.js` hedge, clipped shrubs, ivy, posts, lamps, benches; `temple.js` with `temple.figures.js` the building and its carving, `temple.ground.js` the curved steps, platform and stage; `copper.js` with `src/world/assets/landmarks/fine.copper.js` the skin of the museum; `stage.js` the Concourse alone in a light page.
+
+**Measured** in the laser scan of 2023: every level and riser of walks, banks and steps; circles of the curved flights (fitted to height contours, 6 cm scatter); plan of the Temple's columns, its ledges, roofs and the low building behind it; places and heights of trees and lamps.
+
+**From photographs** (looked at, nothing copied; Wikimedia Commons): San_Francisco,_CA_(6787733140), Music_Concourse_GGP, MusicConcouse_B, Music_Concourse_-_Golden_Gate_Park,_San_Francisco,_CA_-_DSC05274, Music_Concourse_from_Hamon_Tower_1 and _2, Spreckels_Temple_of_Music_from_Hamon_Observation_Tower,_De_Young_Museum_01, Spreckels_Temple_of_Music,_partial_frontal_view,_SF, Golden_Gate_Park_-_Spreckels_Temple_of_Music_01 and _02; the colours of the copper from De_Young_Memorial_Museum_2013. History: [TCLF](https://www.tclf.org/landscapes/music-concourse), [Wikipedia](https://en.wikipedia.org/wiki/Music_Concourse).
+
+**Chosen freely.** The carving (two winged figures with trumpet and lyre, leaves, capitals), doors and roof boxes of the low building, which shrub has which green, where a leaf has fallen.
+
+**Still missing.** The three fountains' figures and running water, the Rideout group and some fifteen statues, lamps and benches of the southern half, balustrades and the mouths of the passages under the drives, footprints and tyre tracks in the sand, flagpoles and railings at the Temple, rooms behind the museum's glass.

@@ -46,6 +46,9 @@ const young = [
 const palms = [[-92, -50.7, 7.6, 2.8], [-61, -49.8, 10.5, 2.9], [11.9, -50.2, 12.6, 2.7], [37.7, -54, 7.4, 3], [56.2, -53.8, 10.3, 2.8], [39.2, -43.9, 8.2, 4.3], [57.7, -42.5, 9.6, 4.4], [-94.6, 53.8, 8, 5.2], [-89.9, 51, 8.2, 5.3], [-64.1, 51.9, 9.1, 5.2], [-60.2, 53.9, 9.2, 5.2], [9.8, 53.3, 9.3, 3], [35.9, 46, 10.9, 2.9], [65.1, 47.1, 11.3, 2.8], [111.9, -47.2, 6.6, 2.3]];
 
 const plant = (species, list) => list.map(([x, z, h, r]) => ({ species, at: [x, z], h, r }));
-export const add = [...plant('oldpollard', old), ...plant('pollard', young), ...palms.map(([u, v, h, r]) => ({ species: 'phoenix', at: spot(u, v), h, r }))];
+// Before the Temple of Music: low junipers in the two beds, a small bush in each of the four bowls (temple.js, temple.ground.js). [u, v, height, radius]
+const junipers = [[-27.1, -13], [15.1, 28.4]].flatMap(([a, b], k) => Array.from({ length: 15 }, (_, i) => { const w = (n => n - Math.floor(n))(Math.sin(i * 12.9 + k * 78.2) * 43758.5), t = (i + 0.5) / 15; return [-115.25 + (i % 2 ? 0.55 : -0.55) + 0.3 * (w - 0.5), a + 0.7 + (b - a - 1.4) * t, 0.42 + 0.3 * w, 0.72 + 0.3 * (1 - w)]; }));
+const pots = [[-114.5, -26.95, 72.86], [-114.45, -10.3, 72.86], [-114.35, 12.45, 72.9], [-114.2, 28.25, 72.9]].map(([u, v, y], i) => ({ species: 'shrub', at: spot(u, v), h: [1.25, 1.1, 1.3, 1.15][i], r: 0.52, y: +(y + 1.44).toFixed(2) }));
+export const add = [...junipers.map(([u, v, h, r]) => ({ species: 'juniper', at: spot(u, v), h: +h.toFixed(2), r: +r.toFixed(2) })), ...pots, ...plant('oldpollard', old), ...plant('pollard', young), ...palms.map(([u, v, h, r]) => ({ species: 'phoenix', at: spot(u, v), h, r }))];
 // The rules had filled the whole bowl and its banks with shrubs, figs and cypresses.
 export const drop = []; for (let u = -110; u <= 86; u += 12) for (let v = -58; v <= 58; v += 11.6) drop.push([...spot(u, v), 8.6]);
