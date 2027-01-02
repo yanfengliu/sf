@@ -75,7 +75,7 @@ Pane paneAt(vec2 p, vec3 d, vec2 h, int cover, int room, float seed, vec2 px, ve
   Pane o; o.c = mix(r.rgb, cloth * sh * T, k); o.sun = mix(r.w, turn, k); o.on = step(b.x, room > 5 ? officeLit(room > 6) : homesLit()) * mix(net ? 0.06 : 0.75, by, k);
 #ifndef LITE
   vec4 m = lots(seed, uvec4(5u, 6u, 7u, 8u)); if (m.x < ${f(POTS)} && room < 6 && h.y < 1.16 && h.x > 0.24) { // a pot with a plant on the sill
-    vec2 z = p - vec2((m.y - 0.5) * 1.5 * (h.x - 0.16), 0.055 - h.y); float R = 0.08 + 0.10 * m.z, n = vnoise(z * vec2(36.0, 30.0) + seed * 90.0), pot = sat((0.046 + 0.18 * z.y - abs(z.x)) / px.x + 0.5) * sat((0.115 - z.y) / px.y + 0.5), leaf = sat((R * (0.60 + 0.66 * n) - length((z - vec2(0.0, 0.10 + R * 0.9)) * vec2(1.0, 0.85))) / px.x + 0.5), c = max(pot, leaf) * uFull;
+    vec2 z = p - vec2((m.y - 0.5) * 1.5 * (h.x - 0.16), 0.055 - h.y); vec2 y = z - vec2(0.0, 0.105); float a = atan(y.x, y.y + 0.03), n = vnoise(vec2(a * 5.5 + seed * 90.0, 3.0 + seed * 31.0)), R = (0.14 + 0.20 * m.z) * (0.42 + 0.80 * n) * (1.0 - 0.22 * abs(a)), pot = sat((0.046 + 0.18 * z.y - abs(z.x)) / px.x + 0.5) * sat((0.115 - z.y) / px.y + 0.5), leaf = sat((R - length(y * vec2(0.85, 1.0))) / px.x + 0.5), c = max(pot, leaf) * uFull; /* leaves that stand out of the pot to all sides */
     o.c = mix(o.c, mix(m.w < 0.45 ? vec3(0.33, 0.14, 0.075) : m.w < 0.8 ? vec3(0.58, 0.57, 0.54) : vec3(0.13, 0.19, 0.26), vec3(0.050, 0.088, 0.036) * (0.45 + 1.3 * n), leaf) * 0.8, c); o.sun = mix(o.sun, 0.9, c); o.on *= 1.0 - 0.8 * c; }
 #endif
   return o;
