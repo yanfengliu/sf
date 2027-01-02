@@ -87,6 +87,19 @@ Triangles at the four levels. All of them drive in the city except the coach, wh
 
 Lamps (`LAMP`) burn on every one of a kind from dusk on: parked bicycles cannot be dark yet, that needs a switch for each one in `src/world/assets.js`.
 
+## The ordinary cars: paint, glass, dust and who stands beside whom
+
+Code: `src/world/assets/cars/live.js` (two materials), `src/world/town/parked.js` (`takers`), four lines in the light pass of `src/engine/renderer.js` (flag PAINT). Driving cars (`src/world/life/rolling.js`) and parked ones use the same.
+
+- `carMaterial({ instanced, moving })` fills the G-buffer. Every car has four numbers of its own (`vCar`), from its place when it is parked and from its paint when it drives, and everything below follows from them: solid, metallic or pearl paint and its shade; orange peel within about four metres; dust on the lower third, the back and whatever faces up, washed into streaks; rims of dried drops; milky varnish on the roof and hood of old ones; leaves, droppings, scrapes at the corners, a dent in a door; tyres with tread, rings and raised letters, dust of the brakes in the rims; plastic gone grey.
+- The varnish is mirrored in the light pass: sky, the houses opposite, and below the horizon the road with the shade that lies on it. `aux` carries two numbers for it in its twelve bits: how dull the varnish is there (dust, rolled edges, bends too small for one image) and how high over the road the place is. 0 means nobody said, then it mirrors as before.
+- `carPane(engine, …)` lies over the finished picture: glass that lets one see the seats, mirrors at flat angles, with a film of dust that shows in the sun, the arcs of the wipers, the black edge that ends in dots, a darker band at the top, heater wires at the back, a toll box, a permit, a sunshade in one of eleven parked cars. What it has to know about a pane stands in `aUv`: which pane (door 1 to 4, -1 in front, -2 at the back), how far from its edge, how high above its foot (`known` in model.js).
+- The same draw call holds one box round the wheels of each car (`floored`, kind `FLOOR`): for every pixel of road inside it the share of sky that the car takes away is worked out, under the floor, beside the sills and in the wedge of each tyre. What the sun shines on stays as it is. So whoever draws this glass needs `carPane`; in any other material the box would be a pane.
+- What people leave in their cars (letters, a parking slip, tissues, a bag, a coat, the seat of a child) stands in every model; the vertex shader takes it away in the cars that do not have it.
+- Who stands where: the survey measures out each space for one kind of car. `takers()` gives it to any kind that fits, by how common it is, in any paint, but never to a kind that already stands within seven metres, nor in a paint that stands within eleven; a short car in a long space stands somewhere in it. `tools/cabintest.mjs` holds this.
+- `finer`: a set made with `finer: true` has its nearer levels from `engine.finer` times as far away while a film is recorded (2.5 in the film of one minute: full cars up to 55 m). In the live city nothing changes.
+- Looking at cars without the graphics card: `stage.html?asset=cars` opens in six seconds in a browser started with `--use-angle=swiftshader`; a picture of 1600 × 900 takes about 20 seconds and waits for nobody.
+
 ## Vehicles one can fly through
 
 The electric car (`ev`) and the Powell cable car stand up to a lens that flies through them at a hand's breadth, slowed down and in 4K (the film: `docs/work/showcase.md`). The eight other car models get the same inside for nothing. Everything here is drawn only near the eye: the city's traffic costs what it did before.

@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { assetMaterial, mover, LodSet } from '../assets.js';
 import { lettering } from './cars/parts.js';
+import { carMaterial, floored } from './cars/live.js';
 import { SPECS } from './cars/specs.js';
 import { rects } from '../decals.js';
 import { KIND } from '../kit.js';
@@ -17,10 +18,9 @@ import { whole } from '../flat.js';
 
 // Paint colours by how often they turn up on Bay Area streets (weights add up to 100). `tint` is what LodSet and mover expect.
 export const paints = [
-  ['white', 15, 0.86, 0.865, 0.86], ['pearl white', 9, 0.84, 0.83, 0.80], ['black', 16, 0.082, 0.084, 0.09], ['blue black', 3, 0.085, 0.10, 0.14], ['charcoal', 8, 0.20, 0.21, 0.225], ['grey', 8, 0.36, 0.37, 0.385], ['pale grey', 4, 0.52, 0.53, 0.53],
-  ['silver', 10, 0.67, 0.68, 0.69], ['champagne', 2, 0.60, 0.57, 0.50], ['dark blue', 6, 0.075, 0.13, 0.26], ['blue', 4, 0.10, 0.24, 0.46], ['slate blue', 3, 0.34, 0.41, 0.49], ['red', 4, 0.47, 0.045, 0.05], ['burgundy', 2, 0.24, 0.05, 0.07],
-  ['dark green', 2, 0.12, 0.20, 0.16], ['sage', 1.5, 0.42, 0.47, 0.41], ['sand', 1, 0.56, 0.51, 0.41], ['orange', 0.7, 0.70, 0.28, 0.07], ['pale teal', 0.8, 0.52, 0.66, 0.66],
-].map(([name, weight, r, g, b]) => ({ name, weight, tint: [r, g, b] }));
+  ['white', 18, 0.87, 0.875, 0.87, 0], ['charcoal', 9.5, 0.20, 0.21, 0.225, 2], ['dark blue', 4.5, 0.075, 0.13, 0.26, 4], ['red', 3.8, 0.50, 0.045, 0.05, 5], ['silver', 7, 0.67, 0.68, 0.69, 3], ['black', 19, 0.082, 0.084, 0.09, 1], ['champagne', 0.9, 0.60, 0.57, 0.50, 6], ['blue', 2.2, 0.08, 0.22, 0.47, 4],
+  ['pearl white', 11.5, 0.86, 0.85, 0.82, 0], ['grey', 10, 0.36, 0.37, 0.385, 2], ['burgundy', 2.2, 0.24, 0.05, 0.07, 5], ['dark green', 1.3, 0.12, 0.20, 0.16, 6], ['blue black', 4.5, 0.085, 0.10, 0.14, 1], ['pale grey', 2.5, 0.52, 0.53, 0.53, 3], ['slate blue', 1.3, 0.34, 0.41, 0.49, 4], ['orange', 0.4, 0.72, 0.28, 0.06, 6], ['brown', 0.6, 0.24, 0.17, 0.13, 6], ['sage', 0.3, 0.42, 0.47, 0.41, 6], ['sand', 0.2, 0.56, 0.51, 0.41, 6], ['yellow', 0.3, 0.80, 0.60, 0.08, 6], ['pale teal', 0.2, 0.52, 0.66, 0.66, 6],
+].map(([name, weight, r, g, b, family]) => ({ name, weight, tint: [r, g, b], family })); // family: what people would call the same colour (white, black, grey, silver, blue, red, anything else)
 const total = paints.reduce((s, p) => s + p.weight, 0);
 export function pickPaint(u) { let t = (u - Math.floor(u)) * total; for (const p of paints) if ((t -= p.weight) < 0) return p.tint; return paints[0].tint; }
 
@@ -38,9 +38,11 @@ export const prepareCars = () => asked ??= Promise.all(SPECS.map(o => { letterin
   const lod = l => ({ geo: whole(l.geo), glass: l.glass ? whole(l.glass) : undefined, tris: l.tris }); made = new Map(SPECS.map((o, i) => { const c = list[i], L = c.whole.map(lod), turned = q => [...q.map((l, k) => ({ ...lod(l), glass: L[k].glass })), L[2], L[3]]; return [o.name, { 0: L, 1: turned(c.left), '-1': turned(c.right), parts: c.parts.map(p => ({ body: whole(p.body), glass: whole(p.glass), wheel: whole(p.wheel), axles: p.axles })), lamps: c.lamps }]; }));
 }).catch(e => { asked = null; throw e; }); // what failed is tried again by the next who asks
 const model = name => { if (!made) throw new Error('await prepareCars() first'); spec(name); return made.get(name); };
+// Its glass at a level, with the box in which carPane() darkens the road (live.js). own: another glass than that of the whole model.
+export const onRoad = (name, lod, own = model(name)[0][lod].glass) => floored(spec(name), own, lod ? 1 : own === model(name)[0][0].glass ? 0 : 2);
 // All models (or just `only: [names]`), ready for LodSet. Pieces that do not change with the steering are the same objects every time, so they reach the graphics card once.
 export function carModels({ only = carNames, steer = 0, far = FAR } = {}) {
-  return only.map(name => { const mat = assetMaterial({ instanced: true }), L = model(name)[steer]; return { ...size(spec(name)), steer, opts: { shadowBias: 2.5 }, lods: far.map((f, k) => ({ ...L[k], mat, far: f })) }; });
+  return only.map(name => { const o = spec(name), mat = carMaterial(), L = model(name)[steer]; return { ...size(o), steer, opts: { shadowBias: 2.5, finer: true }, lods: far.map((f, k) => ({ ...L[k], glass: k < 3 ? onRoad(name, k) : undefined, mat, far: f })) }; });
 }
 
 // Its glass without the panes of some doors. A corner of such a pane says in aUv.x which door it belongs to (model.js); left is the side of whoever drives, -x.

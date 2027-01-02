@@ -11,7 +11,7 @@ export function mat({ color = '#888888', rough = 0.6, metal = 0, kind = 'PLAIN',
 }
 
 export class Buf {
-  constructor(nv = 8192, ni = 32768) { this.nv = 0; this.ni = 0; this.P = new Float32Array(nv * 3); this.N = new Float32Array(nv * 3); this.M = new Uint8Array(nv); this.I = new Uint32Array(ni); this.D = []; this.m = 0; }
+  constructor(nv = 8192, ni = 32768) { this.nv = 0; this.ni = 0; this.P = new Float32Array(nv * 3); this.N = new Float32Array(nv * 3); this.M = new Uint8Array(nv); this.I = new Uint32Array(ni); this.D = []; this.W = []; this.round = null; /* a wheel: its radius and half its width */ this.m = 0; }
   room(v, i) { if (this.nv + v > this.M.length) { const n = Math.max(this.M.length * 2, this.nv + v); for (const k of ['P', 'N']) { const a = new Float32Array(n * 3); a.set(this[k]); this[k] = a; } const m = new Uint8Array(n); m.set(this.M); this.M = m; } if (this.ni + i > this.I.length) { const a = new Uint32Array(Math.max(this.I.length * 2, this.ni + i)); a.set(this.I); this.I = a; } }
   v(x, y, z, nx, ny, nz) { if (this.nv >= this.M.length) this.room(1, 0); const k = this.nv++, j = k * 3, P = this.P, N = this.N; P[j] = x; P[j + 1] = y; P[j + 2] = z; N[j] = nx; N[j + 1] = ny; N[j + 2] = nz; this.M[k] = this.m; return k; }
   t(a, b, c) { if (this.ni + 3 > this.I.length) this.room(0, 3); const I = this.I; let n = this.ni; I[n++] = a; I[n++] = b; I[n++] = c; this.ni = n; }
@@ -22,14 +22,15 @@ export class Buf {
     if (!M) { P.set(o.P.subarray(0, o.nv * 3), b * 3); N.set(o.N.subarray(0, o.nv * 3), b * 3); } else { const [a0, a1, a2, a3, b0, b1, b2, b3, c0, c1, c2, c3] = M; for (let i = 0, j = b * 3; i < o.nv * 3; i += 3, j += 3) { const x = o.P[i], y = o.P[i + 1], z = o.P[i + 2], u = o.N[i], v = o.N[i + 1], w = o.N[i + 2]; P[j] = a0 * x + a1 * y + a2 * z + a3; P[j + 1] = b0 * x + b1 * y + b2 * z + b3; P[j + 2] = c0 * x + c1 * y + c2 * z + c3; N[j] = a0 * u + a1 * v + a2 * w; N[j + 1] = b0 * u + b1 * v + b2 * w; N[j + 2] = c0 * u + c1 * v + c2 * w; } }
     this.M.set(o.M.subarray(0, o.nv), b); const det = M ? M[0] * (M[5] * M[10] - M[6] * M[9]) - M[1] * (M[4] * M[10] - M[6] * M[8]) + M[2] * (M[4] * M[9] - M[5] * M[8]) : 1, I = this.I, J = o.I; let n = this.ni;
     if (det > 0) for (let i = 0; i < o.ni; i++) I[n++] = J[i] + b; else for (let i = 0; i < o.ni; i += 3) { I[n++] = J[i] + b; I[n++] = J[i + 2] + b; I[n++] = J[i + 1] + b; }
-    this.ni = n; this.nv += o.nv; for (const d of o.D) this.D.push([d[0] + b, d[1], d[2], d[3]]); return this;
+    this.ni = n; this.nv += o.nv; for (const d of o.D) this.D.push([d[0] + b, d[1], d[2], d[3], d[4]]); if (o.round) this.W.push([b, o]); for (const [k, w] of o.W) this.W.push([b + k, w]); return this;
   }
   mirror(o) { return this.add(o, [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]); }
   get tris() { return this.ni / 3; }
   geometry() {
     const n = this.nv, g = new THREE.BufferGeometry(), N = new Int16Array(n * 4), C = new Uint8Array(n * 4), A = new Uint8Array(n * 4), U = new Int16Array(n * 4), S = this.N, M = this.M;
     for (let i = 0, j = 0, k = 0; i < n; i++, j += 3, k += 4) { const x = S[j], y = S[j + 1], z = S[j + 2], l = 32767 / (Math.sqrt(x * x + y * y + z * z) || 1), m = MATS[M[i]]; N[k] = x * l; N[k + 1] = y * l; N[k + 2] = z * l; C[k] = m.c[0]; C[k + 1] = m.c[1]; C[k + 2] = m.c[2]; C[k + 3] = m.c[3]; A[k] = m.m[0]; A[k + 1] = m.m[1]; A[k + 2] = m.m[2]; A[k + 3] = m.m[3]; U[k + 2] = -32767; }
-    for (const [i, u, v, many] of this.D) { U[i * 4] = u * 32767; U[i * 4 + 1] = v * 32767; U[i * 4 + 2] = many ? 16384 : 0; } // half a layer: one of several pictures
+    for (const [i, u, v, many, w] of this.D) { U[i * 4] = u * 32767; U[i * 4 + 1] = v * 32767; U[i * 4 + 2] = many ? 16384 : 0; if (w) U[i * 4 + 3] = w * 32767; } // half a layer: one of several pictures
+    for (const [b, w] of this.round ? [[0, this], ...this.W] : this.W) for (let i = 0, [R, h] = w.round, q = w.P; i < w.nv; i++) { const k = (b + i) * 4; U[k] = q[i * 3 + 1] / R * 16383; U[k + 1] = q[i * 3 + 2] / R * 16383; U[k + 2] = -(0.65 + (R - 0.30) * 1.5) * 32767; /* between -0.6 and -0.9: a wheel, and its radius */ U[k + 3] = Math.max(-1, Math.min(1, q[i * 3] / h)) * 32767; } // where a corner lies on its wheel (live.js)
     g.setAttribute('position', new THREE.BufferAttribute(this.P.slice(0, n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('aCol', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('aMat', new THREE.BufferAttribute(A, 4, false)); g.setAttribute('aUv', new THREE.BufferAttribute(U, 4, true));
     g.setIndex(new THREE.BufferAttribute(n > 65535 ? this.I.slice(0, this.ni) : Uint16Array.from(this.I.subarray(0, this.ni)), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
   }
