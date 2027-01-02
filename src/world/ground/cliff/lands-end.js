@@ -1,5 +1,7 @@
 // Lands End as a place with a ground of its own (place.js): Point Lobos with the cliff behind the Sutro Baths and the crag above it, the stones along the sea wall, the beach, the slope as far as the path, the rock before the baths and the Seal Rocks. Sandstone here, brown and grey, broken by joints; the beds lie nearly flat.
 // The ruins themselves, the pool with its green bank, the lookout and the old incline belong to the sheet of streets and to regions/lands-end; they are left out here (out). Outlines after the laser survey of 2023 and the aerial picture of 2022.
+import { kinds, skin } from './lands.look.js';
+
 const BOX = { x0: -8656, z0: 2200, w: 512, h: 384 };
 const LAND = [[[-8660, 2190], [-8262, 2190], [-8262, 2236], [-8250, 2252], [-8244, 2276], [-8240, 2296], [-8237.5, 2305], [-8238, 2330], [-8240, 2341], [-8236, 2349], [-8230, 2359], [-8226, 2369], [-8223.5, 2380], [-8222, 2388], [-8214, 2390.5], [-8205, 2394.5], [-8196, 2401], [-8186, 2409], [-8177, 2418], [-8170, 2430], [-8165.5, 2444], [-8164.5, 2457], [-8167, 2470], [-8173, 2480], [-8185, 2488], [-8197, 2494.5], [-8206, 2501], [-8214, 2509], [-8236, 2514], [-8262, 2513], [-8282, 2511], [-8660, 2511]]];
 // The ruins: along the middle of the sea wall, the wall of the round basin, the edge of the terrace, the boiler house and the green round the pool.
@@ -18,6 +20,6 @@ const PATHS = [
 // Where sea birds sit: x, z, metres around, height from which on
 const PERCH = [[-8612, 2380, 30, 5], [-8588, 2414, 22, 5.5], [-8370, 2464, 9, 7.2]];
 export const LANDS = { name: 'lands', file: 'sheets/B5/cliff.bin', box: BOX, land: LAND, out: [RUINS, LOOKOUT, INCLINE, TANK], built: [], paths: PATHS, perch: PERCH, stacks: [], surf: false, near: 2600,
-  rock: { bed: [0.2410, 0.9540, -0.1808], along: [0.9230, -0.1700, 0.3450], down: [0.3000, -0.2500, -0.9200], gully: 1.35, split: [0.9, 0.35], beds: [0.45, 0.28], blocks: [1.75, 0.85], large: [0.30, 0.215, 0.235], small: [0.80, 0.56, 0.62], grain: [1.15, 0.72, 0.80], ribs: [0.05, 0.02, 0.008], sand: 1 },
+  rock: { ledge: true, bed: [0.4592, 0.7985, -0.3893], along: [0.6467, -0.0000, 0.7628], down: [0.6091, -0.6020, -0.5164], gully: 1.35, split: [0.45, 0.0], beds: [0.0, 0.0], blocks: [1.30, 0.0], large: [0.30, 0.215, 0.235], small: [0.80, 0.56, 0.62], grain: [1.15, 0.72, 0.80], ribs: [0.05, 0.02, 0.008], sand: 1 },
   tint: { a: [[0.098, 0.086, 0.066], [0.176, 0.150, 0.112]], b: [[0.158, 0.114, 0.069], [0.262, 0.196, 0.122]], worn: [0.255, 0.198, 0.132], rust: [0.225, 0.128, 0.058], lichen: [0.215, 0.200, 0.150], earth: [[0.168, 0.132, 0.090], [0.205, 0.146, 0.090]], rubble: [[0.108, 0.094, 0.074], [0.205, 0.160, 0.108]], beach: [[0.186, 0.152, 0.108], [0.236, 0.196, 0.142]], hem: [4.8, 2.0] },
-  bare: '0.0' };
+  bare: '0.0', kinds, skin };
