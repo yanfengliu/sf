@@ -19,7 +19,7 @@
   ],
   "cast": {
     "shore1": {"kind":"person","who":"Male_Adult_09","does":"photo","at":[-2496.13,"~0",-77.54],"faces":324.3,"from":-1,"to":8,"seed":811},
-    "shore2": {"kind":"person","who":"Female_Adult_06","does":"look","at":[-2497.1,"~0",-76.06],"faces":327.4,"from":-1,"to":8,"seed":812},
+    "shore2": {"kind":"person","who":"Female_Adult_02","does":"look","at":[-2497.1,"~0",-76.06],"faces":327.4,"from":-1,"to":8,"seed":812},
     "pair1": {"kind":"person","who":"Female_Adult_12","does":"pose","at":[-2508.18,"~0",-122.58],"faces":48.5,"from":-1,"to":8,"seed":813},
     "pair2": {"kind":"person","who":"Male_Adult_13","does":"photo1","at":[-2501.74,"~0",-128.31],"faces":228.5,"from":-1,"to":8,"seed":814},
     "talk1": {"kind":"person","who":"Female_Adult_03","does":"talk","at":[-2504.43,"~0",-140.23],"faces":17.1,"from":-1,"to":8,"seed":815},
