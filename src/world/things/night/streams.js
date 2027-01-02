@@ -33,7 +33,7 @@ void main() {
 }`;
 const FRAG = /* glsl */`
 #ifdef FOGGY
-${FOGGED} uniform vec4 uFogLayer;
+${FOGGED}
 #endif
 flat in vec3 vC; flat in vec4 vP; out vec4 o;
 void main() { float cov = clamp(vP.w - length(gl_FragCoord.xy - vP.xy) + 0.5, 0.0, 1.0); if (cov <= 0.0 || texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r > vP.z) discard; vec3 c = vC * cov;
