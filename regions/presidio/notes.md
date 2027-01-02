@@ -92,7 +92,7 @@ The large lawns look like gravel today. The quickest gain is a `ground.js` that 
 
 29,335 upright headstones and 632 flat markers, the stone wall round it with gates at the five gates of the map, flagpole with flag, monument to the unknown dead, older private monuments beside it. Code: `cemetery/`, page hook `landmarks.js` (copies of one stone need the page, `regions/grounds/field.js`).
 
-Measured: boundary, drives, walks, gates, flagpole and memorial places from the open map; the map's outline reaches past the eastern wall round the Golden Gate Club, there the wall is the boundary; trees and shrubs from the city's trees; heights from the ground the page draws. The stone is the government's (13 in wide, 4 in thick, about 25 in above the grass).
+Measured: boundary, drives, walks, gates, flagpole and memorial places from the open map; the map's outline reaches past the eastern wall round the Golden Gate Club, there the wall is the boundary; trees and shrubs from the city's trees; heights from the ground the page draws. Stone size: the usual government headstone (13 in wide, 4 in thick, about 25 in above the grass), from memory, not looked up. No photograph was looked at.
 
 Made by rule: sections are what hangs together between drives and walks (`cemetery/lay.mjs`), rows run along the slope and stand parallel to the drive beside them where that is almost the same; 1.13 m along a row, 2.44 m between rows. Which sections have flat markers is chosen, not known. Guessed: shape of memorial, gate and private monuments.
 

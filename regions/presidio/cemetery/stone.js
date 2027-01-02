@@ -1,5 +1,5 @@
 // The government headstone: white marble, 13 in wide, 4 in thick, about 25 in above the grass, its head a low arch. Lettering that nobody can read (no names),
-// the emblem's ring, rain streaks, lichen, splashed soil at the foot. Measures: National Cemetery Administration; the weathering from photographs of this cemetery, the rest guessed.
+// the emblem's ring, rain streaks, lichen, splashed soil at the foot. Measures: the usual government stone (13 in wide, 4 in thick, about 2 ft above ground; from memory, not looked up); the weathering is guessed.
 import { Shape } from '../../grounds/field.js';
 const W = 0.33, T = 0.102, H = 0.64, RISE = 0.045, R = ((W / 2) ** 2 + RISE ** 2) / (2 * RISE), A = Math.asin(W / 2 / R), WHITE = 0xcbc8bd;
 // the outline of the face, from the right foot over the head to the left foot, drawn in by d

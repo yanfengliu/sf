@@ -1,5 +1,5 @@
 // The graves of the National Cemetery from its plan (plan.js, made by lay.mjs): every stone with its place, turn and small faults.
-// Measures: the government headstone of white marble is 42 in long, 13 in wide, 4 in thick and stands about 24 to 26 in out of the ground (National Cemetery Administration).
+// Measures: the government headstone of white marble is 42 in long, 13 in wide, 4 in thick and stands about 24 to 26 in out of the ground (the usual measures of the National Cemetery Administration, from memory).
 import { hash } from '../../grounds/hash.js';
 export function graves(plan) {
   const upright = [], flat = []; let i = 0;
